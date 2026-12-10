@@ -89,12 +89,16 @@ $(SHADER_BUILD_DIR)/%.frag.spv: $(SHADER_DIR)/%.frag | $(SHADER_BUILD_DIR)
 run: demo
 	@$(MAKE) --no-print-directory -C $(DEMO_DIR) run
 
-# Unit tests for the project and input modules (no GPU needed)
+# Unit tests (no GPU needed): every tests/test_*.c is built and run
 .PHONY: test
 test: $(LIB)
 	@mkdir -p $(BUILD_DIR)/bin
-	@$(CC) $(CFLAGS) tests/test_project.c $(LIB) -o $(BUILD_DIR)/bin/test_project $(OPX_LDLIBS)
-	@./$(BUILD_DIR)/bin/test_project
+	@for t in tests/test_*.c; do \
+		name=$$(basename $$t .c); \
+		$(CC) $(CFLAGS) $$t $(LIB) -o $(BUILD_DIR)/bin/$$name $(OPX_LDLIBS) || exit 1; \
+		echo "[TEST] $$name"; \
+		./$(BUILD_DIR)/bin/$$name || exit 1; \
+	done
 
 # Create a new game project: make new-project NAME=mygame [DIR=..]
 .PHONY: new-project

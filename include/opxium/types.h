@@ -35,6 +35,7 @@ typedef struct {
     int windowHeight;
     bool enableValidation;
     const char* projectRoot; // game project directory (default ".")
+    float fixedTimestep;     // seconds per simulation step (default 1/60)
 } OpxiumConfig;
 
 // Result codes

@@ -32,7 +32,7 @@ Failures in steps 0 to 7 clean up what was created and return an `OpxiumResult` 
 poll window events
 update input actions
 update callback          (your scripts/ code, optional)
-physics step (dt fixed at 1/60)
+fixed steps (0..5)       fixed update callback, then physics step, each at config.fixedTimestep
 draw_frame:
     wait for this frame's fence
     update UI   (mouse input, Clay begin, ui callback, Clay end, queue draw commands)
@@ -44,7 +44,7 @@ draw_frame:
 `MAX_FRAMES_IN_FLIGHT` is 2, so CPU work for frame N+1 overlaps GPU work for frame N. Per-frame resources (command buffer, semaphores, fence, UI vertex buffer) are indexed by `currentFrame`.
 
 {: .note }
-The physics step uses a constant `1/60` per rendered frame, so simulation speed follows the frame rate. A fixed-timestep accumulator is on the [roadmap](roadmap).
+Simulation runs on a fixed timestep (`config.fixedTimestep`, default `1/60`): an accumulator turns the real frame time into 0 to 5 whole steps per frame, so game speed does not depend on frame rate. See [World](world#fixed-timestep).
 
 ## Coordinates and HiDPI
 

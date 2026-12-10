@@ -79,7 +79,7 @@ Full docs (architecture, renderer, UI, audio, ECS, physics, roadmap) live in [`d
 
 ## Roadmap
 
-The goal is a 2.5D game. Collision exists (3D AABB/sphere); pathfinding, tilemaps and terrain generation are planned. See [docs/roadmap.md](docs/roadmap.md).
+The goal is a 2.5D game. Today there is a tilemap with heights, seeded terrain generation, tile collision, A* pathfinding and a fixed-timestep loop ([docs/world.md](docs/world.md)). Next up is a sprite renderer to draw it in-game. See [docs/roadmap.md](docs/roadmap.md).
 
 ## License
 

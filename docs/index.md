@@ -18,12 +18,13 @@ Opxium is a small game engine written in C11. It renders with Vulkan (through Mo
 | [Project structure](project-structure) | Standard game folder layout, enforced at startup, with a `make new-project` scaffold |
 | [Audio](audio) | miniaudio engine, file playback, generated tones, master volume |
 | [ECS](ecs) | Sparse-set entity component system (not yet used by the engine loop) |
+| [World](world) | Tilemap with heights, seeded terrain generation, tile collision, A* pathfinding, fixed timestep |
 | [Physics](physics) | 3D AABB/sphere collision with impulse resolution (not yet fed any bodies) |
 | [Math](math) | Header-only Vec2/3/4, Quat, Mat4 |
 
 ## What does not exist yet
 
-Sprites/textures, a camera, tilemaps and terrain generation, pathfinding, 2D collision, text input, analog gamepad input, and scene/asset loading. See the [roadmap](roadmap) for how these are planned for 2.5D.
+Sprites and textures, a camera, in-game rendering of tilemaps, raycasts, text input, analog gamepad input, and scene/asset loading. See the [roadmap](roadmap) for how these are planned for 2.5D.
 
 ## Where to start
 

@@ -68,6 +68,9 @@ struct OpxiumEngine {
     // Game hooks
     OpxiumUpdateFn   updateFn;
     void*            updateUserData;
+    OpxiumUpdateFn   fixedUpdateFn;
+    void*            fixedUpdateUserData;
+    float            fixedAccumulator;
     OpxiumUIFn       uiFn;
     void*            uiUserData;
 
@@ -83,6 +86,15 @@ void opxium_engine_shutdown(OpxiumEngine* engine);
 
 // Called once per frame after input is polled (game logic). dt is seconds since the last frame.
 void opxium_engine_set_update_callback(OpxiumEngine* engine, OpxiumUpdateFn fn, void* userData);
+
+// Called zero or more times per frame at a constant step (config.fixedTimestep), just before the
+// physics step. Use it for movement and AI that must not depend on frame rate. dt is the step.
+void opxium_engine_set_fixed_update_callback(OpxiumEngine* engine, OpxiumUpdateFn fn, void* userData);
+
+// Fixed-timestep accumulator: adds frameDt and returns how many whole steps to run now (at most
+// maxSteps). If the frame fell further behind than maxSteps, the backlog is dropped instead of
+// spiralling.
+int opxium_fixed_steps(float* accumulator, float frameDt, float step, int maxSteps);
 
 // Called each frame between opx_clay_ui_begin/end; declare Clay elements inside it.
 void opxium_engine_set_ui_callback(OpxiumEngine* engine, OpxiumUIFn fn, void* userData);

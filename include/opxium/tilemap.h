@@ -1,0 +1,72 @@
+#ifndef OPXIUM_TILEMAP_H
+#define OPXIUM_TILEMAP_H
+
+#include "math.h"
+#include "project.h"
+
+// Tile flags
+#define OPX_TILE_BLOCKED   0x01  // impassable (water, walls)
+
+// Pass as maxStep to ignore height differences
+#define OPX_NO_STEP_LIMIT  1e9f
+
+// One grid cell. `id` is game-defined (which sprite/material); `height` is the elevation in
+// whole levels (the "2.5D" part); `flags` are OPX_TILE_* bits.
+typedef struct {
+    uint16_t id;
+    uint8_t  height;
+    uint8_t  flags;
+} OPXTile;
+
+typedef struct {
+    int      width;
+    int      height;
+    float    tileSize;   // world units per tile edge
+    OPXTile* tiles;      // row-major, width * height
+} OPXTilemap;
+
+typedef struct { int x, y; } OPXTileCoord;
+
+// ── Lifecycle ─────────────────────────────────────────────────────────────────
+
+// Allocates a zeroed map. Returns false for non-positive sizes or out of memory.
+bool opx_tilemap_create(OPXTilemap* map, int width, int height, float tileSize);
+void opx_tilemap_destroy(OPXTilemap* map);
+
+// ── Access ────────────────────────────────────────────────────────────────────
+
+bool     opx_tilemap_in_bounds(const OPXTilemap* map, int x, int y);
+OPXTile* opx_tilemap_at(const OPXTilemap* map, int x, int y); // NULL when out of bounds
+
+OPXTileCoord opx_tilemap_world_to_tile(const OPXTilemap* map, Vec2 position);
+Vec2         opx_tilemap_tile_center(const OPXTilemap* map, OPXTileCoord tile);
+
+// ── Collision queries ─────────────────────────────────────────────────────────
+
+// Out-of-bounds tiles count as blocked
+bool opx_tilemap_is_blocked(const OPXTilemap* map, int x, int y);
+
+// True if an agent can walk from one tile to the next: both in bounds, target not blocked,
+// and the height difference (up or down) is at most maxStep.
+bool opx_tilemap_can_step(const OPXTilemap* map, OPXTileCoord from, OPXTileCoord to, float maxStep);
+
+// Moves an axis-aligned box (centre `position`, half size `halfExtents`) by `delta`, sliding
+// along blocked tiles. A tile blocks if it is OPX_TILE_BLOCKED, out of bounds, or higher than
+// groundHeight + maxStep. Returns the new centre. X and Y are resolved separately so the box
+// slides along walls.
+Vec2 opx_tilemap_move_box(const OPXTilemap* map, Vec2 position, Vec2 halfExtents, Vec2 delta,
+                          float groundHeight, float maxStep);
+
+// ── Files ─────────────────────────────────────────────────────────────────────
+// JSON: {"width":W,"height":H,"tileSize":S,"ids":[...],"heights":[...],"flags":[...]}
+// Each array has width*height numbers in row-major order.
+
+bool opx_tilemap_parse(OPXTilemap* map, const char* json);
+
+// Reads assets/<file> (for example "tilemaps/level1.json")
+bool opx_tilemap_load(OPXTilemap* map, const OPXProject* project, const char* file);
+
+// Writes assets/<file>; the destination folder must already exist
+bool opx_tilemap_save(const OPXTilemap* map, const OPXProject* project, const char* file);
+
+#endif // OPXIUM_TILEMAP_H

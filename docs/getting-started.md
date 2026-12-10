@@ -78,7 +78,7 @@ int main(void) {
 | `src/renderer/` | Vulkan setup and the UI renderer |
 | `src/input/` | Action-map input |
 | `src/ui/` | Clay plumbing (`clay_ui.c`) and the older immediate-mode `ui.c` (unused) |
-| `src/audio/`, `src/ecs/`, `src/physics/` | Subsystems |
+| `src/audio/`, `src/ecs/`, `src/physics/`, `src/world/` | Subsystems (`world` = tilemap, terrain, pathfinding) |
 | `shaders/`, `resources/` | Engine GLSL and the default font |
 | `mk/`, `templates/`, `tools/` | Build rules for games, the project scaffold, the generator script |
 | `examples/demo/` | A complete game project |

@@ -24,11 +24,17 @@ int main(void) {
     }
 
     DemoState demo = {0};
-    demo_init(&demo, &engine);
+    if (!demo_init(&demo, &engine)) {
+        fprintf(stderr, "Failed to create the demo world\n");
+        opxium_engine_shutdown(&engine);
+        return EXIT_FAILURE;
+    }
     opxium_engine_set_update_callback(&engine, demo_update, &demo);
+    opxium_engine_set_fixed_update_callback(&engine, demo_fixed_update, &demo);
     opxium_engine_set_ui_callback(&engine, hud_draw, &demo);
 
     opxium_engine_run(&engine);
+    demo_shutdown(&demo);
     opxium_engine_shutdown(&engine);
     return EXIT_SUCCESS;
 }

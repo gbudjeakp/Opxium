@@ -13,6 +13,8 @@
 #include <string.h>
 #include <stdint.h>
 
+#define OPX_MAX_FIXED_STEPS 5
+
 static OpxiumResult create_command_buffers(OpxiumEngine* engine) {
     VkCommandBufferAllocateInfo allocInfo = {0};
     allocInfo.sType              = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
@@ -155,6 +157,7 @@ OpxiumConfig opxium_default_config(void) {
     config.windowHeight = 600;
     config.enableValidation = true;
     config.projectRoot = ".";
+    config.fixedTimestep = 1.0f / 60.0f;
     return config;
 }
 
@@ -322,7 +325,13 @@ void opxium_engine_run(OpxiumEngine* engine) {
         engine->lastFrameTime = now;
 
         if (engine->updateFn) engine->updateFn(engine, engine->deltaTime, engine->updateUserData);
-        opx_physics_step(&engine->physics, 1.0f / 60.0f);
+
+        const float step = engine->config.fixedTimestep > 0.0f ? engine->config.fixedTimestep : 1.0f / 60.0f;
+        int steps = opxium_fixed_steps(&engine->fixedAccumulator, engine->deltaTime, step, OPX_MAX_FIXED_STEPS);
+        for (int i = 0; i < steps; i++) {
+            if (engine->fixedUpdateFn) engine->fixedUpdateFn(engine, step, engine->fixedUpdateUserData);
+            opx_physics_step(&engine->physics, step);
+        }
         draw_frame(engine);
     }
 
@@ -335,6 +344,24 @@ void opxium_engine_run(OpxiumEngine* engine) {
 void opxium_engine_set_update_callback(OpxiumEngine* engine, OpxiumUpdateFn fn, void* userData) {
     engine->updateFn = fn;
     engine->updateUserData = userData;
+}
+
+void opxium_engine_set_fixed_update_callback(OpxiumEngine* engine, OpxiumUpdateFn fn, void* userData) {
+    engine->fixedUpdateFn = fn;
+    engine->fixedUpdateUserData = userData;
+}
+
+int opxium_fixed_steps(float* accumulator, float frameDt, float step, int maxSteps) {
+    if (step <= 0.0f || maxSteps <= 0) return 0;
+    *accumulator += frameDt;
+
+    int steps = 0;
+    while (*accumulator >= step && steps < maxSteps) {
+        *accumulator -= step;
+        steps++;
+    }
+    if (*accumulator >= step) *accumulator = 0.0f; // too far behind: drop the backlog
+    return steps;
 }
 
 void opxium_engine_set_ui_callback(OpxiumEngine* engine, OpxiumUIFn fn, void* userData) {
