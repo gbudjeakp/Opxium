@@ -11,8 +11,13 @@
 #include "ui.h"
 #include "ui_renderer.h"
 #include "clay_ui.h"
+#include "project.h"
+#include "input.h"
 
 #define MAX_FRAMES_IN_FLIGHT 2
+
+typedef void (*OpxiumUpdateFn)(OpxiumEngine* engine, float dt, void* userData);
+typedef void (*OpxiumUIFn)(OpxiumEngine* engine, const OPXUIInput* input, float dt, void* userData);
 
 // Main engine structure
 struct OpxiumEngine {
@@ -48,13 +53,23 @@ struct OpxiumEngine {
     OPXAudio*        audio;
     OPXUIContext     ui;
 
+    // Project layout and named input actions (input/controls.json)
+    OPXProject       project;
+    OPXInput         input;
+
     // Clay-driven UI + its Vulkan renderer
     OPXUIRenderer    uiRenderer;
     OPXClayUI        clayUi;
     bool             uiReady;
     bool             mouseWasDown;
     double           lastFrameTime;
-    OPXSoundHandle   clickSound;
+    float            deltaTime;
+
+    // Game hooks
+    OpxiumUpdateFn   updateFn;
+    void*            updateUserData;
+    OpxiumUIFn       uiFn;
+    void*            uiUserData;
 
     // State
     bool isRunning;
@@ -65,6 +80,15 @@ struct OpxiumEngine {
 OpxiumResult opxium_engine_init(OpxiumEngine* engine, const OpxiumConfig* config);
 void opxium_engine_run(OpxiumEngine* engine);
 void opxium_engine_shutdown(OpxiumEngine* engine);
+
+// Called once per frame after input is polled (game logic). dt is seconds since the last frame.
+void opxium_engine_set_update_callback(OpxiumEngine* engine, OpxiumUpdateFn fn, void* userData);
+
+// Called each frame between opx_clay_ui_begin/end; declare Clay elements inside it.
+void opxium_engine_set_ui_callback(OpxiumEngine* engine, OpxiumUIFn fn, void* userData);
+
+// Ends the main loop after the current frame
+void opxium_engine_request_quit(OpxiumEngine* engine);
 
 // Default configuration
 OpxiumConfig opxium_default_config(void);

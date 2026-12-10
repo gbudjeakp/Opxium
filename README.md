@@ -54,49 +54,24 @@ sudo dnf install glfw-devel vulkan-devel glslc
 ## Building
 
 ```bash
-# Debug build (default)
-make
-
-# Release build (optimized)
-make release
-
-# Build and run
-make run
-
-# Compile shaders
-make shaders
-
-# Clean build artifacts
+make          # engine library, shaders and the demo project
+make run      # build and run the demo (examples/demo)
+make release  # optimized build
+make test     # unit tests
 make clean
-
-# Full rebuild
-make rebuild
 ```
 
-Run from the repo root: the engine loads `build/shaders/*.spv` and `assets/font.ttf` relative to the working directory. `make` compiles the GLSL in `shaders/` with `glslc`.
+## Making a game
 
-## Usage
+Every game follows one standard layout (`assets/`, `audio/`, `input/`, `scenes/`, `scripts/`, `ui/`, `config/`), and the engine refuses to start without it.
 
-```c
-#include "opxium/opxium.h"
-
-int main() {
-    OpxiumConfig config = opxium_default_config();
-    config.appName = "My Game";
-    config.windowWidth = 1280;
-    config.windowHeight = 720;
-
-    OpxiumEngine engine;
-    if (opxium_engine_init(&engine, &config) != OPXIUM_SUCCESS) {
-        return 1;
-    }
-
-    opxium_engine_run(&engine);
-    opxium_engine_shutdown(&engine);
-
-    return 0;
-}
+```bash
+make new-project NAME=mygame
+cd ../mygame
+make run
 ```
+
+See [docs/project-structure.md](docs/project-structure.md) and the working example in [examples/demo](examples/demo). Run a game from its own folder; the engine finds its shaders and default font through the directory it was built in (override with `OPXIUM_ROOT`).
 
 ## Documentation
 

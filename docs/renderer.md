@@ -1,6 +1,6 @@
 ---
 title: Renderer
-nav_order: 4
+nav_order: 6
 ---
 
 # Renderer
@@ -23,7 +23,7 @@ Each frame clears to a dark blue and then draws the UI inside the same render pa
 
 - **Pipeline:** one graphics pipeline with alpha blending, dynamic viewport and scissor, and no depth test.
 - **Shaders:** `shaders/ui.vert` maps logical coordinates to clip space using a `vec2` push constant. `shaders/ui.frag` multiplies the vertex color alpha by an R8 atlas sample.
-- **Atlas:** a 512x512 `R8_UNORM` texture. ASCII 32 to 126 are baked from `assets/font.ttf` at 48 px with `stb_truetype`. A 4x4 white block in the corner lets solid rectangles use the same shader.
+- **Atlas:** a 512x512 `R8_UNORM` texture. ASCII 32 to 126 are baked from the engine's default font (`resources/fonts/default.ttf`) at 48 px with `stb_truetype`. A 4x4 white block in the corner lets solid rectangles use the same shader.
 - **Vertices:** up to 49,152 per frame (8,192 quads) in a host-visible buffer, one buffer per frame in flight.
 - **Color:** colors are given as sRGB 0 to 255. When the swapchain is an sRGB format they are converted to linear before upload so they look as authored.
 

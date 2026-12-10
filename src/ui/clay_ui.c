@@ -6,18 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define FONT_TITLE   30
-#define FONT_BODY    18
-#define LINE_HEIGHT  1.25f
-
-static const Clay_Color COLOR_PANEL     = {30, 30, 46, 235};
-static const Clay_Color COLOR_BORDER    = {88, 91, 112, 255};
-static const Clay_Color COLOR_TEXT      = {205, 214, 244, 255};
-static const Clay_Color COLOR_MUTED     = {147, 153, 178, 255};
-static const Clay_Color COLOR_BUTTON    = {69, 71, 90, 255};
-static const Clay_Color COLOR_BUTTON_HI = {116, 199, 236, 255};
-static const Clay_Color COLOR_TRACK     = {49, 50, 68, 255};
-static const Clay_Color COLOR_FILL      = {137, 180, 250, 255};
+#define LINE_HEIGHT 1.25f
 
 static Clay_Dimensions measure_text(Clay_StringSlice text, Clay_TextElementConfig* config, void* userData) {
     const OPXUIRenderer* r = userData;
@@ -30,16 +19,9 @@ static void on_clay_error(Clay_ErrorData error) {
     fprintf(stderr, "[Opxium UI] Clay error: %.*s\n", (int)error.errorText.length, error.errorText.chars);
 }
 
-static Clay_String dyn_string(const char* s) {
-    return (Clay_String){.isStaticallyAllocated = false, .length = (int32_t)strlen(s), .chars = s};
-}
-
-// ── Lifecycle ─────────────────────────────────────────────────────────────────
-
 bool opx_clay_ui_init(OPXClayUI* ui, OPXUIRenderer* renderer, float width, float height) {
     memset(ui, 0, sizeof(*ui));
     ui->renderer = renderer;
-    ui->volume   = 0.7f;
 
     uint32_t size = Clay_MinMemorySize();
     ui->memory = malloc(size);
@@ -55,8 +37,6 @@ void opx_clay_ui_destroy(OPXClayUI* ui) {
     free(ui->memory);
     ui->memory = NULL;
 }
-
-// ── Rendering of Clay commands ────────────────────────────────────────────────
 
 static void render_commands(OPXUIRenderer* r, Clay_RenderCommandArray cmds) {
     for (int32_t i = 0; i < cmds.length; i++) {
@@ -93,98 +73,14 @@ static void render_commands(OPXUIRenderer* r, Clay_RenderCommandArray cmds) {
     }
 }
 
-// ── Frame ─────────────────────────────────────────────────────────────────────
-
-OPXClayUIEvents opx_clay_ui_frame(OPXClayUI* ui, const OPXUIInput* input,
-                                  float width, float height, float deltaTime) {
-    OPXClayUIEvents events = {0};
-    events.volume = ui->volume;
-
+void opx_clay_ui_begin(OPXClayUI* ui, const OPXUIInput* input, float width, float height) {
+    (void)ui;
     Clay_SetLayoutDimensions((Clay_Dimensions){width, height});
     Clay_SetPointerState((Clay_Vector2){input->mouseX, input->mouseY}, input->mouseDown);
-
-    Clay_ElementId buttonId = CLAY_ID("PlayButton");
-    Clay_ElementId trackId  = CLAY_ID("VolumeTrack");
-
-    // Interaction uses last frame's layout
-    if (input->mouseClicked && Clay_PointerOver(buttonId)) events.playSound = true;
-    if (input->mouseClicked && Clay_PointerOver(trackId)) ui->draggingVolume = true;
-    if (!input->mouseDown) ui->draggingVolume = false;
-
-    if (ui->draggingVolume) {
-        Clay_ElementData track = Clay_GetElementData(trackId);
-        if (track.found && track.boundingBox.width > 0.0f) {
-            float v = (input->mouseX - track.boundingBox.x) / track.boundingBox.width;
-            v = v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
-            if (v != ui->volume) {
-                ui->volume = v;
-                events.volumeChanged = true;
-                events.volume = v;
-            }
-        }
-    }
-
-    if (deltaTime > 0.0f) ui->fps = ui->fps * 0.9f + (1.0f / deltaTime) * 0.1f;
-    snprintf(ui->fpsText, sizeof(ui->fpsText), "FPS: %.0f", ui->fps);
-    snprintf(ui->volumeText, sizeof(ui->volumeText), "Volume: %d%%", (int)(ui->volume * 100.0f + 0.5f));
-
-    const float trackWidth = 260.0f;
-    Clay_Color buttonColor = Clay_PointerOver(buttonId)
-        ? (input->mouseDown ? COLOR_FILL : COLOR_BUTTON_HI) : COLOR_BUTTON;
-    Clay_Color buttonText = Clay_PointerOver(buttonId) ? (Clay_Color){17, 17, 27, 255} : COLOR_TEXT;
-
     Clay_BeginLayout();
+}
 
-    CLAY(CLAY_ID("Root"), {
-        .layout = {
-            .sizing = {CLAY_SIZING_GROW(0), CLAY_SIZING_GROW(0)},
-            .padding = CLAY_PADDING_ALL(24),
-        },
-    }) {
-        CLAY(CLAY_ID("Panel"), {
-            .layout = {
-                .sizing = {CLAY_SIZING_FIXED(trackWidth + 40), CLAY_SIZING_FIT(0)},
-                .padding = CLAY_PADDING_ALL(20),
-                .childGap = 14,
-                .layoutDirection = CLAY_TOP_TO_BOTTOM,
-            },
-            .backgroundColor = COLOR_PANEL,
-            .border = {.color = COLOR_BORDER, .width = CLAY_BORDER_OUTSIDE(2)},
-        }) {
-            CLAY_TEXT(CLAY_STRING("Opxium Engine"),
-                      CLAY_TEXT_CONFIG({.fontSize = FONT_TITLE, .textColor = COLOR_TEXT}));
-            CLAY_TEXT(CLAY_STRING("Vulkan + Clay UI + miniaudio"),
-                      CLAY_TEXT_CONFIG({.fontSize = FONT_BODY, .textColor = COLOR_MUTED}));
-            CLAY_TEXT(dyn_string(ui->fpsText),
-                      CLAY_TEXT_CONFIG({.fontSize = FONT_BODY, .textColor = COLOR_TEXT}));
-
-            CLAY(buttonId, {
-                .layout = {
-                    .sizing = {CLAY_SIZING_GROW(0), CLAY_SIZING_FIT(0)},
-                    .padding = {16, 16, 10, 10},
-                    .childAlignment = {.x = CLAY_ALIGN_X_CENTER},
-                },
-                .backgroundColor = buttonColor,
-            }) {
-                CLAY_TEXT(CLAY_STRING("Play Sound"),
-                          CLAY_TEXT_CONFIG({.fontSize = FONT_BODY, .textColor = buttonText}));
-            }
-
-            CLAY_TEXT(dyn_string(ui->volumeText),
-                      CLAY_TEXT_CONFIG({.fontSize = FONT_BODY, .textColor = COLOR_TEXT}));
-            CLAY(trackId, {
-                .layout = {.sizing = {CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(16)}},
-                .backgroundColor = COLOR_TRACK,
-            }) {
-                CLAY(CLAY_ID("VolumeFill"), {
-                    .layout = {.sizing = {CLAY_SIZING_PERCENT(ui->volume), CLAY_SIZING_GROW(0)}},
-                    .backgroundColor = COLOR_FILL,
-                }) {}
-            }
-        }
-    }
-
+void opx_clay_ui_end(OPXClayUI* ui, float deltaTime) {
     Clay_RenderCommandArray cmds = Clay_EndLayout(deltaTime);
     render_commands(ui->renderer, cmds);
-    return events;
 }

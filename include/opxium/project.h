@@ -1,0 +1,50 @@
+#ifndef OPXIUM_PROJECT_H
+#define OPXIUM_PROJECT_H
+
+#include "types.h"
+#include <stddef.h>
+
+// Standard game project layout. Every folder below must exist in the project root.
+typedef enum {
+    OPX_DIR_ASSETS,   // textures, sprites, fonts, tilemaps
+    OPX_DIR_AUDIO,    // music and sfx
+    OPX_DIR_INPUT,    // controls.json action map
+    OPX_DIR_SCENES,   // scene / level data
+    OPX_DIR_SCRIPTS,  // gameplay C sources
+    OPX_DIR_UI,       // UI layout C sources and themes
+    OPX_DIR_CONFIG,   // game.json and other settings
+    OPX_DIR_COUNT
+} OPXProjectDir;
+
+#define OPX_PATH_MAX 1024
+
+typedef struct {
+    char root[OPX_PATH_MAX];
+    char title[128]; // window title, from config/game.json
+} OPXProject;
+
+// Folder name for a standard directory, e.g. "assets"
+const char* opx_project_dir_name(OPXProjectDir dir);
+
+// Opens a project and verifies every standard folder exists.
+// Prints each missing folder and returns OPXIUM_ERROR_PROJECT_INVALID if any are absent.
+OpxiumResult opx_project_open(OPXProject* project, const char* root);
+
+// Builds "<root>/<dir>/<relative>". Rejects absolute paths, backslashes and ".." segments.
+// Returns false if the path is rejected or does not fit in `out`.
+bool opx_project_resolve(const OPXProject* project, OPXProjectDir dir, const char* relative,
+                         char* out, size_t capacity);
+
+// Reads a whole file as a NUL-terminated string; caller frees. Returns NULL if unreadable.
+char* opx_project_read_file(const OPXProject* project, OPXProjectDir dir, const char* relative,
+                            size_t* outSize);
+
+// Applies config/game.json (title, width, height, validation) over `config`.
+// A missing file keeps the defaults; an invalid one prints a warning and keeps them.
+void opx_project_load_config(OPXProject* project, OpxiumConfig* config);
+
+// Resolves a path inside the engine install (shaders, default font).
+// Uses $OPXIUM_ROOT if set, otherwise the directory the engine was built in.
+bool opx_engine_resource_path(const char* relative, char* out, size_t capacity);
+
+#endif // OPXIUM_PROJECT_H

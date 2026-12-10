@@ -1,6 +1,6 @@
 ---
 title: Architecture
-nav_order: 3
+nav_order: 4
 ---
 
 # Architecture
@@ -11,6 +11,7 @@ All engine state lives in one `OpxiumEngine` struct ([engine.h](https://github.c
 
 `opxium_engine_init` creates things in this order and tears them down in reverse:
 
+0. Project layout check (`opx_project_open`) and `config/game.json` overrides. Fails before anything else if a standard folder is missing.
 1. GLFW window
 2. Vulkan instance (adds the portability extension on macOS)
 3. Window surface
@@ -18,21 +19,23 @@ All engine state lives in one `OpxiumEngine` struct ([engine.h](https://github.c
 5. Swapchain
 6. Renderer: render pass, framebuffers, command pool
 7. Command buffers (one per frame in flight) and sync objects (semaphores and fences)
-8. ECS world, physics world, audio engine, a generated click tone
+8. ECS world, physics world, audio engine, input action map (`input/controls.json`)
 9. UI renderer and Clay (non-fatal: on failure the engine runs without UI)
 
-Failures in steps 1 to 7 clean up what was created and return an `OpxiumResult` error.
+Failures in steps 0 to 7 clean up what was created and return an `OpxiumResult` error.
 
 ## Main loop
 
-`opxium_engine_run` repeats until the window closes:
+`opxium_engine_run` repeats until the window closes or `opxium_engine_request_quit` is called:
 
 ```
 poll window events
+update input actions
+update callback          (your scripts/ code, optional)
 physics step (dt fixed at 1/60)
 draw_frame:
     wait for this frame's fence
-    update UI   (mouse input, Clay layout, queue draw commands)
+    update UI   (mouse input, Clay begin, ui callback, Clay end, queue draw commands)
     acquire swapchain image
     record command buffer (clear, then UI draw)
     submit, present

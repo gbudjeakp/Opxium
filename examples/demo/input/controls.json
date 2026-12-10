@@ -1,0 +1,6 @@
+{
+  "actions": {
+    "play_sound": ["Space", "Gamepad:A"],
+    "quit": ["Escape", "Gamepad:Start"]
+  }
+}

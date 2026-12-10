@@ -1,0 +1,144 @@
+#include "opxium/project.h"
+#include "cJSON.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+
+#ifndef OPXIUM_ROOT_DEFAULT
+#define OPXIUM_ROOT_DEFAULT "."
+#endif
+
+static const char* const DIR_NAMES[OPX_DIR_COUNT] = {
+    "assets", "audio", "input", "scenes", "scripts", "ui", "config",
+};
+
+const char* opx_project_dir_name(OPXProjectDir dir) {
+    return dir >= 0 && dir < OPX_DIR_COUNT ? DIR_NAMES[dir] : "";
+}
+
+static bool is_directory(const char* path) {
+    struct stat st;
+    return stat(path, &st) == 0 && S_ISDIR(st.st_mode);
+}
+
+static bool join_path(char* out, size_t capacity, const char* a, const char* b, const char* c) {
+    int n = snprintf(out, capacity, "%s%s%s%s%s", a, b && *b ? "/" : "", b ? b : "",
+                     c && *c ? "/" : "", c ? c : "");
+    return n >= 0 && (size_t)n < capacity;
+}
+
+OpxiumResult opx_project_open(OPXProject* project, const char* root) {
+    memset(project, 0, sizeof(*project));
+    if (!root || !*root) root = ".";
+
+    if (snprintf(project->root, sizeof(project->root), "%s", root) >= (int)sizeof(project->root)) {
+        fprintf(stderr, "[Opxium Project] Project path is too long\n");
+        return OPXIUM_ERROR_PROJECT_INVALID;
+    }
+    if (!is_directory(project->root)) {
+        fprintf(stderr, "[Opxium Project] '%s' is not a directory\n", project->root);
+        return OPXIUM_ERROR_PROJECT_INVALID;
+    }
+
+    int missing = 0;
+    for (int i = 0; i < OPX_DIR_COUNT; i++) {
+        char path[OPX_PATH_MAX];
+        if (!join_path(path, sizeof(path), project->root, DIR_NAMES[i], NULL) || !is_directory(path)) {
+            fprintf(stderr, "[Opxium Project] Missing folder: %s/\n", DIR_NAMES[i]);
+            missing++;
+        }
+    }
+    if (missing) {
+        fprintf(stderr,
+                "[Opxium Project] '%s' does not follow the Opxium project layout (%d folder(s) missing).\n"
+                "                 Create them, or start from `make new-project NAME=<name>`.\n",
+                project->root, missing);
+        return OPXIUM_ERROR_PROJECT_INVALID;
+    }
+    return OPXIUM_SUCCESS;
+}
+
+static bool relative_path_is_safe(const char* rel) {
+    if (rel[0] == '/' || strchr(rel, '\\') || (rel[0] && rel[1] == ':')) return false;
+    const char* seg = rel;
+    while (*seg) {
+        const char* end = strchr(seg, '/');
+        size_t len = end ? (size_t)(end - seg) : strlen(seg);
+        if (len == 2 && seg[0] == '.' && seg[1] == '.') return false;
+        if (!end) break;
+        seg = end + 1;
+    }
+    return true;
+}
+
+bool opx_project_resolve(const OPXProject* project, OPXProjectDir dir, const char* relative,
+                         char* out, size_t capacity) {
+    if (!project || !out || capacity == 0 || dir < 0 || dir >= OPX_DIR_COUNT) return false;
+    if (!relative) relative = "";
+    if (!relative_path_is_safe(relative)) return false;
+
+    char base[OPX_PATH_MAX];
+    if (!join_path(base, sizeof(base), project->root, DIR_NAMES[dir], NULL)) return false;
+    return join_path(out, capacity, base, relative, NULL);
+}
+
+static char* read_whole_file(const char* path, size_t* outSize) {
+    FILE* f = fopen(path, "rb");
+    if (!f) return NULL;
+    fseek(f, 0, SEEK_END);
+    long size = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    char* data = size >= 0 ? malloc((size_t)size + 1) : NULL;
+    if (data && fread(data, 1, (size_t)size, f) != (size_t)size) {
+        free(data);
+        data = NULL;
+    }
+    fclose(f);
+    if (data) {
+        data[size] = '\0';
+        if (outSize) *outSize = (size_t)size;
+    }
+    return data;
+}
+
+char* opx_project_read_file(const OPXProject* project, OPXProjectDir dir, const char* relative,
+                            size_t* outSize) {
+    char path[OPX_PATH_MAX];
+    if (!opx_project_resolve(project, dir, relative, path, sizeof(path))) return NULL;
+    return read_whole_file(path, outSize);
+}
+
+void opx_project_load_config(OPXProject* project, OpxiumConfig* config) {
+    char* text = opx_project_read_file(project, OPX_DIR_CONFIG, "game.json", NULL);
+    if (!text) return;
+
+    cJSON* json = cJSON_Parse(text);
+    free(text);
+    if (!json) {
+        fprintf(stderr, "[Opxium Project] config/game.json is not valid JSON; using defaults\n");
+        return;
+    }
+
+    const cJSON* title = cJSON_GetObjectItemCaseSensitive(json, "title");
+    const cJSON* width = cJSON_GetObjectItemCaseSensitive(json, "width");
+    const cJSON* height = cJSON_GetObjectItemCaseSensitive(json, "height");
+    const cJSON* validation = cJSON_GetObjectItemCaseSensitive(json, "validation");
+
+    if (cJSON_IsString(title) && title->valuestring[0]) {
+        snprintf(project->title, sizeof(project->title), "%s", title->valuestring);
+        config->appName = project->title;
+    }
+    if (cJSON_IsNumber(width) && width->valuedouble >= 1) config->windowWidth = (int)width->valuedouble;
+    if (cJSON_IsNumber(height) && height->valuedouble >= 1) config->windowHeight = (int)height->valuedouble;
+    if (cJSON_IsBool(validation)) config->enableValidation = cJSON_IsTrue(validation);
+
+    cJSON_Delete(json);
+}
+
+bool opx_engine_resource_path(const char* relative, char* out, size_t capacity) {
+    if (!relative || !relative_path_is_safe(relative)) return false;
+    const char* root = getenv("OPXIUM_ROOT");
+    if (!root || !*root) root = OPXIUM_ROOT_DEFAULT;
+    return join_path(out, capacity, root, relative, NULL);
+}
