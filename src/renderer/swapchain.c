@@ -1,5 +1,6 @@
 #include "opxium/swapchain.h"
 #include "opxium/device.h"
+#include "opxium/window.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <limits.h>

@@ -2,8 +2,158 @@
 #include "opxium/instance.h"
 #include "opxium/surface.h"
 #include "opxium/device.h"
+#include "opxium/renderer.h"
+#include "opxium/ecs.h"
+#include "opxium/physics.h"
+#include "opxium/audio.h"
+#include "opxium/ui.h"
 #include <stdio.h>
 #include <string.h>
+#include <stdint.h>
+
+// Resolved relative to the working directory (run from the repo root)
+#define OPXIUM_UI_VERT_SPV "build/shaders/ui.vert.spv"
+#define OPXIUM_UI_FRAG_SPV "build/shaders/ui.frag.spv"
+#define OPXIUM_FONT_PATH   "assets/font.ttf"
+
+static OpxiumResult create_command_buffers(OpxiumEngine* engine) {
+    VkCommandBufferAllocateInfo allocInfo = {0};
+    allocInfo.sType              = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+    allocInfo.commandPool        = engine->renderer.commandPool;
+    allocInfo.level              = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+    allocInfo.commandBufferCount = MAX_FRAMES_IN_FLIGHT;
+
+    if (vkAllocateCommandBuffers(engine->device, &allocInfo, engine->commandBuffers) != VK_SUCCESS) {
+        fprintf(stderr, "[Opxium] Failed to allocate command buffers\n");
+        return OPXIUM_ERROR_VULKAN_FAILED;
+    }
+
+    printf("[Opxium] Command buffers allocated\n");
+    return OPXIUM_SUCCESS;
+}
+
+static OpxiumResult create_sync_objects(OpxiumEngine* engine) {
+    VkSemaphoreCreateInfo semInfo = {0};
+    semInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+
+    VkFenceCreateInfo fenceInfo = {0};
+    fenceInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+    fenceInfo.flags = VK_FENCE_CREATE_SIGNALED_BIT; // pre-signaled so first frame doesn't stall
+
+    for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
+        if (vkCreateSemaphore(engine->device, &semInfo, NULL, &engine->imageAvailableSemaphores[i]) != VK_SUCCESS ||
+            vkCreateSemaphore(engine->device, &semInfo, NULL, &engine->renderFinishedSemaphores[i]) != VK_SUCCESS ||
+            vkCreateFence(engine->device, &fenceInfo, NULL, &engine->inFlightFences[i]) != VK_SUCCESS) {
+            fprintf(stderr, "[Opxium] Failed to create sync objects for frame %d\n", i);
+            return OPXIUM_ERROR_VULKAN_FAILED;
+        }
+    }
+
+    printf("[Opxium] Sync objects created\n");
+    return OPXIUM_SUCCESS;
+}
+
+static void record_command_buffer(OpxiumEngine* engine, VkCommandBuffer cmd, uint32_t imageIndex) {
+    VkCommandBufferBeginInfo beginInfo = {0};
+    beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+    vkBeginCommandBuffer(cmd, &beginInfo);
+
+    VkClearValue clearColor = {{{0.08f, 0.08f, 0.12f, 1.0f}}};
+
+    VkRenderPassBeginInfo rpInfo = {0};
+    rpInfo.sType             = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
+    rpInfo.renderPass        = engine->renderer.renderPass;
+    rpInfo.framebuffer       = engine->renderer.framebuffers[imageIndex];
+    rpInfo.renderArea.offset = (VkOffset2D){0, 0};
+    rpInfo.renderArea.extent = engine->swapchain.extent;
+    rpInfo.clearValueCount   = 1;
+    rpInfo.pClearValues      = &clearColor;
+
+    vkCmdBeginRenderPass(cmd, &rpInfo, VK_SUBPASS_CONTENTS_INLINE);
+    if (engine->uiReady) opx_uirender_record(&engine->uiRenderer, cmd, engine->swapchain.extent);
+    vkCmdEndRenderPass(cmd);
+    vkEndCommandBuffer(cmd);
+}
+
+static void update_ui(OpxiumEngine* engine, uint32_t frame) {
+    double now = glfwGetTime();
+    float dt = (float)(now - engine->lastFrameTime);
+    engine->lastFrameTime = now;
+
+    // Layout is in logical window units; the swapchain may be larger on HiDPI displays
+    int winW, winH;
+    glfwGetWindowSize(engine->window.handle, &winW, &winH);
+    if (winW <= 0 || winH <= 0) {
+        engine->uiRenderer.vertexCount = 0;
+        return;
+    }
+
+    double mx, my;
+    glfwGetCursorPos(engine->window.handle, &mx, &my);
+    bool down = glfwGetMouseButton(engine->window.handle, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
+
+    OPXUIInput input = {0};
+    input.mouseX        = (float)mx;
+    input.mouseY        = (float)my;
+    input.mouseDown     = down;
+    input.mouseClicked  = down && !engine->mouseWasDown;
+    input.mouseReleased = !down && engine->mouseWasDown;
+    engine->mouseWasDown = down;
+
+    opx_uirender_begin(&engine->uiRenderer, frame, (float)winW, (float)winH);
+    OPXClayUIEvents ev = opx_clay_ui_frame(&engine->clayUi, &input, (float)winW, (float)winH, dt);
+
+    if (ev.playSound) opx_sound_play(engine->audio, engine->clickSound);
+    if (ev.volumeChanged) opx_audio_set_master_volume(engine->audio, ev.volume);
+}
+
+static void draw_frame(OpxiumEngine* engine) {
+    uint32_t frame = engine->currentFrame;
+
+    vkWaitForFences(engine->device, 1, &engine->inFlightFences[frame], VK_TRUE, UINT64_MAX);
+    if (engine->uiReady) update_ui(engine, frame);
+
+    uint32_t imageIndex;
+    VkResult result = vkAcquireNextImageKHR(engine->device, engine->swapchain.handle,
+                                            UINT64_MAX, engine->imageAvailableSemaphores[frame],
+                                            VK_NULL_HANDLE, &imageIndex);
+    if (result == VK_ERROR_OUT_OF_DATE_KHR) {
+        // TODO: recreate swapchain on resize
+        return;
+    }
+
+    vkResetFences(engine->device, 1, &engine->inFlightFences[frame]);
+    vkResetCommandBuffer(engine->commandBuffers[frame], 0);
+    record_command_buffer(engine, engine->commandBuffers[frame], imageIndex);
+
+    VkSemaphore waitSems[]   = {engine->imageAvailableSemaphores[frame]};
+    VkSemaphore signalSems[] = {engine->renderFinishedSemaphores[frame]};
+    VkPipelineStageFlags waitStages[] = {VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT};
+
+    VkSubmitInfo submitInfo = {0};
+    submitInfo.sType                = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+    submitInfo.waitSemaphoreCount   = 1;
+    submitInfo.pWaitSemaphores      = waitSems;
+    submitInfo.pWaitDstStageMask    = waitStages;
+    submitInfo.commandBufferCount   = 1;
+    submitInfo.pCommandBuffers      = &engine->commandBuffers[frame];
+    submitInfo.signalSemaphoreCount = 1;
+    submitInfo.pSignalSemaphores    = signalSems;
+
+    vkQueueSubmit(engine->graphicsQueue, 1, &submitInfo, engine->inFlightFences[frame]);
+
+    VkSwapchainKHR swapchains[] = {engine->swapchain.handle};
+    VkPresentInfoKHR presentInfo = {0};
+    presentInfo.sType              = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
+    presentInfo.waitSemaphoreCount = 1;
+    presentInfo.pWaitSemaphores    = signalSems;
+    presentInfo.swapchainCount     = 1;
+    presentInfo.pSwapchains        = swapchains;
+    presentInfo.pImageIndices      = &imageIndex;
+
+    vkQueuePresentKHR(engine->presentQueue, &presentInfo);
+    engine->currentFrame = (frame + 1) % MAX_FRAMES_IN_FLIGHT;
+}
 
 OpxiumConfig opxium_default_config(void) {
     OpxiumConfig config = {0};
@@ -80,6 +230,65 @@ OpxiumResult opxium_engine_init(OpxiumEngine* engine, const OpxiumConfig* config
         return result;
     }
 
+    result = opxium_renderer_create(engine->device, engine->physicalDevice,
+                                    engine->surface, &engine->swapchain,
+                                    &engine->renderer);
+    if (result != OPXIUM_SUCCESS) {
+        opxium_swapchain_destroy(engine->device, &engine->swapchain);
+        opxium_destroy_logical_device(engine->device);
+        opxium_surface_destroy(engine->instance, engine->surface);
+        opxium_instance_destroy(engine->instance);
+        opxium_window_destroy(&engine->window);
+        return result;
+    }
+
+    result = create_command_buffers(engine);
+    if (result != OPXIUM_SUCCESS) {
+        opxium_renderer_destroy(engine->device, &engine->renderer);
+        opxium_swapchain_destroy(engine->device, &engine->swapchain);
+        opxium_destroy_logical_device(engine->device);
+        opxium_surface_destroy(engine->instance, engine->surface);
+        opxium_instance_destroy(engine->instance);
+        opxium_window_destroy(&engine->window);
+        return result;
+    }
+
+    result = create_sync_objects(engine);
+    if (result != OPXIUM_SUCCESS) {
+        opx_audio_destroy(engine->audio);
+        opxium_renderer_destroy(engine->device, &engine->renderer);
+        opxium_swapchain_destroy(engine->device, &engine->swapchain);
+        opxium_destroy_logical_device(engine->device);
+        opxium_surface_destroy(engine->instance, engine->surface);
+        opxium_instance_destroy(engine->instance);
+        opxium_window_destroy(&engine->window);
+        return result;
+    }
+
+    // Engine systems
+    opx_world_init(&engine->ecs);
+    opx_physics_init(&engine->physics);
+    opx_ui_init(&engine->ui, config->windowWidth, config->windowHeight);
+    if (!opx_audio_init(&engine->audio)) {
+        fprintf(stderr, "[Opxium] Audio init failed — continuing without audio\n");
+        engine->audio = NULL;
+    }
+    engine->clickSound = opx_sound_create_tone(engine->audio, 660.0f, 0.18f);
+
+    // GUI is non-fatal: without it the window just shows the clear color
+    result = opx_uirender_create(&engine->uiRenderer, engine->device, engine->physicalDevice,
+                                 engine->graphicsQueue, engine->renderer.commandPool,
+                                 engine->renderer.renderPass, engine->swapchain.imageFormat,
+                                 OPXIUM_UI_VERT_SPV, OPXIUM_UI_FRAG_SPV, OPXIUM_FONT_PATH);
+    if (result == OPXIUM_SUCCESS) {
+        int winW, winH;
+        glfwGetWindowSize(engine->window.handle, &winW, &winH);
+        engine->uiReady = opx_clay_ui_init(&engine->clayUi, &engine->uiRenderer, (float)winW, (float)winH);
+        if (!engine->uiReady) opx_uirender_destroy(&engine->uiRenderer);
+    }
+    if (!engine->uiReady) fprintf(stderr, "[Opxium] UI disabled (did you run `make shaders`?)\n");
+    engine->lastFrameTime = glfwGetTime();
+
     engine->isInitialized = true;
     engine->isRunning = true;
 
@@ -97,19 +306,8 @@ void opxium_engine_run(OpxiumEngine* engine) {
 
     while (!opxium_window_should_close(&engine->window) && engine->isRunning) {
         opxium_window_poll_events();
-
-        // TODO: Render frame
-        // - Acquire swapchain image
-        // - Record command buffer
-        // - Submit to queue
-        // - Present
-
-        // Handle window resize
-        if (engine->window.framebufferResized) {
-            engine->window.framebufferResized = false;
-            // TODO: Recreate swapchain
-            printf("[Opxium] Window resized to %dx%d\n", engine->window.width, engine->window.height);
-        }
+        opx_physics_step(&engine->physics, 1.0f / 60.0f);
+        draw_frame(engine);
     }
 
     // Wait for device to finish before cleanup
@@ -125,7 +323,22 @@ void opxium_engine_shutdown(OpxiumEngine* engine) {
 
     printf("[Opxium] Shutting down engine...\n");
 
+    if (engine->uiReady) {
+        opx_clay_ui_destroy(&engine->clayUi);
+        opx_uirender_destroy(&engine->uiRenderer);
+        engine->uiReady = false;
+    }
+    opx_audio_destroy(engine->audio);
+    opx_world_destroy(&engine->ecs);
+    opx_physics_destroy(&engine->physics);
+
     // Destroy in reverse order of creation
+    for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
+        vkDestroySemaphore(engine->device, engine->renderFinishedSemaphores[i], NULL);
+        vkDestroySemaphore(engine->device, engine->imageAvailableSemaphores[i], NULL);
+        vkDestroyFence(engine->device, engine->inFlightFences[i], NULL);
+    }
+    opxium_renderer_destroy(engine->device, &engine->renderer);
     opxium_swapchain_destroy(engine->device, &engine->swapchain);
     opxium_destroy_logical_device(engine->device);
     opxium_surface_destroy(engine->instance, engine->surface);

@@ -1,4 +1,5 @@
 #include "opxium/surface.h"
+#include "opxium/window.h"
 #include <stdio.h>
 
 OpxiumResult opxium_surface_create(VkInstance instance, OpxiumWindow* window, VkSurfaceKHR* surface) {
