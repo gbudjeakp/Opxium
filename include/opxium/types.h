@@ -34,6 +34,8 @@ typedef struct {
     int windowWidth;
     int windowHeight;
     bool enableValidation;
+    const char* projectRoot; // game project directory (default ".")
+    float fixedTimestep;     // seconds per simulation step (default 1/60)
 } OpxiumConfig;
 
 // Result codes
@@ -44,6 +46,7 @@ typedef enum {
     OPXIUM_ERROR_VULKAN_FAILED,
     OPXIUM_ERROR_DEVICE_NOT_FOUND,
     OPXIUM_ERROR_OUT_OF_MEMORY,
+    OPXIUM_ERROR_PROJECT_INVALID,
 } OpxiumResult;
 
 #endif // OPXIUM_TYPES_H

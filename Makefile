@@ -1,25 +1,14 @@
 # Opxium Game Engine Makefile
 # ============================
+# Builds the engine library (build/lib/libopxium.a), the shaders, and the demo project.
+# Game projects build against the library with mk/game.mk.
 
-# Platform detection
-OS := $(shell uname)
-ifeq ($(OS),Darwin)
-  HOMEBREW_PREFIX := $(shell brew --prefix 2>/dev/null || echo /opt/homebrew)
-  export PKG_CONFIG_PATH := $(HOMEBREW_PREFIX)/lib/pkgconfig:$(PKG_CONFIG_PATH)
-endif
+include mk/platform.mk
 
-# Compiler settings
-CC := gcc
 CFLAGS := -Wall -Wextra -Wpedantic -std=c11 -MMD -MP
 CFLAGS += -I./include -I./vendor
-CFLAGS += $(shell pkg-config --cflags glfw3 vulkan)
-
-LDFLAGS := $(shell pkg-config --libs glfw3 vulkan)
-LDFLAGS += -lm
-ifeq ($(OS),Darwin)
-  LDFLAGS += -Wl,-rpath,$(HOMEBREW_PREFIX)/lib
-  LDFLAGS += -framework CoreAudio -framework AudioToolbox -framework CoreFoundation
-endif
+CFLAGS += $(OPX_PKG_CFLAGS)
+CFLAGS += -DOPXIUM_ROOT_DEFAULT=\"$(CURDIR)\"
 
 # Build modes
 DEBUG_FLAGS := -g -O0 -DDEBUG
@@ -29,13 +18,14 @@ RELEASE_FLAGS := -O2 -DNDEBUG
 SRC_DIR := src
 BUILD_DIR := build
 OBJ_DIR := $(BUILD_DIR)/obj
-BIN_DIR := $(BUILD_DIR)/bin
+LIB_DIR := $(BUILD_DIR)/lib
 SHADER_DIR := shaders
 SHADER_BUILD_DIR := $(BUILD_DIR)/shaders
+DEMO_DIR := examples/demo
 
-# Source files
-SRCS := $(shell find $(SRC_DIR) -name '*.c')
-OBJS := $(patsubst $(SRC_DIR)/%.c,$(OBJ_DIR)/%.o,$(SRCS))
+# Engine sources (vendored cJSON is compiled into the library too)
+SRCS := $(shell find $(SRC_DIR) -name '*.c') vendor/cJSON.c
+OBJS := $(patsubst %.c,$(OBJ_DIR)/%.o,$(SRCS))
 
 # Shader files
 VERT_SHADERS := $(wildcard $(SHADER_DIR)/*.vert)
@@ -43,49 +33,48 @@ FRAG_SHADERS := $(wildcard $(SHADER_DIR)/*.frag)
 SPV_SHADERS := $(patsubst $(SHADER_DIR)/%.vert,$(SHADER_BUILD_DIR)/%.vert.spv,$(VERT_SHADERS))
 SPV_SHADERS += $(patsubst $(SHADER_DIR)/%.frag,$(SHADER_BUILD_DIR)/%.frag.spv,$(FRAG_SHADERS))
 
-# Output
-TARGET := $(BIN_DIR)/opxium
+LIB := $(LIB_DIR)/libopxium.a
 
-# Default target
+# Default target: debug build of library, shaders and demo
 .PHONY: all
 all: debug
 
-# Debug build
 .PHONY: debug
 debug: CFLAGS += $(DEBUG_FLAGS)
-debug: $(TARGET)
-	@echo "[DONE] Debug build complete: $(TARGET)"
+debug: lib demo
+	@echo "[DONE] Debug build complete"
 
-# Release build
 .PHONY: release
 release: CFLAGS += $(RELEASE_FLAGS)
-release: $(TARGET)
-	@echo "[DONE] Release build complete: $(TARGET)"
+release: lib demo
+	@echo "[DONE] Release build complete"
 
-# Main executable
-$(TARGET): $(OBJS) $(SPV_SHADERS) | $(BIN_DIR)
-	@echo "[LINK] $@"
-	@$(CC) $(OBJS) -o $@ $(LDFLAGS)
+# Engine library + shaders (what game projects depend on)
+.PHONY: lib
+lib: $(LIB) $(SPV_SHADERS)
 
-# Object files
-$(OBJ_DIR)/%.o: $(SRC_DIR)/%.c | $(OBJ_DIR)
+$(LIB): $(OBJS)
+	@mkdir -p $(LIB_DIR)
+	@echo "[AR] $@"
+	@rm -f $@
+	@ar rcs $@ $(OBJS)
+
+$(OBJ_DIR)/%.o: %.c
 	@mkdir -p $(dir $@)
 	@echo "[CC] $<"
 	@$(CC) $(CFLAGS) -c $< -o $@
 
-# Directories
-$(OBJ_DIR):
-	@mkdir -p $(OBJ_DIR)
-
-$(BIN_DIR):
-	@mkdir -p $(BIN_DIR)
-
-$(SHADER_BUILD_DIR):
-	@mkdir -p $(SHADER_BUILD_DIR)
+# Demo project (a normal game project living in examples/demo)
+.PHONY: demo
+demo: lib
+	@$(MAKE) --no-print-directory -C $(DEMO_DIR)
 
 # Shader compilation
 .PHONY: shaders
-shaders: $(SHADER_BUILD_DIR) $(SPV_SHADERS)
+shaders: $(SPV_SHADERS)
+
+$(SHADER_BUILD_DIR):
+	@mkdir -p $(SHADER_BUILD_DIR)
 
 $(SHADER_BUILD_DIR)/%.vert.spv: $(SHADER_DIR)/%.vert | $(SHADER_BUILD_DIR)
 	@echo "[SHADER] $<"
@@ -95,17 +84,32 @@ $(SHADER_BUILD_DIR)/%.frag.spv: $(SHADER_DIR)/%.frag | $(SHADER_BUILD_DIR)
 	@echo "[SHADER] $<"
 	@glslc $< -o $@
 
-# Run the application
+# Run the demo from its own project directory
 .PHONY: run
-run: debug
-	@echo "[RUN] $(TARGET)"
-	@./$(TARGET)
+run: demo
+	@$(MAKE) --no-print-directory -C $(DEMO_DIR) run
+
+# Unit tests (no GPU needed): every tests/test_*.c is built and run
+.PHONY: test
+test: $(LIB)
+	@mkdir -p $(BUILD_DIR)/bin
+	@for t in tests/test_*.c; do \
+		name=$$(basename $$t .c); \
+		$(CC) $(CFLAGS) $$t $(LIB) -o $(BUILD_DIR)/bin/$$name $(OPX_LDLIBS) || exit 1; \
+		echo "[TEST] $$name"; \
+		./$(BUILD_DIR)/bin/$$name || exit 1; \
+	done
+
+# Create a new game project: make new-project NAME=mygame [DIR=..]
+.PHONY: new-project
+new-project:
+	@./tools/new-project.sh "$(NAME)" "$(DIR)"
 
 # Clean build artifacts
 .PHONY: clean
 clean:
-	@echo "[CLEAN] Removing build directory"
-	@rm -rf $(BUILD_DIR)
+	@echo "[CLEAN] Removing build directories"
+	@rm -rf $(BUILD_DIR) $(DEMO_DIR)/build
 
 # Rebuild from scratch
 .PHONY: rebuild
@@ -140,16 +144,19 @@ help:
 	@echo "=========================="
 	@echo ""
 	@echo "Targets:"
-	@echo "  all       - Build debug version (default)"
-	@echo "  debug     - Build with debug symbols"
-	@echo "  release   - Build optimized version"
-	@echo "  shaders   - Compile GLSL shaders to SPIR-V"
-	@echo "  run       - Build and run the engine"
-	@echo "  clean     - Remove build artifacts"
-	@echo "  rebuild   - Clean and rebuild"
-	@echo "  deps      - Install dependencies (apt)"
-	@echo "  format    - Format source code"
-	@echo "  help      - Show this help"
+	@echo "  all          - Build library, shaders and demo (debug, default)"
+	@echo "  release      - Optimized build"
+	@echo "  lib          - Build only libopxium.a and shaders"
+	@echo "  demo         - Build the demo project"
+	@echo "  run          - Build and run the demo"
+	@echo "  test         - Run unit tests"
+	@echo "  new-project  - Scaffold a game: make new-project NAME=mygame [DIR=..]"
+	@echo "  shaders      - Compile GLSL shaders to SPIR-V"
+	@echo "  clean        - Remove build artifacts"
+	@echo "  rebuild      - Clean and rebuild"
+	@echo "  deps         - Install dependencies"
+	@echo "  format       - Format source code"
+	@echo "  help         - Show this help"
 
 # Dependency tracking
 -include $(OBJS:.o=.d)

@@ -7,14 +7,13 @@
 #include "opxium/physics.h"
 #include "opxium/audio.h"
 #include "opxium/ui.h"
+#include "opxium/project.h"
+#include "opxium/input.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdint.h>
 
-// Resolved relative to the working directory (run from the repo root)
-#define OPXIUM_UI_VERT_SPV "build/shaders/ui.vert.spv"
-#define OPXIUM_UI_FRAG_SPV "build/shaders/ui.frag.spv"
-#define OPXIUM_FONT_PATH   "assets/font.ttf"
+#define OPX_MAX_FIXED_STEPS 5
 
 static OpxiumResult create_command_buffers(OpxiumEngine* engine) {
     VkCommandBufferAllocateInfo allocInfo = {0};
@@ -76,10 +75,6 @@ static void record_command_buffer(OpxiumEngine* engine, VkCommandBuffer cmd, uin
 }
 
 static void update_ui(OpxiumEngine* engine, uint32_t frame) {
-    double now = glfwGetTime();
-    float dt = (float)(now - engine->lastFrameTime);
-    engine->lastFrameTime = now;
-
     // Layout is in logical window units; the swapchain may be larger on HiDPI displays
     int winW, winH;
     glfwGetWindowSize(engine->window.handle, &winW, &winH);
@@ -101,10 +96,9 @@ static void update_ui(OpxiumEngine* engine, uint32_t frame) {
     engine->mouseWasDown = down;
 
     opx_uirender_begin(&engine->uiRenderer, frame, (float)winW, (float)winH);
-    OPXClayUIEvents ev = opx_clay_ui_frame(&engine->clayUi, &input, (float)winW, (float)winH, dt);
-
-    if (ev.playSound) opx_sound_play(engine->audio, engine->clickSound);
-    if (ev.volumeChanged) opx_audio_set_master_volume(engine->audio, ev.volume);
+    opx_clay_ui_begin(&engine->clayUi, &input, (float)winW, (float)winH);
+    if (engine->uiFn) engine->uiFn(engine, &input, engine->deltaTime, engine->uiUserData);
+    opx_clay_ui_end(&engine->clayUi, engine->deltaTime);
 }
 
 static void draw_frame(OpxiumEngine* engine) {
@@ -162,17 +156,26 @@ OpxiumConfig opxium_default_config(void) {
     config.windowWidth = 800;
     config.windowHeight = 600;
     config.enableValidation = true;
+    config.projectRoot = ".";
+    config.fixedTimestep = 1.0f / 60.0f;
     return config;
 }
 
-OpxiumResult opxium_engine_init(OpxiumEngine* engine, const OpxiumConfig* config) {
+OpxiumResult opxium_engine_init(OpxiumEngine* engine, const OpxiumConfig* requested) {
     printf("[Opxium] Initializing engine...\n");
 
     // Clear engine state
     memset(engine, 0, sizeof(OpxiumEngine));
-    engine->config = *config;
+    engine->config = *requested;
+    const OpxiumConfig* config = &engine->config;
 
     OpxiumResult result;
+
+    // The project layout is mandatory; config/game.json may override window settings
+    result = opx_project_open(&engine->project, requested->projectRoot);
+    if (result != OPXIUM_SUCCESS) return result;
+    opx_project_load_config(&engine->project, &engine->config);
+    printf("[Opxium] Project: %s\n", engine->project.root);
 
     result = opxium_window_create(&engine->window, config->windowWidth, config->windowHeight, config->appName);
     if (result != OPXIUM_SUCCESS) {
@@ -273,20 +276,29 @@ OpxiumResult opxium_engine_init(OpxiumEngine* engine, const OpxiumConfig* config
         fprintf(stderr, "[Opxium] Audio init failed — continuing without audio\n");
         engine->audio = NULL;
     }
-    engine->clickSound = opx_sound_create_tone(engine->audio, 660.0f, 0.18f);
+
+    opx_input_init(&engine->input, engine->window.handle);
+    opx_input_load_map(&engine->input, &engine->project, "controls.json");
 
     // GUI is non-fatal: without it the window just shows the clear color
-    result = opx_uirender_create(&engine->uiRenderer, engine->device, engine->physicalDevice,
-                                 engine->graphicsQueue, engine->renderer.commandPool,
-                                 engine->renderer.renderPass, engine->swapchain.imageFormat,
-                                 OPXIUM_UI_VERT_SPV, OPXIUM_UI_FRAG_SPV, OPXIUM_FONT_PATH);
+    char vertPath[OPX_PATH_MAX], fragPath[OPX_PATH_MAX], fontPath[OPX_PATH_MAX];
+    if (opx_engine_resource_path("build/shaders/ui.vert.spv", vertPath, sizeof(vertPath)) &&
+        opx_engine_resource_path("build/shaders/ui.frag.spv", fragPath, sizeof(fragPath)) &&
+        opx_engine_resource_path("resources/fonts/default.ttf", fontPath, sizeof(fontPath))) {
+        result = opx_uirender_create(&engine->uiRenderer, engine->device, engine->physicalDevice,
+                                     engine->graphicsQueue, engine->renderer.commandPool,
+                                     engine->renderer.renderPass, engine->swapchain.imageFormat,
+                                     vertPath, fragPath, fontPath);
+    } else {
+        result = OPXIUM_ERROR_INIT_FAILED;
+    }
     if (result == OPXIUM_SUCCESS) {
         int winW, winH;
         glfwGetWindowSize(engine->window.handle, &winW, &winH);
         engine->uiReady = opx_clay_ui_init(&engine->clayUi, &engine->uiRenderer, (float)winW, (float)winH);
         if (!engine->uiReady) opx_uirender_destroy(&engine->uiRenderer);
     }
-    if (!engine->uiReady) fprintf(stderr, "[Opxium] UI disabled (did you run `make shaders`?)\n");
+    if (!engine->uiReady) fprintf(stderr, "[Opxium] UI disabled (is the engine built? set OPXIUM_ROOT if it moved)\n");
     engine->lastFrameTime = glfwGetTime();
 
     engine->isInitialized = true;
@@ -306,7 +318,20 @@ void opxium_engine_run(OpxiumEngine* engine) {
 
     while (!opxium_window_should_close(&engine->window) && engine->isRunning) {
         opxium_window_poll_events();
-        opx_physics_step(&engine->physics, 1.0f / 60.0f);
+        opx_input_update(&engine->input);
+
+        double now = glfwGetTime();
+        engine->deltaTime = (float)(now - engine->lastFrameTime);
+        engine->lastFrameTime = now;
+
+        if (engine->updateFn) engine->updateFn(engine, engine->deltaTime, engine->updateUserData);
+
+        const float step = engine->config.fixedTimestep > 0.0f ? engine->config.fixedTimestep : 1.0f / 60.0f;
+        int steps = opxium_fixed_steps(&engine->fixedAccumulator, engine->deltaTime, step, OPX_MAX_FIXED_STEPS);
+        for (int i = 0; i < steps; i++) {
+            if (engine->fixedUpdateFn) engine->fixedUpdateFn(engine, step, engine->fixedUpdateUserData);
+            opx_physics_step(&engine->physics, step);
+        }
         draw_frame(engine);
     }
 
@@ -314,6 +339,38 @@ void opxium_engine_run(OpxiumEngine* engine) {
     vkDeviceWaitIdle(engine->device);
 
     printf("[Opxium] Exiting main loop\n");
+}
+
+void opxium_engine_set_update_callback(OpxiumEngine* engine, OpxiumUpdateFn fn, void* userData) {
+    engine->updateFn = fn;
+    engine->updateUserData = userData;
+}
+
+void opxium_engine_set_fixed_update_callback(OpxiumEngine* engine, OpxiumUpdateFn fn, void* userData) {
+    engine->fixedUpdateFn = fn;
+    engine->fixedUpdateUserData = userData;
+}
+
+int opxium_fixed_steps(float* accumulator, float frameDt, float step, int maxSteps) {
+    if (step <= 0.0f || maxSteps <= 0) return 0;
+    *accumulator += frameDt;
+
+    int steps = 0;
+    while (*accumulator >= step && steps < maxSteps) {
+        *accumulator -= step;
+        steps++;
+    }
+    if (*accumulator >= step) *accumulator = 0.0f; // too far behind: drop the backlog
+    return steps;
+}
+
+void opxium_engine_set_ui_callback(OpxiumEngine* engine, OpxiumUIFn fn, void* userData) {
+    engine->uiFn = fn;
+    engine->uiUserData = userData;
+}
+
+void opxium_engine_request_quit(OpxiumEngine* engine) {
+    engine->isRunning = false;
 }
 
 void opxium_engine_shutdown(OpxiumEngine* engine) {

@@ -1,6 +1,6 @@
 ---
 title: Physics and collision
-nav_order: 8
+nav_order: 11
 ---
 
 # Physics and collision
@@ -35,4 +35,4 @@ The test functions `opx_aabb_vs_aabb`, `opx_sphere_vs_sphere` and `opx_aabb_vs_s
 - The collider-to-body link is stored in `collider.offset.x`, so collider `offset` cannot be used as a local offset.
 - No rotation response (angular velocity is stored but not integrated), no friction, no raycasts.
 - Broadphase is quadratic, so it suits a few hundred colliders.
-- Shapes are 3D. For a 2.5D game you would typically use one of the Y/Z axes as height and either ignore it or add a 2D tile collision layer; see the [roadmap](roadmap).
+- Shapes are 3D. For a 2.5D game, characters on the grid should use [tile collision](world#tile-collision) instead, and keep this world for dynamic objects.

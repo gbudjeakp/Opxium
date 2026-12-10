@@ -11,6 +11,9 @@
 #include "surface.h"
 #include "swapchain.h"
 #include "engine.h"
+#include "tilemap.h"
+#include "terrain.h"
+#include "pathfinding.h"
 
 // Version info
 #define OPXIUM_VERSION_MAJOR 0

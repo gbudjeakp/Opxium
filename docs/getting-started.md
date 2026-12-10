@@ -25,49 +25,64 @@ On macOS this runs `brew install glfw vulkan-headers vulkan-loader molten-vk sha
 ## Build and run
 
 ```bash
-make          # debug build
+make          # engine library, shaders and the demo project
+make run      # build and run the demo (examples/demo)
 make release  # optimized build
-make run      # build and run
-make shaders  # compile shaders/*.vert|frag to build/shaders/*.spv
+make lib      # only libopxium.a and the shaders
+make test     # unit tests (project layout, input map)
 make clean
 make rebuild
 ```
 
-{: .important }
-Run from the repository root. The engine loads `build/shaders/*.spv` and `assets/font.ttf` relative to the working directory. If either is missing the engine still starts but prints `UI disabled` and shows only the clear color.
+## Make your own game
 
-## Using the engine in your own `main`
+```bash
+make new-project NAME=mygame
+cd ../mygame
+make run
+```
+
+This creates a project that follows the [standard layout](project-structure) (assets, audio, input, scenes, scripts, ui, config). Run a game from its own folder. The engine finds its shaders and default font through the directory it was built in; set `OPXIUM_ROOT` if you move the engine.
+
+{: .important }
+A game folder missing any standard folder is rejected at startup with a message listing what is missing. If the UI shaders or default font cannot be found, the engine still starts but prints `UI disabled` and shows only the clear color.
+
+## What a game's `main.c` looks like
 
 ```c
 #include "opxium/opxium.h"
 
 int main(void) {
-    OpxiumConfig config = opxium_default_config();
-    config.appName      = "My Game";
-    config.windowWidth  = 1280;
-    config.windowHeight = 720;
+    OpxiumConfig config = opxium_default_config();   // title/size come from config/game.json
+    config.projectRoot = ".";
 
     OpxiumEngine engine;
     if (opxium_engine_init(&engine, &config) != OPXIUM_SUCCESS) return 1;
+
+    opxium_engine_set_update_callback(&engine, game_update, NULL); // scripts/
+    opxium_engine_set_ui_callback(&engine, hud_draw, NULL);        // ui/
+
     opxium_engine_run(&engine);
     opxium_engine_shutdown(&engine);
     return 0;
 }
 ```
 
-## Project layout
+## Engine repository layout
 
 | Path | Contents |
 |------|----------|
 | `include/opxium/` | Public headers |
-| `src/core/` | Engine init, main loop, shutdown ([engine.c](https://github.com/gbudjeakp/Opxium/blob/main/src/core/engine.c)) |
+| `src/core/` | Engine init, main loop, shutdown, project layout (`engine.c`, `project.c`) |
 | `src/platform/` | GLFW window |
 | `src/renderer/` | Vulkan setup and the UI renderer |
-| `src/ui/` | Clay layout (`clay_ui.c`) and the older immediate-mode `ui.c` (unused) |
-| `src/audio/`, `src/ecs/`, `src/physics/` | Subsystems |
-| `shaders/` | GLSL source |
-| `assets/` | Runtime assets (font) |
-| `vendor/` | Single-header third-party libraries: `clay.h`, `miniaudio.h`, `stb_truetype.h` |
+| `src/input/` | Action-map input |
+| `src/ui/` | Clay plumbing (`clay_ui.c`) and the older immediate-mode `ui.c` (unused) |
+| `src/audio/`, `src/ecs/`, `src/physics/`, `src/world/` | Subsystems (`world` = tilemap, terrain, pathfinding) |
+| `shaders/`, `resources/` | Engine GLSL and the default font |
+| `mk/`, `templates/`, `tools/` | Build rules for games, the project scaffold, the generator script |
+| `examples/demo/` | A complete game project |
+| `vendor/` | Single-header third-party libraries: `clay.h`, `miniaudio.h`, `stb_truetype.h`, `cJSON` |
 
 ## Troubleshooting
 
