@@ -21,6 +21,16 @@ A lightweight Vulkan-based game engine written in C.
 
 ### Installing Dependencies
 
+**macOS:**
+```bash
+make deps
+```
+
+Or manually:
+```bash
+brew install glfw vulkan-headers vulkan-loader molten-vk shaderc
+```
+
 **Ubuntu/Debian:**
 ```bash
 make deps
@@ -63,6 +73,8 @@ make clean
 make rebuild
 ```
 
+Run from the repo root: the engine loads `build/shaders/*.spv` and `assets/font.ttf` relative to the working directory. `make` compiles the GLSL in `shaders/` with `glslc`.
+
 ## Usage
 
 ```c
@@ -86,19 +98,13 @@ int main() {
 }
 ```
 
+## Documentation
+
+Full docs (architecture, renderer, UI, audio, ECS, physics, roadmap) live in [`docs/`](docs) and are published with GitHub Pages at https://gbudjeakp.github.io/Opxium/.
+
 ## Roadmap
 
-- [ ] Graphics pipeline creation
-- [ ] Command buffer recording
-- [ ] Frame rendering
-- [ ] Render pass management
-- [ ] Framebuffer creation
-- [ ] Depth buffering
-- [ ] Texture loading
-- [ ] Model loading
-- [ ] Input handling
-- [ ] ECS (Entity Component System)
-- [ ] Audio system
+The goal is a 2.5D game. Collision exists (3D AABB/sphere); pathfinding, tilemaps and terrain generation are planned. See [docs/roadmap.md](docs/roadmap.md).
 
 ## License
 

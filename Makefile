@@ -1,14 +1,25 @@
 # Opxium Game Engine Makefile
 # ============================
 
+# Platform detection
+OS := $(shell uname)
+ifeq ($(OS),Darwin)
+  HOMEBREW_PREFIX := $(shell brew --prefix 2>/dev/null || echo /opt/homebrew)
+  export PKG_CONFIG_PATH := $(HOMEBREW_PREFIX)/lib/pkgconfig:$(PKG_CONFIG_PATH)
+endif
+
 # Compiler settings
 CC := gcc
-CFLAGS := -Wall -Wextra -Wpedantic -std=c11
-CFLAGS += -I./include
+CFLAGS := -Wall -Wextra -Wpedantic -std=c11 -MMD -MP
+CFLAGS += -I./include -I./vendor
 CFLAGS += $(shell pkg-config --cflags glfw3 vulkan)
 
 LDFLAGS := $(shell pkg-config --libs glfw3 vulkan)
 LDFLAGS += -lm
+ifeq ($(OS),Darwin)
+  LDFLAGS += -Wl,-rpath,$(HOMEBREW_PREFIX)/lib
+  LDFLAGS += -framework CoreAudio -framework AudioToolbox -framework CoreFoundation
+endif
 
 # Build modes
 DEBUG_FLAGS := -g -O0 -DDEBUG
@@ -52,7 +63,7 @@ release: $(TARGET)
 	@echo "[DONE] Release build complete: $(TARGET)"
 
 # Main executable
-$(TARGET): $(OBJS) | $(BIN_DIR)
+$(TARGET): $(OBJS) $(SPV_SHADERS) | $(BIN_DIR)
 	@echo "[LINK] $@"
 	@$(CC) $(OBJS) -o $@ $(LDFLAGS)
 
@@ -100,16 +111,21 @@ clean:
 .PHONY: rebuild
 rebuild: clean all
 
-# Install dependencies (Ubuntu/Debian)
+# Install dependencies
 .PHONY: deps
 deps:
-	@echo "[DEPS] Installing dependencies..."
+ifeq ($(OS),Darwin)
+	@echo "[DEPS] Installing dependencies via Homebrew..."
+	brew install glfw vulkan-headers vulkan-loader molten-vk shaderc
+else
+	@echo "[DEPS] Installing dependencies via apt-get..."
 	sudo apt-get update
 	sudo apt-get install -y \
 		libglfw3-dev \
 		libvulkan-dev \
 		vulkan-validationlayers-dev \
 		glslc
+endif
 
 # Format source code
 .PHONY: format

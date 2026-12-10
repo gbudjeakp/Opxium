@@ -1,0 +1,19 @@
+title: Opxium
+description: A lightweight Vulkan-based game engine written in C, heading toward 2.5D games.
+url: https://gbudjeakp.github.io
+baseurl: /Opxium
+remote_theme: just-the-docs/just-the-docs
+plugins:
+  - jekyll-remote-theme
+color_scheme: dark
+search_enabled: true
+heading_anchors: true
+callouts:
+  note:
+    title: Note
+    color: blue
+  important:
+    title: Important
+    color: red
+aux_links:
+  GitHub: https://github.com/gbudjeakp/Opxium

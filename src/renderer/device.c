@@ -196,14 +196,35 @@ OpxiumResult opxium_create_logical_device(
     // Specify device features to use
     VkPhysicalDeviceFeatures deviceFeatures = {0};
 
+    // Build extension list; on macOS add portability_subset if the device exposes it
+    uint32_t enabledExtCount = DEVICE_EXTENSION_COUNT;
+    const char* extNames[8]; // enough headroom for future extensions
+    for (uint32_t i = 0; i < DEVICE_EXTENSION_COUNT; i++) extNames[i] = DEVICE_EXTENSIONS[i];
+
+#ifdef __APPLE__
+    uint32_t availCount = 0;
+    vkEnumerateDeviceExtensionProperties(physicalDevice, NULL, &availCount, NULL);
+    VkExtensionProperties* avail = malloc(availCount * sizeof(VkExtensionProperties));
+    if (avail) {
+        vkEnumerateDeviceExtensionProperties(physicalDevice, NULL, &availCount, avail);
+        for (uint32_t i = 0; i < availCount; i++) {
+            if (strcmp(avail[i].extensionName, "VK_KHR_portability_subset") == 0) {
+                extNames[enabledExtCount++] = "VK_KHR_portability_subset";
+                break;
+            }
+        }
+        free(avail);
+    }
+#endif
+
     // Create the logical device
     VkDeviceCreateInfo createInfo = {0};
-    createInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
-    createInfo.queueCreateInfoCount = queueFamilyCount;
-    createInfo.pQueueCreateInfos = queueCreateInfos;
-    createInfo.pEnabledFeatures = &deviceFeatures;
-    createInfo.enabledExtensionCount = DEVICE_EXTENSION_COUNT;
-    createInfo.ppEnabledExtensionNames = DEVICE_EXTENSIONS;
+    createInfo.sType                   = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
+    createInfo.queueCreateInfoCount    = queueFamilyCount;
+    createInfo.pQueueCreateInfos       = queueCreateInfos;
+    createInfo.pEnabledFeatures        = &deviceFeatures;
+    createInfo.enabledExtensionCount   = enabledExtCount;
+    createInfo.ppEnabledExtensionNames = extNames;
 
     // Validation layers (deprecated for devices but included for compatibility)
     if (enableValidation) {
