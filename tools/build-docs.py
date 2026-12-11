@@ -244,7 +244,7 @@ def build():
             meta, body = parse_front_matter(f.read())
         if "title" not in meta:
             sys.exit("%s: missing 'title' in front matter" % name)
-        pages.append((int(meta.get("nav_order", 999)), name[:-3], meta, body))
+        pages.append((float(meta.get("nav_order", 999)), name[:-3], meta, body))
     pages.sort()
     slugs = {slug for _, slug, _, _ in pages}
 

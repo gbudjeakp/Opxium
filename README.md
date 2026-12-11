@@ -62,7 +62,7 @@ make run               # now runs my-game
 
 `make run` runs the active project: the one you created last, or the built-in empty starter. Every project follows one standard layout (`assets/`, `audio/`, `input/`, `scenes/`, `scripts/`, `ui/`, `config/`) and the engine refuses to start without it.
 
-Other commands: `make demo` (feature showcase), `make test`, `make release`, `make clean`, `make help`. See [docs-src/getting-started.md](docs-src/getting-started.md) and [docs-src/project-structure.md](docs-src/project-structure.md).
+Other commands: `make demo` (feature showcase), `make test`, `make release`, `make clean`, `make help`. Start with [docs-src/how-it-works.md](docs-src/how-it-works.md) (how the pieces connect, plus a complete small game), then see [docs-src/getting-started.md](docs-src/getting-started.md) and [docs-src/project-structure.md](docs-src/project-structure.md).
 
 ## Documentation
 
