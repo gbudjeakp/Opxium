@@ -103,5 +103,6 @@ examples/demo     a feature showcase project (`make demo`)
 tools/            new-project.sh (behind `make project`)
 projects/         your games (git-ignored, created by `make project`)
 tests/            unit tests (`make test`)
-docs/             this site
+docs-src/         docs source (markdown); `make docs` builds it into docs/index.html
+docs/             the built static docs site
 ```

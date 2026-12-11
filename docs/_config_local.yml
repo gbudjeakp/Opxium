@@ -1,5 +1,0 @@
-# Used by `make docs`: use the installed theme gem instead of fetching it from GitHub
-remote_theme:
-theme: just-the-docs
-url: http://localhost:4000
-baseurl: ""

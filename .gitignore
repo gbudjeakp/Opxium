@@ -60,7 +60,3 @@ dkms.conf
 # Local developer state
 .opxium-project
 projects/
-docs/_site/
-docs/.bundle/
-docs/.jekyll-cache/
-docs/Gemfile.lock

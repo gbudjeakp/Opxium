@@ -62,15 +62,15 @@ make run               # now runs my-game
 
 `make run` runs the active project: the one you created last, or the built-in empty starter. Every project follows one standard layout (`assets/`, `audio/`, `input/`, `scenes/`, `scripts/`, `ui/`, `config/`) and the engine refuses to start without it.
 
-Other commands: `make demo` (feature showcase), `make test`, `make release`, `make clean`, `make help`. See [docs/getting-started.md](docs/getting-started.md) and [docs/project-structure.md](docs/project-structure.md).
+Other commands: `make demo` (feature showcase), `make test`, `make release`, `make clean`, `make help`. See [docs-src/getting-started.md](docs-src/getting-started.md) and [docs-src/project-structure.md](docs-src/project-structure.md).
 
 ## Documentation
 
-Full docs (architecture, renderer, UI, audio, ECS, physics, roadmap) live in [`docs/`](docs) and are published with GitHub Pages at https://gbudjeakp.github.io/Opxium/. They are Jekyll pages, so preview them with `make docs` (Docker, http://localhost:4000); a plain static server will show 404s and raw template tags.
+Full docs live in [`docs-src/`](docs-src) (markdown) and are built into a single static page, `docs/index.html`, published with GitHub Pages at https://gbudjeakp.github.io/Opxium/. Edit the markdown, then run `make docs` to rebuild and preview at http://localhost:8000 (needs `pip install markdown`). The built page is committed, so any static server can show it too.
 
 ## Roadmap
 
-The goal is a 2.5D game. Today there is a tilemap with heights, seeded terrain generation, tile collision, A* pathfinding and a fixed-timestep loop ([docs/world.md](docs/world.md)). Next up is a sprite renderer to draw it in-game. See [docs/roadmap.md](docs/roadmap.md).
+The goal is a 2.5D game. Today there is a tilemap with heights, seeded terrain generation, tile collision, A* pathfinding and a fixed-timestep loop ([docs-src/world.md](docs-src/world.md)). Next up is a sprite renderer to draw it in-game. See [docs-src/roadmap.md](docs-src/roadmap.md).
 
 ## License
 

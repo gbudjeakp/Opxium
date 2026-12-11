@@ -1,7 +1,0 @@
-source "https://rubygems.org"
-
-# Local preview only; GitHub Pages builds the site itself (see _config.yml)
-gem "jekyll", "~> 4.3"
-gem "just-the-docs", "~> 0.8"
-gem "jekyll-remote-theme"
-gem "webrick"
