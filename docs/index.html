@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <title>Opxium: a small engine for 2.5D games</title>
 <meta name="description" content="Opxium is a lightweight Vulkan game engine written in C, built for tile-based 2.5D games.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%2330d5c3'/%3E%3Crect x='3' y='3' width='58' height='58' fill='none' stroke='%2310201e' stroke-width='5'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Arial Black,Arial' font-weight='900' font-size='25' fill='%2310201e'%3EOpx%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2330d5c3'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='Arial Black,Arial' font-weight='900' font-size='24' fill='%2310201e'%3EOpx%3C/text%3E%3C/svg%3E">
 <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <script>
 // Runs before first paint: enables the one-section-at-a-time view and applies a saved theme
@@ -17,128 +17,87 @@
 </script>
 <link rel="stylesheet" href="theme.css">
 <style>
-html { scroll-padding-top:112px; }
-
-
-.tabs { border-top:1px solid var(--rule); background:var(--tile); }
-.tabs ul { display:flex; gap:2px; max-width:1040px; margin:0 auto; padding:0 24px; list-style:none; overflow-x:auto; scrollbar-width:thin; }
-.tabs a { display:block; white-space:nowrap; padding:9px 12px 8px; color:var(--ink); text-decoration:none; font:600 14px var(--display); border-bottom:4px solid transparent; }
-.tabs a:hover { border-bottom-color:var(--rule); }
-.tabs a[aria-current="page"] { border-bottom-color:var(--hi); background:var(--paper); }
-
+html { scroll-padding-top:24px; }
 main { margin:0; }
-article { max-width:1040px; margin:0 auto; padding:0 24px; min-height:70vh; }
+article { max-width:880px; margin:0 auto; padding:0 32px; min-height:70vh; }
 section.page { padding:48px 0 40px; }
 .js section.page { display:none; } .js section.page.active { display:block; }
-section.page.narrow > *:not(h1):not(.pager) { max-width:760px; }
-section.page.narrow > .table-wrap { max-width:none; }
 
 h1,h2,h3 { font-family:var(--display); font-stretch:112%; font-weight:800; letter-spacing:-.02em; position:relative; }
-h1 { font-size:clamp(32px,5vw,46px); line-height:1.05; margin:0 0 22px; }
+h1 { font-size:clamp(32px,5vw,44px); line-height:1.05; margin:0 0 22px; }
 h2 { font-size:26px; line-height:1.15; margin:44px 0 12px; }
 h3 { font-size:19px; margin:28px 0 8px; }
 .anchor { margin-left:8px; opacity:0; color:var(--muted); font:400 .8em var(--display); text-decoration:none; } h1:hover .anchor,h2:hover .anchor,h3:hover .anchor { opacity:1; }
 p,li { color:var(--ink); } ul,ol { padding-left:24px; } li { margin:5px 0; }
 strong { font-weight:700; }
 hr { border:0; border-top:1px solid var(--rule); }
+section.page.narrow > *:not(h1):not(.pager) { max-width:760px; }
+section.page.narrow > .table-wrap { max-width:none; }
 
-code { background:var(--tile); border:1px solid var(--rule); padding:1px 5px; font-size:.82em; }
-pre { position:relative; background:var(--tile); border:1px solid var(--ink); padding:16px 18px; overflow-x:auto; line-height:1.65; font-size:13.5px; margin:20px 0; }
-pre code { background:none; border:0; padding:0; font-size:inherit; }
-button.copy { position:absolute; top:8px; right:8px; background:var(--paper); border:1px solid var(--ink); color:var(--ink); padding:2px 9px; font:600 12px var(--display); cursor:pointer; opacity:0; }
+code { background:var(--tile); box-shadow:inset 0 0 0 1px var(--rule); border-radius:5px; padding:1px 6px; font-size:.82em; }
+pre { position:relative; background:var(--tile); box-shadow:inset 0 0 0 1px var(--rule); border-radius:12px; padding:16px 18px; overflow-x:auto; line-height:1.65; font-size:13.5px; margin:20px 0; }
+pre code { background:none; box-shadow:none; padding:0; font-size:inherit; }
+button.copy { position:absolute; top:8px; right:8px; background:var(--paper); box-shadow:inset 0 0 0 1px var(--rule); border:0; border-radius:7px; color:var(--ink); padding:3px 10px; font:600 12px var(--display); cursor:pointer; opacity:0; }
 pre:hover button.copy, button.copy:focus-visible { opacity:1; }
 .c { color:var(--muted); } .p { color:var(--link); font-weight:600; }
 
-.table-wrap { overflow-x:auto; margin:20px 0; border:1px solid var(--ink); }
+.table-wrap { overflow-x:auto; margin:20px 0; border-radius:12px; box-shadow:inset 0 0 0 1px var(--rule); }
 table { border-collapse:collapse; width:100%; font-size:15px; }
-th,td { text-align:left; padding:9px 14px; border-bottom:1px solid var(--rule); vertical-align:top; } tr:last-child td { border-bottom:0; }
-th { background:var(--tile); font:700 14px var(--display); border-bottom:2px solid var(--ink); }
-.callout { border-left:5px solid var(--hi); background:var(--tile); padding:2px 18px; margin:22px 0; }
-.callout.important { border-color:var(--ink); }
+th,td { text-align:left; padding:10px 14px; border-bottom:1px solid var(--rule); vertical-align:top; } tr:last-child td { border-bottom:0; }
+th { background:var(--tile); font:700 14px var(--display); }
+.callout { border-radius:0 12px 12px 0; border-left:4px solid var(--hi); background:var(--tint2); padding:2px 18px; margin:22px 0; }
+.callout.important { border-left-color:var(--ink); }
 .callout.note::before,.callout.important::before { display:block; margin-top:12px; font:700 14px var(--display); color:var(--muted); }
 .callout.note::before { content:"Note"; } .callout.important::before { content:"Important"; }
 
-/* Previous / next at the end of each page */
+/* Previous / next */
 .pager { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:48px; max-width:none !important; }
-.pager a { display:block; padding:14px 16px; border:2px solid var(--ink); text-decoration:none; color:var(--ink); }
-.pager a:hover { background:var(--hi); color:var(--onhi); }
+.pager a { display:block; padding:14px 18px; border-radius:12px; background:var(--tile); box-shadow:inset 0 0 0 1px var(--rule); text-decoration:none; color:var(--ink); transition:box-shadow .15s, background .15s; }
+.pager a:hover { background:var(--tint2); box-shadow:inset 0 0 0 1px var(--hi); }
 .pager a.next { text-align:right; grid-column:2; }
-.pager small { display:block; font:600 13px var(--display); color:var(--muted); } .pager a:hover small { color:var(--onhi); }
+.pager small { display:block; font:600 13px var(--display); color:var(--muted); }
 .pager b { font:800 19px var(--display); font-stretch:108%; }
 
 /* Home */
-.home { padding-top:44px; }
-.hero { display:grid; grid-template-columns:1.05fr 1fr; gap:40px; align-items:center; }
+.home { padding-top:40px; }
+.hero { display:grid; grid-template-columns:1.1fr 1fr; gap:36px; align-items:center; }
 .eyebrow { font:600 15px var(--display); color:var(--muted); margin:0 0 14px; }
-.hero-title { font:800 clamp(40px,6.4vw,72px)/1 var(--display); font-stretch:118%; letter-spacing:-.035em; margin:0 0 20px; }
-.hero-title mark { background:var(--hi); color:var(--onhi); padding:0 .1em; }
+.hero-title { font:800 clamp(38px,5.6vw,64px)/1 var(--display); font-stretch:118%; letter-spacing:-.035em; margin:0 0 20px; }
+.hero-title mark { background:var(--hi); color:var(--onhi); padding:0 .1em; border-radius:6px; }
 .lead { font-size:19px; line-height:1.55; color:var(--muted); max-width:30em; margin:0 0 26px; }
-.buttons { display:flex; gap:12px; flex-wrap:wrap; }
-.btn { display:inline-block; padding:10px 20px; border:2px solid var(--ink); font:700 15px var(--display); text-decoration:none; color:var(--ink); background:var(--paper); }
-.btn:hover { background:var(--hi); color:var(--onhi); }
-.btn.primary { background:var(--ink); color:var(--paper); } .btn.primary:hover { background:var(--hi); color:var(--onhi); }
-.specimen { margin:0; border:2px solid var(--ink); background:var(--tile); }
+.buttons { display:flex; gap:10px; flex-wrap:wrap; }
+.btn { display:inline-block; padding:10px 20px; border-radius:11px; font:700 15px var(--display); text-decoration:none; color:var(--ink); background:var(--tile); box-shadow:inset 0 0 0 1px var(--rule); transition:background .15s, box-shadow .15s; }
+.btn:hover { background:var(--tint2); box-shadow:inset 0 0 0 1px var(--hi); }
+.btn.primary { background:var(--ink); color:var(--paper); box-shadow:none; } .btn.primary:hover { background:var(--hi); color:var(--onhi); }
+.specimen { margin:0; border-radius:16px; background:var(--tile); box-shadow:inset 0 0 0 1px var(--rule), var(--shadow); overflow:hidden; }
 .specimen img { display:block; width:100%; height:auto; padding:10px; }
-.specimen figcaption { border-top:2px solid var(--ink); padding:10px 14px; font:italic 15px/1.45 var(--text); color:var(--muted); }
-.strip { margin:40px 0 0; display:grid; grid-template-columns:repeat(3,1fr); border:2px solid var(--ink); }
-.strip div { padding:14px 16px; border-right:1px solid var(--ink); font:14px/1.7 var(--mono); } .strip div:last-child { border-right:0; }
-.strip b { display:block; font:700 15px var(--display); color:var(--muted); }
-.home-h { margin-top:56px; } .sub { color:var(--muted); max-width:36em; }
-.split { display:grid; grid-template-columns:1.15fr 1fr; gap:16px; align-items:start; } .split pre { margin:0; }
+.specimen figcaption { padding:10px 16px 14px; font:italic 15px/1.45 var(--text); color:var(--muted); }
+.strip { margin:36px 0 0; display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+.strip div { padding:12px 16px; border-radius:12px; background:var(--tile); box-shadow:inset 0 0 0 1px var(--rule); font:14px/1.7 var(--mono); }
+.strip b { display:block; font:700 14px var(--display); color:var(--muted); }
+.home-h { margin-top:52px; } .sub { color:var(--muted); max-width:36em; }
 
-/* The table of contents is a periodic table */
-.table { display:grid; grid-template-columns:repeat(auto-fill,minmax(168px,1fr)); border-top:1px solid var(--ink); border-left:1px solid var(--ink); }
-.el { position:relative; display:block; min-height:112px; padding:9px 11px 11px; border-right:1px solid var(--ink); border-bottom:1px solid var(--ink); color:var(--ink); text-decoration:none; }
-.el i { font:600 13px var(--display); font-style:normal; color:var(--muted); }
-.el b { display:block; margin:2px 0 2px; font:800 32px/1 var(--display); font-stretch:112%; letter-spacing:-.03em; }
-.el span { display:block; font:700 15px var(--display); }
-.el small { display:block; margin-top:3px; font:14px/1.35 var(--text); color:var(--muted); }
-.el:hover, .el:focus-visible { background:var(--hi); color:var(--onhi); text-decoration:none; outline-offset:-3px; } .el:hover i, .el:hover small, .el:focus-visible i, .el:focus-visible small { color:var(--onhi); }
+/* The table: every page is an element tile */
+.table { display:grid; grid-template-columns:repeat(auto-fill,minmax(148px,1fr)); gap:10px; margin-top:16px; }
+.el { display:flex; flex-direction:column; min-height:146px; padding:10px 12px 12px; border-radius:14px; background:var(--tile); box-shadow:inset 0 0 0 1px var(--rule); color:var(--ink); text-decoration:none; transition:transform .15s, box-shadow .15s; }
+.el.start { background:var(--tint); }
+.el.plan { background:var(--ink); color:var(--paper); }
+.el i { font:700 12px var(--display); font-style:normal; color:var(--muted); } .el.plan i { color:var(--paper); opacity:.7; }
+.el b { margin-top:14px; font:800 34px/1 var(--display); font-stretch:112%; letter-spacing:-.03em; }
+.el span { margin-top:2px; font:700 14.5px var(--display); }
+.el small { margin-top:2px; font:13px/1.3 var(--text); color:var(--muted); } .el.plan small { color:var(--paper); opacity:.75; }
+.el:hover, .el:focus-visible { transform:translateY(-3px); box-shadow:inset 0 0 0 1.5px var(--hi), var(--shadow); text-decoration:none; }
 
-
-@media (max-width:860px) {
-  .topnav li.hide-s { display:none; } .hero { grid-template-columns:1fr; } .split { grid-template-columns:1fr; }
-  article { padding:0 18px; } .topnav, .tabs ul { padding-left:18px; padding-right:18px; }
-  .strip { grid-template-columns:1fr; } .strip div { border-right:0; border-bottom:1px solid var(--ink); } .strip div:last-child { border-bottom:0; }
+@media (max-width:900px) {
+  article { padding:0 18px; } .hero { grid-template-columns:1fr; } .strip { grid-template-columns:1fr; }
   .pager { grid-template-columns:1fr; } .pager a.next { grid-column:1; }
 }
+@media (prefers-reduced-motion: reduce) { .el, .pager a { transition:none; } .el:hover { transform:none; } }
 </style>
 </head>
-<body>
+<body data-page="index">
 <a class="skip" href="#content">Skip to content</a>
-<header class="site">
-  <div class="topnav">
-    <a class="brand" href="#home"><span class="mark" aria-hidden="true"><i>2.5</i><b>Opx</b><small>Opxium</small></span>Opxium</a>
-    <ul>
-      <li class="hide-s"><a href="#getting-started">Quick start</a></li>
-      <li class="hide-s"><a href="#how-it-works">How it works</a></li>
-      <li class="hide-s"><a href="roadmap.html">Roadmap</a></li>
-      <li><a href="https://github.com/gbudjeakp/Opxium">GitHub</a></li>
-      <li><button class="theme" id="themeBtn" type="button" aria-label="Switch colour theme">
-        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 1.8a6.2 6.2 0 0 1 0 12.4z" fill="currentColor"/></svg>
-        <span id="themeLabel">Theme</span></button></li>
-    </ul>
-  </div>
-  <nav class="tabs" aria-label="Sections">
-    <ul>
-      <li><a href="#home">Home</a></li>
-      <li><a href="#overview">Overview</a></li>
-      <li><a href="#getting-started">Getting started</a></li>
-      <li><a href="#how-it-works">How it works</a></li>
-      <li><a href="#project-structure">Project structure</a></li>
-      <li><a href="#architecture">Architecture</a></li>
-      <li><a href="#input">Input</a></li>
-      <li><a href="#renderer">Renderer</a></li>
-      <li><a href="#ui">UI</a></li>
-      <li><a href="#audio">Audio</a></li>
-      <li><a href="#world">World</a></li>
-      <li><a href="#ecs">ECS</a></li>
-      <li><a href="#physics">Physics</a></li>
-      <li><a href="#math">Math</a></li>
-      <li><a href="roadmap.html">Roadmap</a></li>
-    </ul>
-  </nav>
-</header>
+<script src="theme.js"></script>
 <main id="content"><article>
 <section class="page home" id="home">
   <div class="hero">
@@ -149,7 +108,7 @@ th { background:var(--tile); font:700 14px var(--display); border-bottom:2px sol
       <div class="buttons">
         <a class="btn primary" href="#getting-started">Get started</a>
         <a class="btn" href="#how-it-works">How it works</a>
-        <a class="btn" href="https://github.com/gbudjeakp/Opxium">GitHub</a>
+        <a class="btn" href="roadmap.html">Roadmap</a>
       </div>
     </div>
     <figure class="specimen">
@@ -163,23 +122,24 @@ th { background:var(--tile); font:700 14px var(--display); border-bottom:2px sol
     <div><b>Run</b><span class="p">$</span> make run</div>
     <div><b>Make a game</b><span class="p">$</span> make project my-game</div>
   </div>
+
   <h2 class="home-h" id="table">Pick a section</h2>
   <p class="sub">Every part of Opxium has a tile. Start with 02 and 03 if you are new.</p>
   <div class="table">
-    <a class="el" href="#overview"><i>01</i><b>Ov</b><span>Overview</span><small>What exists and what does not</small></a>
-    <a class="el" href="#getting-started"><i>02</i><b>Gs</b><span>Getting started</span><small>Install, build, run</small></a>
-    <a class="el" href="#how-it-works"><i>03</i><b>Hw</b><span>How it works</span><small>How the pieces connect, plus a small game</small></a>
-    <a class="el" href="#project-structure"><i>04</i><b>Ps</b><span>Project structure</span><small>The folders every game has</small></a>
-    <a class="el" href="#architecture"><i>05</i><b>Ar</b><span>Architecture</span><small>Startup, main loop, shutdown</small></a>
-    <a class="el" href="#input"><i>06</i><b>In</b><span>Input</span><small>Action maps in controls.json</small></a>
-    <a class="el" href="#renderer"><i>07</i><b>Rd</b><span>Renderer</span><small>Vulkan and the 2D renderer</small></a>
+    <a class="el start" href="#overview"><i>01</i><b>Ov</b><span>Overview</span><small>What exists, what does not</small></a>
+    <a class="el start" href="#getting-started"><i>02</i><b>Gs</b><span>Getting started</span><small>Install, build, run</small></a>
+    <a class="el start" href="#how-it-works"><i>03</i><b>Hw</b><span>How it works</span><small>How the pieces connect</small></a>
+    <a class="el start" href="#project-structure"><i>04</i><b>Ps</b><span>Project structure</span><small>Folders every game has</small></a>
+    <a class="el" href="#architecture"><i>05</i><b>Ar</b><span>Architecture</span><small>Startup and main loop</small></a>
+    <a class="el" href="#input"><i>06</i><b>In</b><span>Input</span><small>Action maps</small></a>
+    <a class="el" href="#renderer"><i>07</i><b>Rd</b><span>Renderer</span><small>Vulkan and 2D drawing</small></a>
     <a class="el" href="#ui"><i>08</i><b>Ui</b><span>UI (Clay)</span><small>Layouts in ui/</small></a>
-    <a class="el" href="#audio"><i>09</i><b>Au</b><span>Audio</span><small>Sounds, music, tones</small></a>
-    <a class="el" href="#world"><i>10</i><b>Wo</b><span>World</span><small>Tilemap, terrain, collision, A*</small></a>
-    <a class="el" href="#ecs"><i>11</i><b>Ec</b><span>ECS</span><small>Entities, components, systems</small></a>
-    <a class="el" href="#physics"><i>12</i><b>Ph</b><span>Physics</span><small>3D bodies and colliders</small></a>
-    <a class="el" href="#math"><i>13</i><b>Ma</b><span>Math</span><small>Vectors, quaternions, matrices</small></a>
-    <a class="el" href="roadmap.html"><i>14</i><b>Rm</b><span>Roadmap</span><small>What is done and what is next</small></a>
+    <a class="el" href="#audio"><i>09</i><b>Au</b><span>Audio</span><small>Sounds and tones</small></a>
+    <a class="el" href="#world"><i>10</i><b>Wo</b><span>World</span><small>Tilemap, terrain, A*</small></a>
+    <a class="el" href="#ecs"><i>11</i><b>Ec</b><span>ECS</span><small>Entities and systems</small></a>
+    <a class="el" href="#physics"><i>12</i><b>Ph</b><span>Physics</span><small>3D bodies, colliders</small></a>
+    <a class="el" href="#math"><i>13</i><b>Ma</b><span>Math</span><small>Vectors and matrices</small></a>
+    <a class="el plan" href="roadmap.html"><i>14</i><b>Rm</b><span>Roadmap</span><small>Built and planned</small></a>
   </div>
 </section>
 <section class="page narrow" id="overview-section">
@@ -1284,12 +1244,9 @@ opx_world_each(&amp;engine-&gt;ecs, opx_mask(POS, -1, -1, -1, -1, -1, -1, -1), c
 <p>Vectors are unions, so you can use <code>v.x</code> or <code>v.v[0]</code>. Matrices are <code>m[4][4]</code>.</p>
 </section>
 </article></main>
-<script src="theme.js"></script>
 <footer>Opxium is MIT licensed. <a href="https://github.com/gbudjeakp/Opxium">Source on GitHub</a>.</footer>
 <script>
 (function () {
-  var root = document.documentElement;
-
   // Heading anchors
   document.querySelectorAll('section.page h1[id], section.page h2[id], section.page h3[id]').forEach(function (h) {
     var a = document.createElement('a');
@@ -1310,26 +1267,26 @@ opx_world_each(&amp;engine-&gt;ecs, opx_mask(POS, -1, -1, -1, -1, -1, -1, -1), c
     pre.appendChild(b);
   });
 
-  // One section at a time: the section bar, links and the URL hash pick what is shown
+  // One section at a time: the sidebar, links and the URL hash pick what is shown
   var pages = Array.prototype.slice.call(document.querySelectorAll('section.page'));
-  var tabs = Array.prototype.slice.call(document.querySelectorAll('.tabs a'));
-  var tabList = document.querySelector('.tabs ul');
+  var navs = Array.prototype.slice.call(document.querySelectorAll('.side a[data-nav]'));
   var baseTitle = document.title;
+  function label(a) { return a.querySelector('.lbl').textContent; }
 
-  // Previous / next links at the end of every page
+  // Previous / next links at the end of every page (the sidebar order is the reading order)
   pages.forEach(function (sec, i) {
     if (i === 0) return;
     var pager = document.createElement('div');
     pager.className = 'pager';
-    function link(target, cls, label) {
+    function link(target, cls, text) {
       var a = document.createElement('a');
-      a.className = cls; a.href = tabs[target].getAttribute('href');
-      a.innerHTML = '<small>' + label + '</small><b></b>';
-      a.querySelector('b').textContent = tabs[target].textContent;
+      a.className = cls; a.href = navs[target].getAttribute('href');
+      a.innerHTML = '<small>' + text + '</small><b></b>';
+      a.querySelector('b').textContent = label(navs[target]);
       pager.appendChild(a);
     }
     link(i - 1, 'prev', 'Previous');
-    if (i < tabs.length - 1) link(i + 1, 'next', 'Next');
+    if (i < navs.length - 1) link(i + 1, 'next', 'Next');
     sec.appendChild(pager);
   });
 
@@ -1341,12 +1298,11 @@ opx_world_each(&amp;engine-&gt;ecs, opx_mask(POS, -1, -1, -1, -1, -1, -1, -1), c
     pages.forEach(function (p) { p.classList.toggle('active', p === sec); });
 
     var slug = sec.id.replace(/-section$/, ''), current = null;
-    tabs.forEach(function (a) {
+    navs.forEach(function (a) {
       if (a.getAttribute('href') === '#' + slug) { a.setAttribute('aria-current', 'page'); current = a; }
       else a.removeAttribute('aria-current');
     });
-    if (current) tabList.scrollLeft = current.offsetLeft - (tabList.clientWidth - current.offsetWidth) / 2;
-    document.title = slug === 'home' ? baseTitle : current.textContent + ' | Opxium';
+    document.title = slug === 'home' ? baseTitle : label(current) + ' | Opxium';
 
     if (el && el !== sec && el.tagName !== 'H1') el.scrollIntoView();
     else window.scrollTo(0, 0);
@@ -1357,7 +1313,6 @@ opx_world_each(&amp;engine-&gt;ecs, opx_mask(POS, -1, -1, -1, -1, -1, -1, -1), c
     if (a && a.getAttribute('href') === location.hash) show(); // same link again: jump back to the top
   });
   show();
-
 })();
 </script>
 </body>
