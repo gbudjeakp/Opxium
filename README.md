@@ -66,7 +66,7 @@ Other commands: `make demo` (feature showcase), `make test`, `make release`, `ma
 
 ## Documentation
 
-The docs are a single hand-written static page, [`docs/index.html`](docs/index.html), published with GitHub Pages at https://gbudjeakp.github.io/Opxium/. There is no build step: edit the HTML directly, and `make docs` opens it locally. [docs/how-it-works.md](docs/how-it-works.md) is a plain-markdown copy of the "How Opxium works" section.
+The docs are a single hand-written static page, [`docs/index.html`](docs/index.html), published with GitHub Pages at https://gbudjeakp.github.io/Opxium/. There is no build step: edit the HTML directly, and `make docs` opens it locally. Fonts are self-hosted in `docs/fonts` (SIL OFL), and the isometric island on the page is generated from the engine's terrain generator with `make island-art`. [docs/how-it-works.md](docs/how-it-works.md) is a plain-markdown copy of the "How Opxium works" section.
 
 ## Roadmap
 

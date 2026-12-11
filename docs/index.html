@@ -3,149 +3,165 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>Opxium: a small engine for 2.5D games</title>
 <meta name="description" content="Opxium is a lightweight Vulkan game engine written in C, built for tile-based 2.5D games.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%2330d5c3'/%3E%3Crect x='3' y='3' width='58' height='58' fill='none' stroke='%2310201e' stroke-width='5'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Arial Black,Arial' font-weight='900' font-size='25' fill='%2310201e'%3EOpx%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-:root { --bg:#0d0f17; --panel:#151927; --line:#262c42; --text:#e6e9f5; --muted:#9aa3c0;
-        --accent:#7aa2ff; --accent2:#b78cff; }
-* { box-sizing:border-box; }
-html { scroll-behavior:smooth; scroll-padding-top:72px; }
-body { margin:0; background:var(--bg); color:var(--text);
-       font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
-a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
-code,pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
-.skip { position:absolute; left:-999px; } .skip:focus { left:8px; top:8px; background:var(--panel); padding:8px; z-index:99; }
+/* Fonts are self-hosted (SIL Open Font License, see fonts/LICENSE.md) */
+@font-face { font-family:"Archivo"; src:url(fonts/archivo.woff2) format("woff2"); font-weight:100 900; font-stretch:62% 125%; font-display:swap; }
+@font-face { font-family:"Source Serif 4"; src:url(fonts/source-serif-4.woff2) format("woff2"); font-weight:400 700; font-display:swap; }
+@font-face { font-family:"JetBrains Mono"; src:url(fonts/jetbrains-mono.woff2) format("woff2"); font-weight:400 600; font-display:swap; }
 
-.topnav { position:sticky; top:0; z-index:20; backdrop-filter:blur(10px); background:rgba(13,15,23,.85); border-bottom:1px solid var(--line); }
-.topnav .wrap { display:flex; align-items:center; justify-content:space-between; max-width:1080px; margin:0 auto; padding:0 24px; height:60px; }
-.brand { font-weight:800; font-size:20px; letter-spacing:.5px; color:var(--text); }
-.brand span { color:var(--accent); } .brand:hover { text-decoration:none; }
-.topnav ul { display:flex; gap:24px; list-style:none; margin:0; padding:0; }
-.topnav li a { color:var(--muted); font-size:15px; } .topnav li a:hover { color:var(--text); text-decoration:none; }
+/* Light: ink on paper. Turquoise is the water band of Opxium's own terrain generator. */
+:root {
+  color-scheme: light dark;
+  --paper:#eef2ec; --ink:#10201e; --muted:#4b5d59; --rule:#c5d0c8; --tile:#e3eae3;
+  --hi:#2ed3c1; --onhi:#0b1f1d; --link:#00675c;
+  --display:"Archivo","Helvetica Neue",Arial,sans-serif;
+  --text:"Source Serif 4",Georgia,"Times New Roman",serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --paper:#0d1514; --ink:#e8efea; --muted:#9bb0aa; --rule:#263835; --tile:#152120;
+          --hi:#33d9c6; --onhi:#07201d; --link:#5fe3d1; }
+}
+
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:76px; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--text); -webkit-font-smoothing:antialiased; }
+a { color:var(--link); text-underline-offset:3px; } a:hover { text-decoration-thickness:2px; }
+code,pre { font-family:var(--mono); font-variant-ligatures:none; font-feature-settings:"liga" 0,"calt" 0; }
+:focus-visible { outline:3px solid var(--hi); outline-offset:2px; }
+.skip { position:absolute; left:-999px; } .skip:focus { left:8px; top:8px; background:var(--paper); color:var(--ink); padding:8px; z-index:99; }
+
+/* Element tile: number, symbol, name */
+.mark { position:relative; display:inline-grid; place-items:center; width:46px; height:46px; background:var(--hi); color:var(--onhi); border:2px solid var(--ink); font-family:var(--display); }
+.mark i { position:absolute; top:2px; left:4px; font:600 8px var(--mono); font-style:normal; }
+.mark b { font:800 16px/1 var(--display); font-stretch:108%; }
+.mark small { position:absolute; bottom:2px; font:600 6px var(--mono); letter-spacing:.4px; }
+
+.topnav { position:sticky; top:0; z-index:20; background:var(--paper); border-bottom:2px solid var(--ink); }
+.topnav .wrap { display:flex; align-items:center; justify-content:space-between; max-width:1040px; margin:0 auto; padding:8px 24px; }
+.brand { display:flex; align-items:center; gap:12px; color:var(--ink); text-decoration:none; font:800 21px var(--display); font-stretch:118%; letter-spacing:-.3px; }
+.topnav ul { display:flex; gap:22px; list-style:none; margin:0; padding:0; }
+.topnav li a { color:var(--ink); text-decoration:none; font:600 12px var(--mono); text-transform:uppercase; letter-spacing:.8px; }
+.topnav li a:hover { text-decoration:underline; text-decoration-color:var(--hi); text-decoration-thickness:3px; }
 
 main { margin:0; }
-article { max-width:900px; margin:0 auto; padding:0 24px; }
-.home-wrap { background:radial-gradient(ellipse at 50% -10%, rgba(122,162,255,.22), transparent 60%); }
-.back { display:inline-block; margin-top:28px; font-size:14px; color:var(--muted); }
-section.page { padding:64px 0 40px; border-bottom:1px solid var(--line); }
-section.page:first-child { padding-top:40px; }
-h1 { font-size:36px; line-height:1.15; margin:0 0 20px; letter-spacing:-.5px; }
-h2 { font-size:25px; margin:40px 0 12px; letter-spacing:-.2px; }
+article { max-width:1040px; margin:0 auto; padding:0 24px; }
+section.page { padding:72px 0 44px; border-bottom:1px solid var(--rule); }
+section.page.narrow > *:not(h1):not(.back) { max-width:760px; }
+section.page.narrow > .table-wrap { max-width:none; }
+
+h1,h2,h3 { font-family:var(--display); font-stretch:112%; font-weight:800; letter-spacing:-.02em; position:relative; }
+h1 { font-size:clamp(32px,5vw,46px); line-height:1.05; margin:0 0 22px; }
+h2 { font-size:26px; line-height:1.15; margin:44px 0 12px; }
 h3 { font-size:19px; margin:28px 0 8px; }
-h1,h2,h3 { position:relative; }
-.anchor { margin-left:8px; opacity:0; color:var(--muted); font-weight:400; } h1:hover .anchor,h2:hover .anchor,h3:hover .anchor { opacity:1; }
-p,li { color:#cdd3ea; } ul,ol { padding-left:24px; } li { margin:4px 0; }
-code { background:var(--panel); border:1px solid var(--line); border-radius:5px; padding:1px 6px; font-size:.9em; color:#dfe4f7; }
-pre { position:relative; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px 18px; overflow-x:auto; line-height:1.6; font-size:13.5px; }
+.anchor { margin-left:8px; opacity:0; color:var(--muted); font:400 .8em var(--mono); text-decoration:none; } h1:hover .anchor,h2:hover .anchor,h3:hover .anchor { opacity:1; }
+p,li { color:var(--ink); } ul,ol { padding-left:24px; } li { margin:5px 0; }
+strong { font-weight:700; }
+hr { border:0; border-top:1px solid var(--rule); }
+
+code { background:var(--tile); border:1px solid var(--rule); padding:1px 5px; font-size:.82em; }
+pre { position:relative; background:var(--tile); border:1px solid var(--ink); padding:16px 18px; overflow-x:auto; line-height:1.65; font-size:13.5px; margin:20px 0; }
 pre code { background:none; border:0; padding:0; font-size:inherit; }
-button.copy { position:absolute; top:8px; right:8px; background:#0d0f17; border:1px solid var(--line); color:var(--muted); border-radius:6px; padding:2px 9px; font-size:12px; cursor:pointer; opacity:0; }
-pre:hover button.copy,button.copy:focus { opacity:1; }
-.table-wrap { overflow-x:auto; margin:16px 0; border:1px solid var(--line); border-radius:10px; }
-table { border-collapse:collapse; width:100%; font-size:14.5px; }
-th,td { text-align:left; padding:9px 14px; border-bottom:1px solid var(--line); vertical-align:top; } tr:last-child td { border-bottom:0; }
-th { background:var(--panel); color:var(--text); }
-.callout { border-left:3px solid var(--accent); background:var(--panel); border-radius:0 8px 8px 0; padding:2px 18px; margin:20px 0; }
-.callout.important { border-color:#ff7a90; }
-.callout.note::before,.callout.important::before { display:block; margin-top:10px; font-size:12px; font-weight:700; letter-spacing:1.2px; text-transform:uppercase; color:var(--accent); }
-.callout.note::before { content:"Note"; } .callout.important::before { content:"Important"; color:#ff7a90; }
-hr { border:0; border-top:1px solid var(--line); }
+button.copy { position:absolute; top:8px; right:8px; background:var(--paper); border:1px solid var(--ink); color:var(--ink); padding:2px 9px; font:600 11px var(--mono); cursor:pointer; opacity:0; }
+pre:hover button.copy, button.copy:focus-visible { opacity:1; }
+.c { color:var(--muted); } .p { color:var(--link); font-weight:600; }
+
+.table-wrap { overflow-x:auto; margin:20px 0; border:1px solid var(--ink); }
+table { border-collapse:collapse; width:100%; font-size:15px; }
+th,td { text-align:left; padding:9px 14px; border-bottom:1px solid var(--rule); vertical-align:top; } tr:last-child td { border-bottom:0; }
+th { background:var(--tile); font:600 12px var(--mono); text-transform:uppercase; letter-spacing:.8px; border-bottom:2px solid var(--ink); }
+.callout { border-left:5px solid var(--hi); background:var(--tile); padding:2px 18px; margin:22px 0; }
+.callout.important { border-color:var(--ink); }
+.callout.note::before,.callout.important::before { display:block; margin-top:12px; font:600 11px var(--mono); letter-spacing:1.2px; text-transform:uppercase; color:var(--muted); }
+.callout.note::before { content:"Note"; } .callout.important::before { content:"Important"; }
+.back { display:inline-block; margin-top:30px; font:600 12px var(--mono); text-transform:uppercase; letter-spacing:.8px; }
 
 /* Home */
-.hero { text-align:center; padding:56px 0 24px; }
-.tag { display:inline-block; padding:4px 14px; border:1px solid var(--line); border-radius:999px; color:var(--muted); font-size:13px; margin-bottom:22px; }
-.hero-title { font-size:clamp(38px,6vw,64px); line-height:1.05; letter-spacing:-1.5px; margin:0 0 18px; }
-.hero-title em { font-style:normal; background:linear-gradient(90deg,var(--accent),var(--accent2)); -webkit-background-clip:text; background-clip:text; color:transparent; }
-.lead { max-width:620px; margin:0 auto 28px; color:var(--muted); font-size:18px; }
-.buttons { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
-.btn { padding:11px 24px; border-radius:10px; font-weight:600; border:1px solid var(--line); color:var(--text); } .btn:hover { border-color:var(--accent); text-decoration:none; }
-.btn.primary { background:linear-gradient(90deg,var(--accent),var(--accent2)); border:0; color:#0d0f17; }
-.terminal { max-width:520px; margin:40px auto 0; text-align:left; background:var(--panel); border:1px solid var(--line); border-radius:12px; overflow:hidden; box-shadow:0 30px 80px rgba(0,0,0,.45); }
-.terminal .bar { display:flex; gap:7px; padding:11px 14px; border-bottom:1px solid var(--line); } .terminal .bar i { width:11px; height:11px; border-radius:50%; background:#3a4160; }
-.terminal pre { border:0; border-radius:0; margin:0; line-height:1.8; background:none; }
-.c { color:#6c7596; } .p { color:var(--accent); }
-.home-h { margin-top:56px; } .sub { color:var(--muted); max-width:620px; }
-.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; margin:20px 0; }
-.card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:18px 20px; color:var(--text); transition:border-color .15s,transform .15s; }
-a.card:hover { border-color:var(--accent); transform:translateY(-2px); text-decoration:none; }
-.card h3 { margin:0 0 6px; font-size:16.5px; } .card p { margin:0; color:var(--muted); font-size:14.5px; }
-.split { display:grid; grid-template-columns:1.2fr 1fr; gap:16px; align-items:start; } .split pre { margin:0; }
+.home { padding-top:56px; }
+.hero { display:grid; grid-template-columns:1.05fr 1fr; gap:40px; align-items:center; }
+.eyebrow { font:600 12px var(--mono); text-transform:uppercase; letter-spacing:1.2px; color:var(--muted); margin:0 0 16px; }
+.hero-title { font:800 clamp(40px,6.4vw,74px)/1 var(--display); font-stretch:118%; letter-spacing:-.035em; margin:0 0 20px; }
+.hero-title mark { background:var(--hi); color:var(--onhi); padding:0 .1em; }
+.lead { font-size:19px; line-height:1.55; color:var(--muted); max-width:30em; margin:0 0 26px; }
+.buttons { display:flex; gap:12px; flex-wrap:wrap; }
+.btn { display:inline-block; padding:11px 20px; border:2px solid var(--ink); font:600 13px var(--mono); text-decoration:none; color:var(--ink); background:var(--paper); }
+.btn:hover { background:var(--hi); color:var(--onhi); }
+.btn.primary { background:var(--ink); color:var(--paper); } .btn.primary:hover { background:var(--hi); color:var(--onhi); }
+.specimen { margin:0; border:2px solid var(--ink); background:var(--tile); }
+.specimen img { display:block; width:100%; height:auto; padding:10px; }
+.specimen figcaption { border-top:2px solid var(--ink); padding:9px 12px; font:12px/1.45 var(--mono); color:var(--muted); }
+.strip { margin:44px 0 0; display:grid; grid-template-columns:repeat(3,1fr); border:2px solid var(--ink); }
+.strip div { padding:14px 16px; border-right:1px solid var(--ink); font:13px/1.7 var(--mono); } .strip div:last-child { border-right:0; }
+.strip b { display:block; font:600 11px var(--mono); text-transform:uppercase; letter-spacing:1px; color:var(--muted); }
+.home-h { margin-top:64px; } .sub { color:var(--muted); max-width:36em; }
+.split { display:grid; grid-template-columns:1.15fr 1fr; gap:16px; align-items:start; } .split pre { margin:0; }
 
-@media (max-width:800px) {
-  .topnav li:not(:last-child) { display:none; } .split { grid-template-columns:1fr; } article { padding:0 18px; }
+/* The table of contents is a periodic table */
+.group { margin:34px 0 10px; font:600 11px var(--mono); text-transform:uppercase; letter-spacing:1.2px; color:var(--muted); }
+.table { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); border-top:1px solid var(--ink); border-left:1px solid var(--ink); }
+.el { position:relative; display:block; min-height:132px; padding:10px 12px 12px; border-right:1px solid var(--ink); border-bottom:1px solid var(--ink); color:var(--ink); text-decoration:none; }
+.el i { font:600 11px var(--mono); font-style:normal; color:var(--muted); }
+.el b { display:block; margin:6px 0 2px; font:800 38px/1 var(--display); font-stretch:112%; letter-spacing:-.03em; }
+.el span { display:block; font:700 14px var(--display); }
+.el small { display:block; margin-top:3px; font:13px/1.35 var(--text); color:var(--muted); }
+.el:hover, .el:focus-visible { background:var(--hi); color:var(--onhi); text-decoration:none; outline-offset:-3px; } .el:hover i, .el:hover small, .el:focus-visible i, .el:focus-visible small { color:var(--onhi); }
+
+footer { padding:36px 0 56px; color:var(--muted); font:12px var(--mono); text-align:center; }
+
+@media (max-width:860px) {
+  .topnav li:not(:last-child) { display:none; } .hero { grid-template-columns:1fr; } .split { grid-template-columns:1fr; }
+  article { padding:0 18px; } .strip { grid-template-columns:1fr; } .strip div { border-right:0; border-bottom:1px solid var(--ink); } .strip div:last-child { border-bottom:0; }
 }
-.docs-index { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; margin:20px 0; }
-.docs-index a { display:block; padding:12px 16px; border:1px solid var(--line); border-radius:10px; background:var(--panel); color:var(--text); font-size:15px; }
-.docs-index a:hover { border-color:var(--accent); text-decoration:none; }
-.docs-index small { display:block; color:var(--muted); font-size:13px; }
-footer { padding:36px 0; color:var(--muted); font-size:14px; text-align:center; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior:auto; } }
 </style>
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
 <nav class="topnav" aria-label="Main">
   <div class="wrap">
-    <a class="brand" href="#home">OP<span>X</span>IUM</a>
+    <a class="brand" href="#home"><span class="mark" aria-hidden="true"><i>2.5</i><b>Opx</b><small>Opxium</small></span>Opxium</a>
     <ul>
-      <li><a href="#home-features">Features</a></li>
+      <li><a href="#table">Docs</a></li>
       <li><a href="#getting-started">Quick start</a></li>
       <li><a href="#how-it-works">How it works</a></li>
-      <li><a href="#project-structure">Project layout</a></li>
-      <li><a href="#docs-index">Docs</a></li>
       <li><a href="#roadmap">Roadmap</a></li>
       <li><a href="https://github.com/gbudjeakp/Opxium">GitHub</a></li>
     </ul>
   </div>
 </nav>
 <main id="content"><article>
-<section class="page home-wrap" id="home">
-<div class="hero">
-  <div class="tag">Open source · C11 · Vulkan · MIT</div>
-  <h1 class="hero-title">A small engine for <em>2.5D games</em></h1>
-  <p class="lead">Opxium is a lightweight game engine written in C. One folder layout, one command to start,
-    and the pieces a tile-based 2.5D game needs: terrain, collision, pathfinding, ECS, UI and sound.</p>
-  <div class="buttons">
-    <a class="btn primary" href="#getting-started">Get started</a>
-    <a class="btn" href="https://github.com/gbudjeakp/Opxium">View on GitHub</a>
+<section class="page home" id="home">
+  <div class="hero">
+    <div>
+      <p class="eyebrow">Game engine · C11 · Vulkan · MIT</p>
+      <h1 class="hero-title">A small engine for <mark>2.5D</mark> games.</h1>
+      <p class="lead">Opxium is a game engine written in C. Think of it as an element: small, stable, and every module is one of its parts. One folder layout, one command to start, and what a tile-based game needs: terrain, collision, pathfinding, ECS, UI and sound.</p>
+      <div class="buttons">
+        <a class="btn primary" href="#getting-started">Get started</a>
+        <a class="btn" href="#how-it-works">How it works</a>
+        <a class="btn" href="https://github.com/gbudjeakp/Opxium">GitHub</a>
+      </div>
+    </div>
+    <figure class="specimen">
+      <img src="images/island.svg" width="900" height="560" alt="An isometric island with terraced green hills, sand beaches and grey rock outcrops on a turquoise sea block">
+      <figcaption>Specimen: terrain from Opxium's own generator (seed 5, 30×30 tiles), drawn isometrically. This is the world data the engine makes today; drawing it in-game is next on the <a href="#roadmap">roadmap</a>.</figcaption>
+    </figure>
   </div>
-  <div class="terminal">
-    <div class="bar"><i></i><i></i><i></i></div>
-<pre class="plain"><code><span class="c"># install dependencies once</span>
-<span class="p">$</span> make deps
-<span class="c"># run the empty starter project</span>
-<span class="p">$</span> make run
-<span class="c"># create your own game and run it</span>
-<span class="p">$</span> make project my-game
-<span class="p">$</span> make run</code></pre>
+
+  <div class="strip">
+    <div><b>01 Install</b><span class="p">$</span> make deps</div>
+    <div><b>02 Run</b><span class="p">$</span> make run</div>
+    <div><b>03 Make a game</b><span class="p">$</span> make project my-game</div>
   </div>
-</div>
 
-<h2 class="home-h" id="home-features">What's in the box</h2>
-<p class="sub">Small, readable modules with no hidden global state. Each one is documented and tested.</p>
-<div class="grid">
-  <a class="card" href="#renderer"><h3>Vulkan renderer</h3>
-    <p>Swapchain, render pass, frame sync and a batched 2D pipeline. Windows, Linux and macOS via MoltenVK.</p></a>
-  <a class="card" href="#ui"><h3>Clay UI</h3>
-    <p>Declarative layout with the Clay library, drawn through a font-atlas renderer. Your UI lives in <code>ui/</code>.</p></a>
-  <a class="card" href="#world"><h3>Tilemap &amp; terrain</h3>
-    <p>Tiles with height and flags, JSON maps, and seeded procedural islands that are identical on every platform.</p></a>
-  <a class="card" href="#world-pathfinding"><h3>Pathfinding &amp; collision</h3>
-    <p>A* with step height and corner-safe diagonals, plus sliding box collision that cannot tunnel through walls.</p></a>
-  <a class="card" href="#ecs"><h3>Entity component system</h3>
-    <p>Sparse-set storage. Register systems and the engine runs them every frame or at a fixed timestep.</p></a>
-  <a class="card" href="#input"><h3>Action-based input</h3>
-    <p>Map names like <code>jump</code> to keys, mouse and gamepad buttons in <code>input/controls.json</code>.</p></a>
-  <a class="card" href="#audio"><h3>Audio</h3>
-    <p>miniaudio playback for WAV, MP3, FLAC and OGG, streaming music, and generated tones.</p></a>
-  <a class="card" href="#physics"><h3>Physics</h3>
-    <p>3D rigid bodies with box and sphere colliders, triggers and impulse response.</p></a>
-  <a class="card" href="#project-structure"><h3>Standard project layout</h3>
-    <p>Every game has the same folders, enforced at startup, with a scaffold command.</p></a>
-</div>
-
-<h2 class="home-h" id="home-code">Your game is a few files</h2>
-<p class="sub">Write gameplay in <code>scripts/</code>, layouts in <code>ui/</code>, and controls in
-  <code>input/controls.json</code>. The engine calls your code each frame.</p>
-<div class="split">
+  <h2 class="home-h" id="home-code">Your game is a few files</h2>
+  <p class="sub">Write gameplay in <code>scripts/</code>, layouts in <code>ui/</code>, and controls in <code>input/controls.json</code>. The engine calls your code each frame.</p>
+  <div class="split">
 <pre><code class="language-c">void game_update(OpxiumEngine* engine, float dt, void* user) {
     if (opx_action_pressed(&amp;engine-&gt;input, "jump"))
         opx_sound_play(engine-&gt;audio, jump_sound);
@@ -166,30 +182,38 @@ opxium_engine_run(&amp;engine);</code></pre>
 ├─ scripts/  gameplay code
 ├─ ui/       Clay layouts
 └─ config/   game.json</code></pre>
-</div>
-<p><a href="#project-structure">Project structure →</a></p>
+  </div>
 
-<h2 class="home-h" id="docs-index">Documentation</h2>
-<p class="sub">Start with <a href="#how-it-works">How Opxium works</a>, then dip into whichever page you need.</p>
-<div class="docs-index">
-  <a href="#overview">Overview<small>What exists and what does not</small></a>
-  <a href="#getting-started">Getting started<small>Install, build, run</small></a>
-  <a href="#how-it-works">How Opxium works<small>How the pieces connect, plus a full small game</small></a>
-  <a href="#project-structure">Project structure<small>Folders every game has</small></a>
-  <a href="#architecture">Architecture<small>Startup, main loop, shutdown</small></a>
-  <a href="#input">Input<small>Action maps and controls.json</small></a>
-  <a href="#renderer">Renderer<small>Vulkan core and the 2D UI renderer</small></a>
-  <a href="#ui">UI (Clay)<small>Layouts in ui/</small></a>
-  <a href="#audio">Audio<small>Sounds, music, generated tones</small></a>
-  <a href="#world">World<small>Tilemap, terrain, collision, A*</small></a>
-  <a href="#ecs">ECS<small>Entities, components, systems</small></a>
-  <a href="#physics">Physics and collision<small>3D bodies and colliders</small></a>
-  <a href="#math">Math<small>Vectors, quaternions, matrices</small></a>
-  <a href="#roadmap">Roadmap<small>What is done and what is next</small></a>
-</div>
+  <h2 class="home-h" id="table">The table</h2>
+  <p class="sub">Every part of Opxium is an element. Pick one to read about it.</p>
 
+  <p class="group">Start here</p>
+  <div class="table">
+    <a class="el" href="#overview"><i>01</i><b>Ov</b><span>Overview</span><small>What exists and what does not</small></a>
+    <a class="el" href="#getting-started"><i>02</i><b>Gs</b><span>Getting started</span><small>Install, build, run</small></a>
+    <a class="el" href="#how-it-works"><i>03</i><b>Hw</b><span>How it works</span><small>How the pieces connect, plus a full small game</small></a>
+    <a class="el" href="#project-structure"><i>04</i><b>Ps</b><span>Project structure</span><small>The folders every game has</small></a>
+  </div>
+
+  <p class="group">Engine</p>
+  <div class="table">
+    <a class="el" href="#architecture"><i>05</i><b>Ar</b><span>Architecture</span><small>Startup, main loop, shutdown</small></a>
+    <a class="el" href="#input"><i>06</i><b>In</b><span>Input</span><small>Action maps in controls.json</small></a>
+    <a class="el" href="#renderer"><i>07</i><b>Rd</b><span>Renderer</span><small>Vulkan core and the 2D renderer</small></a>
+    <a class="el" href="#ui"><i>08</i><b>Ui</b><span>UI (Clay)</span><small>Layouts in ui/</small></a>
+    <a class="el" href="#audio"><i>09</i><b>Au</b><span>Audio</span><small>Sounds, music, generated tones</small></a>
+    <a class="el" href="#world"><i>10</i><b>Wo</b><span>World</span><small>Tilemap, terrain, collision, A*</small></a>
+    <a class="el" href="#ecs"><i>11</i><b>Ec</b><span>ECS</span><small>Entities, components, systems</small></a>
+    <a class="el" href="#physics"><i>12</i><b>Ph</b><span>Physics</span><small>3D bodies and colliders</small></a>
+    <a class="el" href="#math"><i>13</i><b>Ma</b><span>Math</span><small>Vectors, quaternions, matrices</small></a>
+  </div>
+
+  <p class="group">Next</p>
+  <div class="table">
+    <a class="el" href="#roadmap"><i>14</i><b>Rm</b><span>Roadmap</span><small>What is done and what is coming</small></a>
+  </div>
 </section>
-<section class="page" id="overview-section">
+<section class="page narrow" id="overview-section">
 <h1 id="overview">Opxium</h1>
 <p>Opxium is a small game engine written in C11. It renders with Vulkan (through MoltenVK on macOS), opens windows with GLFW, draws its UI with <a href="https://github.com/nicbarker/clay">Clay</a> and plays sound with <a href="https://miniaud.io">miniaudio</a>. The long-term goal is a <strong>2.5D game</strong>: a 2D tile world with depth, sprites and height.</p>
 <h2 id="overview-what-exists-today">What exists today</h2>
@@ -246,10 +270,10 @@ opxium_engine_run(&amp;engine);</code></pre>
 <li><a href="#getting-started">Getting started</a>: install dependencies, build, run.</li>
 <li><a href="#project-structure">Project structure</a>: the folder layout every game follows, and how to create one.</li>
 <li><a href="#architecture">Architecture</a>: how init, the main loop and shutdown fit together.</li>
-<li>The <a href="#docs-index">documentation index</a> for each subsystem.</li>
+<li>The <a href="#table">documentation index</a> for each subsystem.</li>
 </ol>
 </section>
-<section class="page" id="getting-started-section">
+<section class="page narrow" id="getting-started-section">
 <h1 id="getting-started">Getting started</h1>
 <h2 id="getting-started-requirements">Requirements</h2>
 <ul>
@@ -368,7 +392,7 @@ int main(void) {
 <li><strong><code>Validation layers requested but not available</code></strong>: harmless; install the Vulkan validation layers to silence it.</li>
 </ul>
 </section>
-<section class="page" id="how-it-works-section">
+<section class="page narrow" id="how-it-works-section">
 <h1 id="how-it-works">How Opxium works</h1>
 <p>This page explains how the pieces connect, then walks through a small game you can copy. Read it once and the other pages will make sense.</p>
 <h2 id="how-it-works-the-big-picture">The big picture</h2>
@@ -646,7 +670,7 @@ int main(void) {
 <li>Read the demo: <code>make demo</code> runs it, and its source in <code>examples/demo</code> shows all of the above together.</li>
 </ul>
 </section>
-<section class="page" id="project-structure-section">
+<section class="page narrow" id="project-structure-section">
 <h1 id="project-structure">Project structure</h1>
 <p>Every Opxium game follows the same folder layout. The engine looks for things in fixed places, so any Opxium project is immediately familiar and tools can rely on it. If a standard folder is missing, <code>opxium_engine_init</code> stops with <code>OPXIUM_ERROR_PROJECT_INVALID</code> and lists what is absent:</p>
 <pre><code>[Opxium Project] Missing folder: input/
@@ -756,7 +780,7 @@ tests/            unit tests (`make test`)
 docs/             the docs site: one hand-written static page, index.html
 </code></pre>
 </section>
-<section class="page" id="architecture-section">
+<section class="page narrow" id="architecture-section">
 <h1 id="architecture">Architecture</h1>
 <p>All engine state lives in one <code>OpxiumEngine</code> struct (<a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/engine.h">engine.h</a>). Subsystems are plain C modules with <code>init</code>/<code>destroy</code> pairs and no global state, except Clay, which keeps its own context.</p>
 <h2 id="architecture-initialization-order">Initialization order</h2>
@@ -800,7 +824,7 @@ draw_frame:
 <li>Present and submit results are not checked.</li>
 </ul>
 </section>
-<section class="page" id="input-section">
+<section class="page narrow" id="input-section">
 <h1 id="input">Input</h1>
 <p>Games read <strong>actions</strong>, not keys. An action is a name such as <code>jump</code> that you map to one or more physical inputs in <code>input/controls.json</code>. Code asks about the action, so remapping never touches gameplay code.</p>
 <h2 id="input-controlsjson">controls.json</h2>
@@ -859,7 +883,7 @@ draw_frame:
 <h2 id="input-not-yet-supported">Not yet supported</h2>
 <p>Analog sticks and triggers, text input, mouse position as an action, runtime rebinding and saving a player's remapped controls. Mouse position is available to UI code through <code>OPXUIInput</code>.</p>
 </section>
-<section class="page" id="renderer-section">
+<section class="page narrow" id="renderer-section">
 <h1 id="renderer">Renderer</h1>
 <h2 id="renderer-vulkan-core">Vulkan core</h2>
 <div class="table-wrap"><table>
@@ -911,7 +935,7 @@ opx_uirender_record(r, commandBuffer, swapchainExtent); // inside a render pass
 <h2 id="renderer-limits">Limits</h2>
 <p>No textures other than the font, no rounded corners, no clipping (Clay scissor commands are ignored), no depth buffer. The 2.5D renderer will add sprites, a camera and depth; see the <a href="#roadmap">roadmap</a>.</p>
 </section>
-<section class="page" id="ui-section">
+<section class="page narrow" id="ui-section">
 <h1 id="ui">UI</h1>
 <p>The UI is built with <a href="https://github.com/nicbarker/clay">Clay</a>, a single-header layout library. Clay computes positions and sizes and emits render commands; Opxium draws them through the <a href="#renderer-ui-renderer">UI renderer</a>.</p>
 <p><strong>Game UI lives in the project's <code>ui/</code> folder.</strong> The engine only provides the plumbing and calls your function every frame.</p>
@@ -957,7 +981,7 @@ opx_uirender_record(r, commandBuffer, swapchainExtent); // inside a render pass
 <h2 id="ui-demo-panel">Demo panel</h2>
 <p><code>examples/demo/ui/hud.c</code> shows the title, FPS, a <strong>Play Sound</strong> button and a <strong>Volume</strong> slider. It exists to prove the pipeline end to end.</p>
 </section>
-<section class="page" id="audio-section">
+<section class="page narrow" id="audio-section">
 <h1 id="audio">Audio</h1>
 <p>Audio uses <a href="https://miniaud.io">miniaudio</a> (<code>vendor/miniaudio.h</code>, implemented once in <code>src/audio/audio.c</code>). The API is in <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/audio.h">audio.h</a>.</p>
 <h2 id="audio-handles">Handles</h2>
@@ -988,7 +1012,7 @@ opx_audio_set_master_volume(audio, 0.7f);
 <p><code>opx_sound_set_position</code> sets a 3D position but there is no listener update yet, so spatialization is not meaningful until a camera drives the listener.</p>
 </div>
 </section>
-<section class="page" id="world-section">
+<section class="page narrow" id="world-section">
 <h1 id="world">World</h1>
 <p>Everything a 2.5D level needs on the CPU side: a tile grid with heights, procedural terrain, tile collision and A* pathfinding. None of it depends on rendering, so it can be unit-tested and used for servers or tools. Headers: <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/tilemap.h">tilemap.h</a>, <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/terrain.h">terrain.h</a>, <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/pathfinding.h">pathfinding.h</a>.</p>
 <h2 id="world-tilemap">Tilemap</h2>
@@ -1125,7 +1149,7 @@ int n = opx_path_find(&amp;map, start, goal, NULL, path, 256);
 <h2 id="world-demo">Demo</h2>
 <p><code>examples/demo</code> generates an island, draws it as a minimap, and walks a marker to wherever you click using <code>opx_path_find</code> and a fixed-update callback. Press <code>R</code> for a new island.</p>
 </section>
-<section class="page" id="ecs-section">
+<section class="page narrow" id="ecs-section">
 <h1 id="ecs">Entity Component System</h1>
 <p><a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/ecs.h">ecs.h</a> provides a sparse-set ECS. The world is <code>engine-&gt;ecs</code>. The engine creates it and <strong>runs your registered systems every frame</strong>: once per frame in the update phase, and at the fixed timestep in the fixed-update phase.</p>
 <h2 id="ecs-model">Model</h2>
@@ -1205,7 +1229,7 @@ opx_world_each(&amp;engine-&gt;ecs, opx_mask(POS, -1, -1, -1, -1, -1, -1, -1), c
 <li>Components must be registered before use; register order is your component id.</li>
 </ul>
 </section>
-<section class="page" id="physics-section">
+<section class="page narrow" id="physics-section">
 <h1 id="physics">Physics and collision</h1>
 <p><a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/physics.h">physics.h</a> implements a small 3D rigid-body world. It is stepped from the main loop (<code>opx_physics_step</code>) but the engine does not create any bodies yet, so nothing moves until game code adds some.</p>
 <h2 id="physics-bodies">Bodies</h2>
@@ -1254,7 +1278,7 @@ opx_world_each(&amp;engine-&gt;ecs, opx_mask(POS, -1, -1, -1, -1, -1, -1, -1), c
 <li><strong>Planned:</strong> height-aware dynamic bodies that rest on the tilemap surface and stop at blocked tiles. Until then, characters and AI should use <code>opx_tilemap_move_box</code>.</li>
 </ul>
 </section>
-<section class="page" id="math-section">
+<section class="page narrow" id="math-section">
 <h1 id="math">Math</h1>
 <p><a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/math.h">math.h</a> is header-only with <code>static inline</code> functions.</p>
 <div class="table-wrap"><table>
@@ -1290,7 +1314,7 @@ opx_world_each(&amp;engine-&gt;ecs, opx_mask(POS, -1, -1, -1, -1, -1, -1, -1), c
 <p>Macros: <code>OPX_PI</code>, <code>OPX_DEG2RAD</code>, <code>OPX_RAD2DEG</code>, <code>OPX_CLAMP</code>, <code>OPX_MAX</code>, <code>OPX_MIN</code>.</p>
 <p>Vectors are unions, so you can use <code>v.x</code> or <code>v.v[0]</code>. Matrices are <code>m[4][4]</code>.</p>
 </section>
-<section class="page" id="roadmap-section">
+<section class="page narrow" id="roadmap-section">
 <h1 id="roadmap">Roadmap</h1>
 <p>Target: a <strong>2.5D game</strong>, meaning a 2D tile world drawn with depth cues (layered sprites, height, perspective or isometric camera) rather than full 3D meshes.</p>
 <h2 id="roadmap-done">Done</h2>
@@ -1342,7 +1366,7 @@ opx_world_each(&amp;engine-&gt;ecs, opx_mask(POS, -1, -1, -1, -1, -1, -1, -1), c
 </table></div>
 </section>
 </article></main>
-<footer>Opxium is MIT licensed · <a href="https://github.com/gbudjeakp/Opxium">GitHub</a> · <a href="#docs-index">Documentation index</a></footer>
+<footer>Opxium · MIT licensed · <a href="https://github.com/gbudjeakp/Opxium">GitHub</a> · <a href="#table">The table</a></footer>
 <script>
 (function () {
   // Heading anchors
@@ -1365,11 +1389,11 @@ opx_world_each(&amp;engine-&gt;ecs, opx_mask(POS, -1, -1, -1, -1, -1, -1, -1), c
     pre.appendChild(b);
   });
 
-  // Link back to the docs index at the end of every page
+  // Link back to the table at the end of every page
   document.querySelectorAll('section.page').forEach(function (s) {
     if (s.id === 'home') return;
     var a = document.createElement('a');
-    a.className = 'back'; a.href = '#docs-index'; a.textContent = '↑ All documentation';
+    a.className = 'back'; a.href = '#table'; a.textContent = '↑ The table';
     s.appendChild(a);
   });
 })();
