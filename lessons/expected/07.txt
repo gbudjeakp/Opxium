@@ -1,0 +1,12 @@
+first = 120, last = 175
+5 scores, total 680, average 136.0
+best score: 250
+########
+#..o...#
+#.##.#.#
+########
+coins on the map: 1
+name = Pip, length = 3
+hello again, Pip
+Pip has 1 coins
+action "jump" is 4 letters

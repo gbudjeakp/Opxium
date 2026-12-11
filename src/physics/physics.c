@@ -44,6 +44,7 @@ void opx_body_apply_force(OPXPhysicsWorld* world, uint32_t id, Vec3 force) {
 }
 
 void opx_body_apply_impulse(OPXPhysicsWorld* world, uint32_t id, Vec3 impulse) {
+    if (id >= world->bodyCount) return;
     OPXRigidBody* b = &world->bodies[id];
     if (!b->isStatic)
         b->velocity = vec3_add(b->velocity, vec3_scale(impulse, b->invMass));

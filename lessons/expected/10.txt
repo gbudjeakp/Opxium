@@ -1,0 +1,10 @@
+stack 5, heap 7
+heights: 0.0 0.5 1.0 ... 2.5
+added coin 0: count 1, capacity 2
+added coin 1: count 2, capacity 2
+added coin 2: count 3, capacity 4
+added coin 3: count 4, capacity 4
+added coin 4: count 5, capacity 8
+total value: 150
+a 100 x 100 map holds 10000 tiles using 40000 bytes
+b = 1 2 3 4, a = 0 0 0 0

@@ -1,0 +1,7 @@
+health: ok
+health == 35 ? 1
+health != 35 ? 0
+the hero jumps
+damage taken: 10
+in the air, going up
+health after the bonus: 45

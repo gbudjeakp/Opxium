@@ -8,6 +8,7 @@
   var NAV = [
     { id: 'home', label: 'Home', sym: 'Op', skip: true },
     { group: 'Learn', items: [
+      { id: 'learn-c', label: 'Learn C', sym: 'C', page: 'learn-c.html', skip: true },
       { id: 'tutorial', label: 'Tutorial', sym: 'Tu', page: 'tutorial.html', skip: true } ] },
     { group: 'Start here', items: [
       { id: 'overview', label: 'Overview', sym: 'Ov' },

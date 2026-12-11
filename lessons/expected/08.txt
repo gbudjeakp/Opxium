@@ -1,0 +1,9 @@
+Pip at (4.0, 7.5) with 90 health
+Mo at (1.0, 0.0) with 60 health
+Ada at (10.0, 2.0) with 100 health
+party member 0: Pip, health 90
+party member 1: Mo, health 35
+original health 90, copy health 1
+tile id 38, height 2, flags 1
+v.x = 3 and v.v[0] = 3 are the same box
+a Hero is 28 bytes, a tile is 4 bytes

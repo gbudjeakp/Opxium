@@ -1,0 +1,11 @@
+health = 80 of 100
+speed  = 2.500000
+speed  = 2.5
+grade  = A
+alive  = 1
+lives  = 3
+after a hit: 50
+after healing: 61
+an int takes 4 bytes, a float 4, a char 1, a double 8
+The hero's name is Pip
+score starts at 0

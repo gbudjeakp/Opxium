@@ -103,26 +103,27 @@
 <main id="content"><article>
 <section class="page" id="contents-section">
   <h1 id="contents">All sections</h1>
-  <p class="sub">Every part of Opxium has a tile. New here? Start with the tutorial (01).</p>
+  <p class="sub">Every part of Opxium has a tile. New to programming? Start with Learn C (01). Know some C? Build a game in the tutorial (02).</p>
   <div class="table">
-    <a class="el start" href="tutorial.html"><i>01</i><b>Tu</b><span>Tutorial</span><small>Build a game, learn C</small></a>
-    <a class="el start" href="#overview"><i>02</i><b>Ov</b><span>Overview</span><small>What exists, what does not</small></a>
-    <a class="el start" href="#getting-started"><i>03</i><b>Gs</b><span>Getting started</span><small>Install, build, run</small></a>
-    <a class="el start" href="#how-it-works"><i>04</i><b>Hw</b><span>How it works</span><small>How the pieces connect</small></a>
-    <a class="el start" href="#project-structure"><i>05</i><b>Ps</b><span>Project structure</span><small>Folders every game has</small></a>
-    <a class="el" href="#architecture"><i>06</i><b>Ar</b><span>Architecture</span><small>Startup and main loop</small></a>
-    <a class="el" href="#input"><i>07</i><b>In</b><span>Input</span><small>Action maps</small></a>
-    <a class="el" href="#renderer"><i>08</i><b>Rd</b><span>Renderer</span><small>Vulkan and 2D drawing</small></a>
-    <a class="el" href="#sprites"><i>09</i><b>Sp</b><span>Sprites and camera</span><small>Sheets, animation, cameras</small></a>
-    <a class="el" href="#ui"><i>10</i><b>Ui</b><span>UI (Clay)</span><small>Layouts in ui/</small></a>
-    <a class="el" href="#audio"><i>11</i><b>Au</b><span>Audio</span><small>Sounds and music</small></a>
-    <a class="el" href="#scenes"><i>12</i><b>As</b><span>Assets and scenes</span><small>Loading, levels, spawners</small></a>
-    <a class="el" href="#world"><i>13</i><b>Wo</b><span>World</span><small>Tilemap, terrain, A*</small></a>
-    <a class="el" href="#ecs"><i>14</i><b>Ec</b><span>ECS</span><small>Entities and systems</small></a>
-    <a class="el" href="#physics"><i>15</i><b>Ph</b><span>Physics</span><small>3D bodies, colliders</small></a>
-    <a class="el" href="#gravity"><i>16</i><b>Gm</b><span>Gravity modes</span><small>2.5D and platformer bodies</small></a>
-    <a class="el" href="#math"><i>17</i><b>Ma</b><span>Math</span><small>Vectors and matrices</small></a>
-    <a class="el plan" href="roadmap.html"><i>18</i><b>Rm</b><span>Roadmap</span><small>Built and planned</small></a>
+    <a class="el start" href="learn-c.html"><i>01</i><b>C</b><span>Learn C</span><small>14 lessons from zero</small></a>
+    <a class="el start" href="tutorial.html"><i>02</i><b>Tu</b><span>Tutorial</span><small>Build a game</small></a>
+    <a class="el start" href="#overview"><i>03</i><b>Ov</b><span>Overview</span><small>What exists, what does not</small></a>
+    <a class="el start" href="#getting-started"><i>04</i><b>Gs</b><span>Getting started</span><small>Install, build, run</small></a>
+    <a class="el start" href="#how-it-works"><i>05</i><b>Hw</b><span>How it works</span><small>How the pieces connect</small></a>
+    <a class="el start" href="#project-structure"><i>06</i><b>Ps</b><span>Project structure</span><small>Folders every game has</small></a>
+    <a class="el" href="#architecture"><i>07</i><b>Ar</b><span>Architecture</span><small>Startup and main loop</small></a>
+    <a class="el" href="#input"><i>08</i><b>In</b><span>Input</span><small>Action maps</small></a>
+    <a class="el" href="#renderer"><i>09</i><b>Rd</b><span>Renderer</span><small>Vulkan and 2D drawing</small></a>
+    <a class="el" href="#sprites"><i>10</i><b>Sp</b><span>Sprites and camera</span><small>Sheets, animation, cameras</small></a>
+    <a class="el" href="#ui"><i>11</i><b>Ui</b><span>UI (Clay)</span><small>Layouts in ui/</small></a>
+    <a class="el" href="#audio"><i>12</i><b>Au</b><span>Audio</span><small>Sounds and music</small></a>
+    <a class="el" href="#scenes"><i>13</i><b>As</b><span>Assets and scenes</span><small>Loading, levels, spawners</small></a>
+    <a class="el" href="#world"><i>14</i><b>Wo</b><span>World</span><small>Tilemap, terrain, A*</small></a>
+    <a class="el" href="#ecs"><i>15</i><b>Ec</b><span>ECS</span><small>Entities and systems</small></a>
+    <a class="el" href="#physics"><i>16</i><b>Ph</b><span>Physics</span><small>3D bodies, colliders</small></a>
+    <a class="el" href="#gravity"><i>17</i><b>Gm</b><span>Gravity modes</span><small>2.5D and platformer bodies</small></a>
+    <a class="el" href="#math"><i>18</i><b>Ma</b><span>Math</span><small>Vectors and matrices</small></a>
+    <a class="el plan" href="roadmap.html"><i>19</i><b>Rm</b><span>Roadmap</span><small>Built and planned</small></a>
   </div>
 </section>
 <section class="page narrow" id="overview-section">
@@ -191,7 +192,8 @@
 <p>Raycasts, slopes and moving platforms, text input, analog gamepad input, a window-resize-safe swapchain, and save data. See the <a href="roadmap.html">roadmap</a>.</p>
 <h2 id="overview-where-to-start">Where to start</h2>
 <ol>
-<li><a href="tutorial.html">Tutorial</a>: build a small game step by step. It also teaches the C you need.</li>
+<li><a href="learn-c.html">Learn C</a>: never programmed before? Fourteen short lessons that run in your terminal, using the engine's own code as examples.</li>
+<li><a href="tutorial.html">Tutorial</a>: build a small game step by step.</li>
 <li><a href="#getting-started">Getting started</a>: install dependencies, build, run.</li>
 <li><a href="#project-structure">Project structure</a>: the folder layout every game follows, and how to create one.</li>
 <li><a href="#architecture">Architecture</a>: how init, the main loop and shutdown fit together.</li>

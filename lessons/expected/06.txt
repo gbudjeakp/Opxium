@@ -1,0 +1,10 @@
+add_bonus(10, 5) = 15
+clamp(150, 0, 100) = 100
+clamp(-3, 0, 100)  = 0
+lerp(10, 20, 0.25) = 12.5
+Pip has 90 health
+inside the function health is 90
+outside the function health is still 40
+5! = 120
+ids: 1 2 3
+distance to the coin: 5.0
