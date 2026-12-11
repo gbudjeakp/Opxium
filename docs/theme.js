@@ -1,6 +1,6 @@
 // Shared by every docs page: builds the sidebar and runs the theme control.
 // The saved theme is applied before first paint by a small inline script in each page's <head>.
-// Modes: "auto" (follow the system, nothing saved), "light" and "dark".
+// Until a theme is picked nothing is saved and the page follows the system setting.
 (function () {
   var root = document.documentElement, body = document.body;
   var page = body.getAttribute('data-page') || 'index';
@@ -64,39 +64,40 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setNav(false); });
   document.getElementById('side').addEventListener('click', function (e) { if (e.target.closest('a')) setNav(false); });
 
-  // Theme control: Auto / Light / Dark. Any element with data-theme-control gets one.
+  // Theme control: Light / Dark (follows the system until one is picked). Any element with data-theme-control gets one.
   var ICONS = {
-    auto: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="8.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.5 14h5M8 11v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
     light: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="currentColor"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.4 1.4M11.6 11.6L13 13M3 13l1.4-1.4M11.6 4.4L13 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
     dark: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 9.6A5.8 5.8 0 0 1 6.4 2.5a5.8 5.8 0 1 0 7.1 7.1z" fill="currentColor"/></svg>'
   };
-  var LABELS = { auto: 'Match system', light: 'Light', dark: 'Dark' };
+  var LABELS = { light: 'Light', dark: 'Dark' };
+  var systemDark = window.matchMedia('(prefers-color-scheme: dark)');
   // Placeholders further down the page are not parsed yet, so mount again once the document is ready
   function mount() {
     document.querySelectorAll('[data-theme-control]').forEach(function (host) {
       if (host.firstChild) return;
       host.innerHTML = '<span class="seg" role="radiogroup" aria-label="Colour theme">' +
-        ['auto', 'light', 'dark'].map(function (m) {
+        ['light', 'dark'].map(function (m) {
           return '<button type="button" role="radio" aria-checked="false" data-mode="' + m + '" aria-label="' + LABELS[m] + '" title="' + LABELS[m] + '">' + ICONS[m] + '</button>';
         }).join('') + '</span>';
     });
     paint();
   }
 
-  function mode() { var t = root.getAttribute('data-theme'); return t === 'light' || t === 'dark' ? t : 'auto'; }
+  function mode() { var t = root.getAttribute('data-theme'); return t === 'light' || t === 'dark' ? t : (systemDark.matches ? 'dark' : 'light'); }
   function paint() {
     var m = mode();
     document.querySelectorAll('.seg button').forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-mode') === m)); });
   }
   function setMode(m) {
-    if (m === 'auto') { root.removeAttribute('data-theme'); try { localStorage.removeItem('opx-theme'); } catch (e) {} }
-    else { root.setAttribute('data-theme', m); try { localStorage.setItem('opx-theme', m); } catch (e) {} }
+    root.setAttribute('data-theme', m);
+    try { localStorage.setItem('opx-theme', m); } catch (e) {}
     paint();
   }
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('.seg button');
     if (b) setMode(b.getAttribute('data-mode'));
   });
+  if (systemDark.addEventListener) systemDark.addEventListener('change', paint);
   mount();
   document.addEventListener('DOMContentLoaded', mount);
 })();
