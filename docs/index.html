@@ -15,58 +15,10 @@
   try { var t = localStorage.getItem('opx-theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
 })();
 </script>
+<link rel="stylesheet" href="theme.css">
 <style>
-/* Fonts are self-hosted (SIL Open Font License, see fonts/LICENSE.md) */
-@font-face { font-family:"Archivo"; src:url(fonts/archivo.woff2) format("woff2"); font-weight:100 900; font-stretch:62% 125%; font-display:swap; }
-@font-face { font-family:"Source Serif 4"; src:url(fonts/source-serif-4.woff2) format("woff2"); font-weight:400 700; font-display:swap; }
-@font-face { font-family:"JetBrains Mono"; src:url(fonts/jetbrains-mono.woff2) format("woff2"); font-weight:400 600; font-display:swap; }
-
-/* Light: ink on paper. Turquoise is the water band of Opxium's own terrain generator. */
-:root {
-  color-scheme:light;
-  --paper:#eef2ec; --ink:#10201e; --muted:#4b5d59; --rule:#c5d0c8; --tile:#e3eae3;
-  --hi:#2ed3c1; --onhi:#0b1f1d; --link:#00675c;
-  --display:"Archivo","Helvetica Neue",Arial,sans-serif;
-  --text:"Source Serif 4",Georgia,"Times New Roman",serif;
-  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-}
-:root[data-theme="dark"] {
-  color-scheme:dark;
-  --paper:#0d1514; --ink:#e8efea; --muted:#9bb0aa; --rule:#263835; --tile:#152120;
-  --hi:#33d9c6; --onhi:#07201d; --link:#5fe3d1;
-}
-/* No saved choice: follow the system */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme:dark;
-    --paper:#0d1514; --ink:#e8efea; --muted:#9bb0aa; --rule:#263835; --tile:#152120;
-    --hi:#33d9c6; --onhi:#07201d; --link:#5fe3d1;
-  }
-}
-
-* { box-sizing:border-box; }
 html { scroll-padding-top:112px; }
-body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--text); -webkit-font-smoothing:antialiased; }
-a { color:var(--link); text-underline-offset:3px; } a:hover { text-decoration-thickness:2px; }
-code,pre { font-family:var(--mono); font-variant-ligatures:none; font-feature-settings:"liga" 0,"calt" 0; }
-:focus-visible { outline:3px solid var(--hi); outline-offset:2px; }
-.skip { position:absolute; left:-999px; } .skip:focus { left:8px; top:8px; background:var(--paper); color:var(--ink); padding:8px; z-index:99; }
 
-/* Element tile: number, symbol, name */
-.mark { position:relative; display:inline-grid; place-items:center; width:46px; height:46px; background:var(--hi); color:var(--onhi); border:2px solid var(--ink); font-family:var(--display); }
-.mark i { position:absolute; top:2px; left:4px; font:600 8px var(--display); font-style:normal; }
-.mark b { font:800 16px/1 var(--display); font-stretch:108%; }
-.mark small { position:absolute; bottom:2px; font:600 6px var(--display); letter-spacing:.3px; }
-
-/* Header: brand, a few links, theme toggle, and the section bar */
-header.site { position:sticky; top:0; z-index:20; background:var(--paper); border-bottom:2px solid var(--ink); }
-.topnav { display:flex; align-items:center; justify-content:space-between; max-width:1040px; margin:0 auto; padding:8px 24px; }
-.brand { display:flex; align-items:center; gap:12px; color:var(--ink); text-decoration:none; font:800 21px var(--display); font-stretch:118%; letter-spacing:-.3px; }
-.topnav ul { display:flex; align-items:center; gap:22px; list-style:none; margin:0; padding:0; }
-.topnav li a { color:var(--ink); text-decoration:none; font:600 15px var(--display); } .topnav li a:hover { text-decoration:underline; text-decoration-color:var(--hi); text-decoration-thickness:3px; text-underline-offset:5px; }
-.theme { display:inline-flex; align-items:center; gap:8px; background:var(--paper); color:var(--ink); border:2px solid var(--ink); padding:5px 11px; font:600 14px var(--display); cursor:pointer; }
-.theme:hover { background:var(--hi); color:var(--onhi); }
-.theme svg { width:16px; height:16px; }
 
 .tabs { border-top:1px solid var(--rule); background:var(--tile); }
 .tabs ul { display:flex; gap:2px; max-width:1040px; margin:0 auto; padding:0 24px; list-style:none; overflow-x:auto; scrollbar-width:thin; }
@@ -143,7 +95,6 @@ th { background:var(--tile); font:700 14px var(--display); border-bottom:2px sol
 .el small { display:block; margin-top:3px; font:14px/1.35 var(--text); color:var(--muted); }
 .el:hover, .el:focus-visible { background:var(--hi); color:var(--onhi); text-decoration:none; outline-offset:-3px; } .el:hover i, .el:hover small, .el:focus-visible i, .el:focus-visible small { color:var(--onhi); }
 
-footer { padding:36px 0 56px; color:var(--muted); font:15px var(--text); text-align:center; }
 
 @media (max-width:860px) {
   .topnav li.hide-s { display:none; } .hero { grid-template-columns:1fr; } .split { grid-template-columns:1fr; }
@@ -161,7 +112,7 @@ footer { padding:36px 0 56px; color:var(--muted); font:15px var(--text); text-al
     <ul>
       <li class="hide-s"><a href="#getting-started">Quick start</a></li>
       <li class="hide-s"><a href="#how-it-works">How it works</a></li>
-      <li class="hide-s"><a href="#roadmap">Roadmap</a></li>
+      <li class="hide-s"><a href="roadmap.html">Roadmap</a></li>
       <li><a href="https://github.com/gbudjeakp/Opxium">GitHub</a></li>
       <li><button class="theme" id="themeBtn" type="button" aria-label="Switch colour theme">
         <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 1.8a6.2 6.2 0 0 1 0 12.4z" fill="currentColor"/></svg>
@@ -184,7 +135,7 @@ footer { padding:36px 0 56px; color:var(--muted); font:15px var(--text); text-al
       <li><a href="#ecs">ECS</a></li>
       <li><a href="#physics">Physics</a></li>
       <li><a href="#math">Math</a></li>
-      <li><a href="#roadmap">Roadmap</a></li>
+      <li><a href="roadmap.html">Roadmap</a></li>
     </ul>
   </nav>
 </header>
@@ -203,7 +154,7 @@ footer { padding:36px 0 56px; color:var(--muted); font:15px var(--text); text-al
     </div>
     <figure class="specimen">
       <img src="images/island.svg" width="900" height="560" alt="An isometric island with terraced green hills, sand beaches and grey rock outcrops on a turquoise sea block">
-      <figcaption>Terrain from Opxium's world generator (seed 5), drawn isometrically. The engine can't draw it in-game yet; that's next on the <a href="#roadmap">roadmap</a>.</figcaption>
+      <figcaption>Terrain from Opxium's world generator (seed 5), drawn isometrically. The engine can't draw it in-game yet; that's next on the <a href="roadmap.html">roadmap</a>.</figcaption>
     </figure>
   </div>
 
@@ -228,7 +179,7 @@ footer { padding:36px 0 56px; color:var(--muted); font:15px var(--text); text-al
     <a class="el" href="#ecs"><i>11</i><b>Ec</b><span>ECS</span><small>Entities, components, systems</small></a>
     <a class="el" href="#physics"><i>12</i><b>Ph</b><span>Physics</span><small>3D bodies and colliders</small></a>
     <a class="el" href="#math"><i>13</i><b>Ma</b><span>Math</span><small>Vectors, quaternions, matrices</small></a>
-    <a class="el" href="#roadmap"><i>14</i><b>Rm</b><span>Roadmap</span><small>What is done and what is next</small></a>
+    <a class="el" href="roadmap.html"><i>14</i><b>Rm</b><span>Roadmap</span><small>What is done and what is next</small></a>
   </div>
 </section>
 <section class="page narrow" id="overview-section">
@@ -282,7 +233,7 @@ footer { padding:36px 0 56px; color:var(--muted); font:15px var(--text); text-al
 </tbody>
 </table></div>
 <h2 id="overview-what-does-not-exist-yet">What does not exist yet</h2>
-<p>Sprites and textures, a camera, in-game rendering of tilemaps, raycasts, text input, analog gamepad input, and scene/asset loading. See the <a href="#roadmap">roadmap</a> for how these are planned for 2.5D.</p>
+<p>Sprites and textures, a camera, in-game rendering of tilemaps, raycasts, text input, analog gamepad input, and scene/asset loading. See the <a href="roadmap.html">roadmap</a> for how these are planned for 2.5D.</p>
 <h2 id="overview-where-to-start">Where to start</h2>
 <ol>
 <li><a href="#getting-started">Getting started</a>: install dependencies, build, run.</li>
@@ -951,7 +902,7 @@ opx_uirender_text(r, x, y, fontSize, &quot;text&quot;, len, red, green, blue, al
 opx_uirender_record(r, commandBuffer, swapchainExtent); // inside a render pass
 </code></pre>
 <h2 id="renderer-limits">Limits</h2>
-<p>No textures other than the font, no rounded corners, no clipping (Clay scissor commands are ignored), no depth buffer. The 2.5D renderer will add sprites, a camera and depth; see the <a href="#roadmap">roadmap</a>.</p>
+<p>No textures other than the font, no rounded corners, no clipping (Clay scissor commands are ignored), no depth buffer. The 2.5D renderer will add sprites, a camera and depth; see the <a href="roadmap.html">roadmap</a>.</p>
 </section>
 <section class="page narrow" id="ui-section">
 <h1 id="ui">UI</h1>
@@ -1332,58 +1283,8 @@ opx_world_each(&amp;engine-&gt;ecs, opx_mask(POS, -1, -1, -1, -1, -1, -1, -1), c
 <p>Macros: <code>OPX_PI</code>, <code>OPX_DEG2RAD</code>, <code>OPX_RAD2DEG</code>, <code>OPX_CLAMP</code>, <code>OPX_MAX</code>, <code>OPX_MIN</code>.</p>
 <p>Vectors are unions, so you can use <code>v.x</code> or <code>v.v[0]</code>. Matrices are <code>m[4][4]</code>.</p>
 </section>
-<section class="page narrow" id="roadmap-section">
-<h1 id="roadmap">Roadmap</h1>
-<p>Target: a <strong>2.5D game</strong>, meaning a 2D tile world drawn with depth cues (layered sprites, height, perspective or isometric camera) rather than full 3D meshes.</p>
-<h2 id="roadmap-done">Done</h2>
-<ul>
-<li>Vulkan window, swapchain, render pass, frame sync</li>
-<li>Batched 2D UI rendering with text</li>
-<li>Clay layout and mouse input</li>
-<li>Audio playback and generated tones</li>
-<li>Standard project layout, enforced at startup, with a project scaffold</li>
-<li>Action-based input (keyboard, mouse, gamepad buttons) from <code>input/controls.json</code></li>
-<li>Tilemap with heights, JSON load/save (<a href="#world">world</a>)</li>
-<li>Seeded procedural terrain generation</li>
-<li>Tile collision (box movement with step height) and A* pathfinding</li>
-<li>Fixed-timestep simulation loop with a fixed-update callback</li>
-<li>ECS with engine-run systems (update and fixed-update phases), 3D AABB/sphere collision, math library</li>
-</ul>
-<h2 id="roadmap-planned-in-rough-order">Planned, in rough order</h2>
-<ol>
-<li><strong>Sprite renderer:</strong> textured quads, texture loading, sprite sheets, depth sorting, a 2D/iso camera. Extends the UI pipeline with an image atlas and a camera uniform. This is also what will draw tilemaps in-game; today the demo draws a flat minimap with rectangles.</li>
-<li><strong>Input extras:</strong> analog sticks and triggers, runtime rebinding.</li>
-<li><strong>Pathfinding extras:</strong> path smoothing, a request queue, and jump-point search for large maps.</li>
-<li><strong>More generators:</strong> caves and rooms, rivers, biome rules.</li>
-<li><strong>Tile raycasts</strong> (line of sight), 2D shape colliders, and height-aware dynamic bodies that rest on the tilemap surface.</li>
-<li><strong>Swapchain recreation</strong> on resize, and a depth buffer if the camera needs it.</li>
-<li><strong>Scene loading</strong> from <code>scenes/</code>, asset loading from <code>assets/</code>, and save data.</li>
-</ol>
-<h2 id="roadmap-where-things-stand">Where things stand</h2>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Feature</th>
-<th>Status</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Collision</td>
-<td>3D AABB and sphere with impulse response (<a href="#physics">physics</a>); tile collision for grid characters (<a href="#world">world</a>). No raycasts yet.</td>
-</tr>
-<tr>
-<td>Pathfinding</td>
-<td>A* on the tilemap with height limits and diagonals (<a href="#world">world</a>).</td>
-</tr>
-<tr>
-<td>Terrain / map creation</td>
-<td>Seeded noise terrain, islands, JSON maps (<a href="#world">world</a>). Not yet drawn in 3D or with sprites.</td>
-</tr>
-</tbody>
-</table></div>
-</section>
 </article></main>
+<script src="theme.js"></script>
 <footer>Opxium is MIT licensed. <a href="https://github.com/gbudjeakp/Opxium">Source on GitHub</a>.</footer>
 <script>
 (function () {
@@ -1428,7 +1329,7 @@ opx_world_each(&amp;engine-&gt;ecs, opx_mask(POS, -1, -1, -1, -1, -1, -1, -1), c
       pager.appendChild(a);
     }
     link(i - 1, 'prev', 'Previous');
-    if (i < pages.length - 1) link(i + 1, 'next', 'Next');
+    if (i < tabs.length - 1) link(i + 1, 'next', 'Next');
     sec.appendChild(pager);
   });
 
@@ -1457,23 +1358,6 @@ opx_world_each(&amp;engine-&gt;ecs, opx_mask(POS, -1, -1, -1, -1, -1, -1, -1), c
   });
   show();
 
-  // Light / dark toggle. With no saved choice the page follows the system setting.
-  var btn = document.getElementById('themeBtn'), label = document.getElementById('themeLabel');
-  var dark = window.matchMedia('(prefers-color-scheme: dark)');
-  function theme() { return root.getAttribute('data-theme') || (dark.matches ? 'dark' : 'light'); }
-  function paint() {
-    var t = theme();
-    label.textContent = t === 'dark' ? 'Light mode' : 'Dark mode';
-    btn.setAttribute('aria-label', 'Switch to ' + (t === 'dark' ? 'light' : 'dark') + ' mode');
-  }
-  btn.addEventListener('click', function () {
-    var next = theme() === 'dark' ? 'light' : 'dark';
-    root.setAttribute('data-theme', next);
-    try { localStorage.setItem('opx-theme', next); } catch (e) {}
-    paint();
-  });
-  if (dark.addEventListener) dark.addEventListener('change', paint);
-  paint();
 })();
 </script>
 </body>

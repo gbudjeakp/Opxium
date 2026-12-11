@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Roadmap | Opxium</title>
+<meta name="description" content="What Opxium has built and what is planned next on the way to a 2.5D game, shown as a production line.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%2330d5c3'/%3E%3Crect x='3' y='3' width='58' height='58' fill='none' stroke='%2310201e' stroke-width='5'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Arial Black,Arial' font-weight='900' font-size='25' fill='%2310201e'%3EOpx%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+// Applies a saved theme before first paint (the toggle itself lives in theme.js)
+(function () {
+  try { var t = localStorage.getItem('opx-theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
+})();
+</script>
+<link rel="stylesheet" href="theme.css">
+<style>
+main { max-width:1040px; margin:0 auto; padding:40px 24px 24px; }
+.crumb { font:600 15px var(--display); }
+h1 { font:800 clamp(34px,5.4vw,56px)/1.02 var(--display); font-stretch:116%; letter-spacing:-.03em; margin:14px 0 14px; }
+h2 { font:800 24px/1.15 var(--display); font-stretch:110%; letter-spacing:-.02em; margin:0; }
+.lead { font-size:19px; line-height:1.55; color:var(--muted); max-width:38em; margin:0 0 20px; }
+
+/* Report strip: totals and the legend */
+.report { display:flex; flex-wrap:wrap; gap:14px 28px; align-items:center; border:2px solid var(--ink); background:var(--tile); padding:12px 16px; margin:24px 0 8px; }
+.tally { display:flex; gap:22px; margin:0; font:700 16px var(--display); }
+.tally b { font:800 26px/1 var(--display); font-stretch:112%; margin-right:6px; }
+.legend { display:flex; flex-wrap:wrap; gap:8px 20px; margin:0 0 0 auto; padding:0; list-style:none; font:600 14px var(--display); }
+.legend li { display:flex; align-items:center; gap:8px; }
+.key { width:26px; height:16px; border:2px solid var(--ink); background:var(--tile); }
+.key.next { box-shadow:3px 3px 0 var(--hi); }
+.key.planned { border-style:dashed; background:var(--paper); }
+
+/* A lane is one production line */
+.lane { margin:40px 0 0; }
+.lane-head { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 16px; margin-bottom:14px; padding-bottom:8px; border-bottom:2px solid var(--ink); }
+.lane-head p { margin:0; color:var(--muted); font:italic 16px var(--text); }
+.line { list-style:none; margin:0; padding:6px 8px 12px 0; display:flex; }
+
+.st { position:relative; flex:1 1 0; min-width:0; margin-left:50px; display:flex; }
+.st:first-child { margin-left:0; }
+
+/* The machine */
+.mach { position:relative; flex:1; display:flex; flex-direction:column; border:2px solid var(--ink); background:var(--tile); padding-bottom:14px; }
+.tag { display:flex; align-items:center; gap:8px; padding:6px 10px; background:var(--ink); color:var(--paper); font:700 13px var(--display); }
+.tag .n { margin-left:auto; font-weight:800; }
+.lamp { width:10px; height:10px; border-radius:50%; background:var(--hi); box-shadow:0 0 0 2px var(--ink), 0 0 0 4px var(--hi); flex:none; }
+.mach h3 { margin:12px 12px 4px; font:800 18px/1.15 var(--display); font-stretch:108%; letter-spacing:-.01em; }
+.mach p { margin:0 12px; font:14.5px/1.4 var(--text); color:var(--muted); }
+
+/* Next up: lit, with a solid turquoise block behind it */
+.st.next .mach { box-shadow:7px 7px 0 var(--hi); }
+.st.next .tag { background:var(--hi); color:var(--onhi); }
+.st.next .lamp { background:var(--paper); box-shadow:0 0 0 2px var(--onhi); }
+.st.next .mach p { color:var(--ink); }
+
+/* Planned: a blueprint */
+.st.planned .mach { border-style:dashed; border-color:var(--muted); background-color:var(--paper);
+  background-image:linear-gradient(var(--rule) 1px,transparent 1px),linear-gradient(90deg,var(--rule) 1px,transparent 1px); background-size:16px 16px; }
+.st.planned .tag { background:transparent; color:var(--ink); border-bottom:2px dashed var(--muted); }
+.st.planned .lamp { background:transparent; box-shadow:0 0 0 2px var(--muted); }
+
+/* Ports where the belts meet the machines */
+.mach::before, .mach::after { content:""; position:absolute; top:50%; width:14px; height:14px; margin-top:-7px; border:2px solid var(--ink); background:var(--hi); z-index:2; }
+.mach::before { left:-8px; } .mach::after { right:-8px; }
+.st:first-child .mach::before, .st:last-child .mach::after { display:none; }
+.st.next .mach::before, .st.planned .mach::before, .st.planned .mach::after, .st.next .mach::after { background:var(--paper); }
+.st.planned .mach::before, .st.planned .mach::after { border-style:dashed; border-color:var(--muted); }
+
+/* Belts feed each machine from the one before it. Live belts move; belts into unbuilt machines are stopped. */
+.st + .st::before { content:""; position:absolute; left:-50px; top:50%; width:50px; height:12px; margin-top:-6px; z-index:1;
+  border-top:2px solid var(--ink); border-bottom:2px solid var(--ink);
+  background:repeating-linear-gradient(90deg,var(--hi) 0 6px,transparent 6px 12px); animation:flowX .7s linear infinite; }
+.st.next::before, .st.planned::before { border-top-style:dashed; border-bottom-style:dashed; border-color:var(--muted); background:none; animation:none; }
+@keyframes flowX { to { background-position:12px 0; } }
+@keyframes flowY { to { background-position:0 12px; } }
+
+.goal { margin:46px 0 0; border:2px solid var(--ink); background:var(--hi); color:var(--onhi); padding:16px 20px; }
+.goal h2 { margin-bottom:6px; } .goal p { margin:0; font-size:17px; color:var(--onhi); max-width:44em; }
+
+.stand { margin:40px 0 0; }
+.stand table { border-collapse:collapse; width:100%; border:1px solid var(--ink); font-size:15px; margin-top:12px; }
+.stand th, .stand td { text-align:left; padding:9px 14px; border-bottom:1px solid var(--rule); vertical-align:top; }
+.stand th { background:var(--tile); font:700 14px var(--display); border-bottom:2px solid var(--ink); }
+.stand tr:last-child td { border-bottom:0; }
+
+@media (max-width:860px) {
+  main { padding:28px 18px 16px; }
+  .legend { margin-left:0; }
+  .line { flex-direction:column; padding-right:0; }
+  .st { margin-left:0; margin-top:34px; } .st:first-child { margin-top:0; }
+  .mach::before { left:50%; top:-8px; margin:0 0 0 -7px; } .mach::after { right:auto; left:50%; top:auto; bottom:-8px; margin:0 0 0 -7px; }
+  .st + .st::before { left:50%; top:-34px; width:12px; height:34px; margin:0 0 0 -6px; border:0; border-left:2px solid var(--ink); border-right:2px solid var(--ink);
+    background:repeating-linear-gradient(180deg,var(--hi) 0 6px,transparent 6px 12px); animation-name:flowY; }
+  .st.next::before, .st.planned::before { border:0; border-left:2px dashed var(--muted); border-right:2px dashed var(--muted); background:none; animation:none; }
+}
+@media (prefers-reduced-motion: reduce) { .st + .st::before { animation:none !important; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site">
+  <div class="topnav">
+    <a class="brand" href="index.html"><span class="mark" aria-hidden="true"><i>2.5</i><b>Opx</b><small>Opxium</small></span>Opxium</a>
+    <ul>
+      <li class="hide-s"><a href="index.html#getting-started">Quick start</a></li>
+      <li class="hide-s"><a href="index.html#how-it-works">How it works</a></li>
+      <li class="hide-s"><a href="index.html#table">Docs</a></li>
+      <li><a href="https://github.com/gbudjeakp/Opxium">GitHub</a></li>
+      <li><button class="theme" id="themeBtn" type="button" aria-label="Switch colour theme">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 1.8a6.2 6.2 0 0 1 0 12.4z" fill="currentColor"/></svg>
+        <span id="themeLabel">Theme</span></button></li>
+    </ul>
+  </div>
+</header>
+
+<main id="content">
+  <a class="crumb" href="index.html#table">← All documentation</a>
+  <h1>Roadmap</h1>
+  <p class="lead">The target is a 2.5D game: a 2D tile world drawn with depth cues, such as layered sprites, height and an isometric or perspective camera, instead of full 3D meshes. Here the engine is a factory. Finished machines are solid and lit, the machine being built next stands out, and everything else is a blueprint. The numbers are the rough build order.</p>
+
+  <div class="report">
+    <p class="tally" id="tally" aria-live="polite"></p>
+    <ul class="legend" aria-label="Legend">
+      <li><span class="key"></span>Built</li>
+      <li><span class="key next"></span>Next up</li>
+      <li><span class="key planned"></span>Planned</li>
+    </ul>
+  </div>
+
+  <section class="lane" aria-labelledby="l-render">
+    <div class="lane-head"><h2 id="l-render">Rendering</h2><p>Gets pictures on screen.</p></div>
+    <ol class="line">
+      <li class="st" data-status="built"><div class="mach">
+        <div class="tag"><span class="lamp"></span>Built</div>
+        <h3>Vulkan core</h3><p>Window, swapchain, render pass and frame sync. Runs on MoltenVK too.</p></div></li>
+      <li class="st" data-status="built"><div class="mach">
+        <div class="tag"><span class="lamp"></span>Built</div>
+        <h3>2D UI renderer</h3><p>Batched rectangles and text, with Clay layouts and mouse input.</p></div></li>
+      <li class="st next" data-status="next"><div class="mach">
+        <div class="tag"><span class="lamp"></span>Next up<span class="n">#1</span></div>
+        <h3>Sprite renderer</h3><p>Textured quads, sprite sheets, depth sorting and a 2D or isometric camera. It will also draw tilemaps in-game; today the demo uses flat rectangles.</p></div></li>
+      <li class="st planned" data-status="planned"><div class="mach">
+        <div class="tag"><span class="lamp"></span>Planned<span class="n">#6</span></div>
+        <h3>Resize and depth</h3><p>Rebuild the swapchain when the window resizes, and add a depth buffer if the camera needs one.</p></div></li>
+    </ol>
+  </section>
+
+  <section class="lane" aria-labelledby="l-map">
+    <div class="lane-head"><h2 id="l-map">Map</h2><p>Makes the world the game happens in.</p></div>
+    <ol class="line">
+      <li class="st" data-status="built"><div class="mach">
+        <div class="tag"><span class="lamp"></span>Built</div>
+        <h3>Tilemap</h3><p>Tiles with an id, a height and flags. JSON load and save.</p></div></li>
+      <li class="st" data-status="built"><div class="mach">
+        <div class="tag"><span class="lamp"></span>Built</div>
+        <h3>Terrain generator</h3><p>Seeded noise islands that come out the same on every platform.</p></div></li>
+      <li class="st planned" data-status="planned"><div class="mach">
+        <div class="tag"><span class="lamp"></span>Planned<span class="n">#4</span></div>
+        <h3>More generators</h3><p>Caves and rooms, rivers, and biome rules.</p></div></li>
+    </ol>
+  </section>
+
+  <section class="lane" aria-labelledby="l-move">
+    <div class="lane-head"><h2 id="l-move">Movement</h2><p>Gets things across the map.</p></div>
+    <ol class="line">
+      <li class="st" data-status="built"><div class="mach">
+        <div class="tag"><span class="lamp"></span>Built</div>
+        <h3>Tile collision</h3><p>Box movement that slides along walls and respects step height.</p></div></li>
+      <li class="st" data-status="built"><div class="mach">
+        <div class="tag"><span class="lamp"></span>Built</div>
+        <h3>A* pathfinding</h3><p>Height limits, diagonals, and no cutting corners.</p></div></li>
+      <li class="st planned" data-status="planned"><div class="mach">
+        <div class="tag"><span class="lamp"></span>Planned<span class="n">#3</span></div>
+        <h3>Pathfinding extras</h3><p>Path smoothing, a request queue, and jump-point search for large maps.</p></div></li>
+      <li class="st planned" data-status="planned"><div class="mach">
+        <div class="tag"><span class="lamp"></span>Planned<span class="n">#5</span></div>
+        <h3>Tile raycasts</h3><p>Line of sight across the grid.</p></div></li>
+    </ol>
+  </section>
+
+  <section class="lane" aria-labelledby="l-sim">
+    <div class="lane-head"><h2 id="l-sim">Simulation</h2><p>Keeps the game running the same at any frame rate.</p></div>
+    <ol class="line">
+      <li class="st" data-status="built"><div class="mach">
+        <div class="tag"><span class="lamp"></span>Built</div>
+        <h3>Fixed timestep</h3><p>Frame-rate independent updates, with a fixed-update callback.</p></div></li>
+      <li class="st" data-status="built"><div class="mach">
+        <div class="tag"><span class="lamp"></span>Built</div>
+        <h3>ECS systems</h3><p>The engine runs your systems in the update and fixed-update phases.</p></div></li>
+      <li class="st" data-status="built"><div class="mach">
+        <div class="tag"><span class="lamp"></span>Built</div>
+        <h3>3D physics</h3><p>Box and sphere colliders with impulse response, plus the math library.</p></div></li>
+      <li class="st planned" data-status="planned"><div class="mach">
+        <div class="tag"><span class="lamp"></span>Planned<span class="n">#5</span></div>
+        <h3>Bodies on the tilemap</h3><p>Height-aware bodies that rest on the tile surface, and 2D shape colliders.</p></div></li>
+    </ol>
+  </section>
+
+  <section class="lane" aria-labelledby="l-plumb">
+    <div class="lane-head"><h2 id="l-plumb">Game plumbing</h2><p>Gets a game from files to a running window.</p></div>
+    <ol class="line">
+      <li class="st" data-status="built"><div class="mach">
+        <div class="tag"><span class="lamp"></span>Built</div>
+        <h3>Project layout</h3><p>Standard folders enforced at startup, plus <code>make project</code>.</p></div></li>
+      <li class="st" data-status="built"><div class="mach">
+        <div class="tag"><span class="lamp"></span>Built</div>
+        <h3>Action input</h3><p>Keyboard, mouse and gamepad buttons mapped by <code>controls.json</code>.</p></div></li>
+      <li class="st" data-status="built"><div class="mach">
+        <div class="tag"><span class="lamp"></span>Built</div>
+        <h3>Audio</h3><p>miniaudio playback, streaming music and generated tones.</p></div></li>
+      <li class="st planned" data-status="planned"><div class="mach">
+        <div class="tag"><span class="lamp"></span>Planned<span class="n">#2</span></div>
+        <h3>Input extras</h3><p>Analog sticks and triggers, and rebinding at runtime.</p></div></li>
+      <li class="st planned" data-status="planned"><div class="mach">
+        <div class="tag"><span class="lamp"></span>Planned<span class="n">#7</span></div>
+        <h3>Scenes, assets, saves</h3><p>Scene loading from <code>scenes/</code>, asset loading from <code>assets/</code>, and save data.</p></div></li>
+    </ol>
+  </section>
+
+  <div class="goal">
+    <h2>Output: a playable 2.5D game</h2>
+    <p>Every lane feeds the same thing. The sprite renderer is the next piece because it turns the world data the engine already makes into something you can see in a game.</p>
+  </div>
+
+  <section class="stand" aria-labelledby="stand-h">
+    <h2 id="stand-h">Where things stand</h2>
+    <table>
+      <thead><tr><th>Feature</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>Collision</td><td>3D box and sphere with impulse response (<a href="index.html#physics">Physics</a>), and tile collision for characters on the grid (<a href="index.html#world">World</a>). No raycasts yet.</td></tr>
+        <tr><td>Pathfinding</td><td>A* on the tilemap with height limits and diagonals (<a href="index.html#world">World</a>).</td></tr>
+        <tr><td>Terrain and map creation</td><td>Seeded noise terrain, islands and JSON maps (<a href="index.html#world">World</a>). Not yet drawn in-game with sprites.</td></tr>
+      </tbody>
+    </table>
+  </section>
+</main>
+
+<script src="theme.js"></script>
+<footer>Opxium is MIT licensed. <a href="https://github.com/gbudjeakp/Opxium">Source on GitHub</a>.</footer>
+<script>
+// Totals are counted from the machines above so they cannot drift from the page
+(function () {
+  var counts = { built: 0, next: 0, planned: 0 };
+  document.querySelectorAll('.st[data-status]').forEach(function (s) { counts[s.getAttribute('data-status')]++; });
+  document.getElementById('tally').innerHTML =
+    '<span><b>' + counts.built + '</b>built</span><span><b>' + counts.next + '</b>next</span><span><b>' + counts.planned + '</b>planned</span>';
+})();
+</script>
+</body>
+</html>
