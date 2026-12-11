@@ -126,6 +126,30 @@ test: $(LIB)
 		echo "[TEST] $$name"; \
 		./$(BUILD_DIR)/bin/$$name || exit 1; \
 	done
+	@$(MAKE) --no-print-directory lessons-check
+	@if command -v node >/dev/null 2>&1; then node tools/lessons_doc.js --check; fi
+
+# The C lessons (lessons/*.c): C programming taught with the engine's own code.
+#   make lesson N=3            build and run lesson 3
+#   make lesson N=10 SANITIZE=1   the same, with the address and undefined-behaviour checkers
+#   make lessons               run every lesson
+LESSON_ENV = CC="$(CC)" CFLAGS="$(CFLAGS)" LIB="$(LIB)" LDLIBS="$(OPX_LDLIBS)" SANITIZE="$(SANITIZE)"
+
+.PHONY: lesson lessons lessons-check
+lesson: lib
+	@$(LESSON_ENV) ./tools/lesson.sh "$(N)"
+
+lessons: lib
+	@$(LESSON_ENV) ./tools/lesson.sh all
+
+# Every lesson must compile cleanly and print exactly what lessons/expected/ says
+lessons-check: $(LIB)
+	@$(LESSON_ENV) ./tools/lesson.sh all --check
+
+# Fill in the code and output blocks of docs/learn-c.html from lessons/ (needs Node)
+.PHONY: lessons-doc
+lessons-doc:
+	@node tools/lessons_doc.js
 
 # Create a game project in projects/<name> and make it the one `make run` runs:
 #   make project my-game        (or NAME=my-game, optionally DIR=<parent folder>)

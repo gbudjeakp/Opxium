@@ -1,0 +1,24 @@
+1 2 3 4 5 
+10 7 4 1 
+collected coin 1
+collected coin 2
+collected coin 3
+tried 4 times
+odd: 1
+odd: 3
+odd: 5
+odd: 7
+#.#.#.
+.#.#.#
+#.#.#.
+step  1: height  0.48
+step  2: height  0.84
+step  3: height  1.08
+step  4: height  1.20
+step  5: height  1.20
+step  6: height  1.08
+step  7: height  0.84
+step  8: height  0.48
+step  9: height -0.00
+the jump took 9 steps (0.9 seconds)
+a 50 ms frame runs 2 fixed steps

@@ -1,0 +1,18 @@
+7 + 2 = 9
+7 * 2 = 14
+7 / 2 = 3
+7 % 2 = 1
+7 / 2.0 = 3.5
+2 + 3 * 4 = 14, (2 + 3) * 4 = 20
+half of 7 tiles is 3.5
+(int)3.99 = 3
+sqrt(25)     = 5.0
+|-4.5|       = 4.5
+floor(2.7)   = 2.0
+2 to the 10  = 1024
+after one second the hero moved from 100 to 340.0
+a + b = (4.0, 6.0)
+length of a = 5.0
+a pointing direction = (0.60, 0.80)
+0.1 + 0.2 is exactly 0.3? no
+close enough to 0.3? yes

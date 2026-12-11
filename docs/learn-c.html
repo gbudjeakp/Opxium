@@ -1,0 +1,2101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Learn C with Opxium</title>
+<meta name="description" content="Learn C from zero with fourteen short lessons that run in your terminal, using Opxium's own code as the examples. No experience needed.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2330d5c3'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='Arial Black,Arial' font-weight='900' font-size='24' fill='%2310201e'%3EOpx%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="fonts/black-ops-one.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+// Runs before first paint: one lesson at a time, and a saved theme
+(function () {
+  document.documentElement.classList.add('js');
+  try { var t = localStorage.getItem('opx-theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
+})();
+</script>
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="prose.css">
+<style>
+.lead { font-size:19px; line-height:1.55; color:var(--muted); max-width:38em; margin:0 0 22px; }
+.chbar { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0 0 26px; padding:0; list-style:none; }
+.chbar a { display:grid; place-items:center; min-width:34px; height:34px; padding:0 8px; border-radius:10px; background:var(--tile); box-shadow:inset 0 0 0 1px var(--rule); color:var(--ink); font:700 14px var(--display); text-decoration:none; transition:background .15s, box-shadow .15s; }
+.chbar a:hover { background:var(--tint2); box-shadow:inset 0 0 0 1px var(--hi); text-decoration:none; }
+.chbar a[aria-current="page"] { background:var(--ink); color:var(--paper); box-shadow:none; }
+.chbar .all { padding:0 12px; }
+.chbar .sep { width:8px; }
+.goal { font:italic 17px/1.5 var(--text); color:var(--muted); margin:-6px 0 18px; }
+.callout.c, .callout.try, .callout.adv { border-left-width:4px; }
+.callout.c { border-left-color:var(--ink); background:var(--tile); }
+.callout.try { border-left-color:var(--hi); }
+.callout.adv { border-left-color:var(--muted); }
+.callout.c::before, .callout.try::before, .callout.adv::before { display:block; margin-top:12px; font:700 14px var(--display); color:var(--muted); }
+.callout.c::before { content:"Remember"; } .callout.try::before { content:"Your turn"; } .callout.adv::before { content:"Common mistake"; }
+.callout.c > :first-child, .callout.try > :first-child, .callout.adv > :first-child { margin-top:6px; }
+.file { display:inline-block; margin:0 0 -8px; padding:3px 10px; border-radius:8px 8px 0 0; background:var(--tint); box-shadow:inset 0 0 0 1px var(--rule); font:600 13px var(--mono); }
+.file + pre { margin-top:0; border-top-left-radius:0; }
+pre.plain { background:var(--ink); color:var(--paper); box-shadow:none; }
+pre.plain code { color:inherit; }
+details { margin:12px 0; border-radius:12px; background:var(--tile); box-shadow:inset 0 0 0 1px var(--rule); padding:10px 16px; }
+details summary { cursor:pointer; font:700 15px var(--display); }
+details[open] summary { margin-bottom:6px; }
+details p { margin:6px 0; }
+kbd { font:600 .85em var(--mono); padding:1px 6px; border-radius:5px; background:var(--tile); box-shadow:inset 0 0 0 1px var(--rule); }
+</style>
+</head>
+<body data-page="learn-c">
+<a class="skip" href="#content">Skip to content</a>
+<script src="theme.js"></script>
+
+<main id="content"><article>
+
+<section class="page" id="contents-section">
+<h1 id="contents">Learn C with Opxium</h1>
+<p class="lead">Fourteen short lessons that teach C from nothing. You type <code>make lesson N=1</code>, read a small program, run it, change it, and see what happens. The examples are the kind of code that runs inside a game engine, so by the end you can read Opxium's own source and the <a href="tutorial.html">tutorial</a> will make complete sense.</p>
+<h2 id="contents-promise">What you get</h2>
+<ul>
+<li><strong>No experience needed.</strong> If you have never programmed, start at "Before you start".</li>
+<li><strong>Every program runs in the terminal.</strong> No window, no graphics, no setup beyond installing the engine. You get an answer in under a second.</li>
+<li><strong>The code is real.</strong> Every example on this page is a file in <code>lessons/</code> that the engine's test suite compiles and runs, so nothing here can be out of date or broken.</li>
+<li><strong>It ends with a game.</strong> Lesson 14 generates an island, finds a path and plays a text-mode game, using ideas from every lesson before it.</li>
+</ul>
+<h2 id="contents-lessons">The lessons</h2>
+<div class="table" id="chapter-tiles"></div>
+</section>
+
+<!-- 0 -->
+<section class="page narrow" id="start-section">
+<h1 id="start">Before you start</h1>
+<p class="goal">Goal: know what programming is, and be able to run a lesson.</p>
+<h2 id="start-what">What is programming?</h2>
+<p>A computer does exactly what it is told, very fast, and nothing else. A <strong>program</strong> is a list of instructions. A <strong>programming language</strong> is the vocabulary and grammar you write those instructions in. C is one of the oldest and most important: operating systems, game engines and the software inside cars and phones are written in it. It is small (you can learn all of it) and it shows you how the computer really works, which is why it is a good first language even though it is less forgiving than some.</p>
+<p>You write instructions as plain text in a <strong>source file</strong> (a file ending in <code>.c</code>). A program called a <strong>compiler</strong> reads that text and turns it into a <strong>executable</strong>: a file the computer can run. So the loop of programming is always:</p>
+<ol>
+<li>Edit the text file.</li>
+<li>Compile it. The compiler tells you about mistakes in your writing.</li>
+<li>Run it and see whether it does what you meant.</li>
+<li>Go back to 1.</li>
+</ol>
+<p>You will go round this loop hundreds of times. Errors are not a sign you are doing it wrong. They are the loop working.</p>
+<h2 id="start-terminal">The terminal</h2>
+<p>These lessons run in a <strong>terminal</strong>: a window where you type commands instead of clicking. On a Mac it is the Terminal app; on Linux it is usually called Terminal or Console. The few commands you need:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Command</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>pwd</code></td><td>Shows which folder you are in.</td></tr>
+<tr><td><code>ls</code></td><td>Lists the files in this folder.</td></tr>
+<tr><td><code>cd lessons</code></td><td>Goes into the folder called <code>lessons</code>. <code>cd ..</code> goes back up.</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd></td><td>Stops a program that is stuck.</td></tr>
+<tr><td><kbd>&uarr;</kbd></td><td>Brings back the last command you typed.</td></tr>
+</tbody>
+</table></div>
+<h2 id="start-setup">Set up</h2>
+<ol>
+<li>Install the engine's tools by following <a href="index.html#getting-started">Getting started</a> (<code>make deps</code> does it).</li>
+<li>Open the Opxium folder in a text editor. <a href="https://code.visualstudio.com">VS Code</a> is free and works well.</li>
+<li>In the terminal, in the Opxium folder, run your first lesson:</li>
+</ol>
+<pre><code class="language-bash">make lesson N=1
+</code></pre>
+<p>You should see <code>Hello, world!</code>. If you do, everything works. The first run builds the engine, which takes a little while; later runs are instant.</p>
+<h2 id="start-how">How each lesson works</h2>
+<ul>
+<li>Read the lesson here, then <strong>open the file</strong> in <code>lessons/</code> in your editor. The comments in the file explain each line.</li>
+<li>Run it with <code>make lesson N=&lt;number&gt;</code>.</li>
+<li>Do the "Your turn" tasks at the bottom of each file. Change the file, run it again. <strong>Typing the changes yourself, not just reading, is the whole point.</strong> If you break something, <code>git checkout lessons</code> puts every lesson back the way it was.</li>
+<li>Answer the "Check yourself" questions. Click one to see the answer.</li>
+<li>Run <code>make lessons</code> any time to run all fourteen.</li>
+</ul>
+<div class="callout adv"><p>The most common first-day problem is <strong>typos</strong>: a missing semicolon, a missing quote, a capital letter where a small one belongs. C is picky, and it is not being rude. When you get an error, read the <em>first</em> message, note the file and line number it gives, and look there. The lesson "Debugging and reading errors" at the end of the series is all about this.</p></div>
+<div class="callout c"><p>You do <strong>not</strong> need to memorise anything. Programmers look things up constantly. The one-page <a href="#cheat">cheat sheet</a> at the end collects the syntax in one place.</p></div>
+</section>
+
+<!-- 1 -->
+<section class="page narrow" id="hello-section">
+<h1 id="hello">Lesson 1: Hello</h1>
+<p class="goal">Goal: write, compile and run your first program.</p>
+<p>Run <code>make lesson N=1</code>, then open <code>lessons/01-hello.c</code>.</p>
+<!-- lesson-code:01 -->
+<span class="file">lessons/01-hello.c</span>
+<pre><code class="language-c">// Lesson 1: Hello, Opxium
+//
+// Run it:   make lesson N=1
+//
+// Every C program is a list of instructions the computer follows from top to bottom,
+// starting at a function called main. Lines starting with // are comments: notes for
+// humans that the computer ignores.
+
+#include &lt;stdio.h&gt;          // gives us printf, which prints text
+#include "opxium/opxium.h"  // gives us the engine's names, such as OPXIUM_VERSION_MAJOR
+
+int main(void) {
+    printf("Hello, world!\n");
+
+    // \n means "start a new line". Without it the next text continues on the same line.
+    printf("Opxium engine version %d.%d.%d\n",
+           OPXIUM_VERSION_MAJOR, OPXIUM_VERSION_MINOR, OPXIUM_VERSION_PATCH);
+
+    // %d is a hole in the text that gets filled with a whole number.
+    // Other special characters: \t is a tab, \" is a quote mark, \\ is a backslash.
+    printf("Tab:\t[ ]\nQuote: \"hi\"\nBackslash: \\\n");
+
+    return 0;           // 0 means "everything went fine"
+}
+
+// Your turn:
+//   1. Change "Hello, world!" to your own name and run it again.
+//   2. Add a third printf that prints your favourite number with %d.
+//   3. Delete one of the semicolons and run it. Read the error message: it names the
+//      line. Put the semicolon back.
+</code></pre>
+<p><strong>What it prints:</strong></p>
+<pre class="plain"><code>Hello, world!
+Opxium engine version 0.1.0
+Tab:	[ ]
+Quote: "hi"
+Backslash: \
+</code></pre>
+<!-- /lesson-code:01 -->
+<h2 id="hello-walk">What each part means</h2>
+<ul>
+<li><code>#include &lt;stdio.h&gt;</code> pulls in a <em>header</em>: a list of the tools another file offers. <code>stdio</code> means "standard input and output" and gives us <code>printf</code>. Without this line the compiler would not know what <code>printf</code> is.</li>
+<li><code>int main(void) { ... }</code> is where every C program starts. <code>main</code> is a <strong>function</strong>: a named block of instructions. The curly braces <code>{ }</code> mark where it begins and ends. <code>int</code> says it gives back a whole number when it finishes, and <code>void</code> says it needs nothing to start.</li>
+<li><code>printf("...")</code> prints text. The text goes in double quotes and is called a <strong>string</strong>. <code>\n</code> is an invisible character that means "new line".</li>
+<li><code>%d</code> inside a string is a <strong>placeholder</strong>: <code>printf</code> replaces it with the next value you give, here a whole number.</li>
+<li>Each instruction ends with a <strong>semicolon</strong> <code>;</code>. It is the full stop of C.</li>
+<li><code>return 0;</code> hands a number back to the system. <code>0</code> means success.</li>
+</ul>
+<div class="callout c"><p>C is <strong>case-sensitive</strong>: <code>Printf</code> and <code>printf</code> are different words. Spaces and blank lines mostly do not matter; the compiler reads <code>;</code> and <code>{ }</code>, not your layout. Layout is for people, so keep it tidy.</p></div>
+<details><summary>Check yourself: what does the compiler need to see to know where <code>main</code> ends?</summary><p>The closing curly brace <code>}</code> that matches the opening one. Missing or extra braces are one of the most common errors.</p></details>
+<details><summary>Check yourself: why does the engine version print as 0.1.0?</summary><p>The engine defines three numbers, <code>OPXIUM_VERSION_MAJOR</code>, <code>MINOR</code> and <code>PATCH</code>, in <code>include/opxium/opxium.h</code>. <code>%d</code> was replaced by each in turn. Including <code>"opxium/opxium.h"</code> (quotes, because it is our file) is how this program sees them.</p></details>
+</section>
+
+<!-- 2 -->
+<section class="page narrow" id="variables-section">
+<h1 id="variables">Lesson 2: Variables and types</h1>
+<p class="goal">Goal: store values in named boxes and print them.</p>
+<p>A <strong>variable</strong> is a labelled box that holds one value. You pick the label (the <em>name</em>), and C needs to know what <em>kind</em> of thing the box holds (the <em>type</em>), because a whole number, a decimal and a letter take different amounts of space.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Type</th><th>Holds</th><th>Example</th><th>Print with</th></tr></thead>
+<tbody>
+<tr><td><code>int</code></td><td>whole number</td><td><code>int health = 80;</code></td><td><code>%d</code></td></tr>
+<tr><td><code>float</code></td><td>number with a decimal point</td><td><code>float speed = 2.5f;</code></td><td><code>%f</code> or <code>%.2f</code></td></tr>
+<tr><td><code>double</code></td><td>a bigger, more precise float</td><td><code>double pi = 3.14159;</code></td><td><code>%f</code></td></tr>
+<tr><td><code>char</code></td><td>one character</td><td><code>char grade = 'A';</code></td><td><code>%c</code></td></tr>
+<tr><td><code>bool</code></td><td>true or false</td><td><code>bool alive = true;</code></td><td><code>%d</code></td></tr>
+</tbody>
+</table></div>
+<!-- lesson-code:02 -->
+<span class="file">lessons/02-variables.c</span>
+<pre><code class="language-c">// Lesson 2: Variables and types
+//
+// A variable is a named box that holds a value. C needs to know what KIND of value
+// goes in each box, so every variable has a type.
+
+#include &lt;stdio.h&gt;
+#include &lt;stdbool.h&gt;        // gives us bool, true and false
+
+#define MAX_HEALTH 100      // a name for a number that never changes
+
+int main(void) {
+    int   health = 80;      // int: a whole number (can be negative)
+    float speed  = 2.5f;    // float: a number with a decimal point (the f marks it as a float)
+    char  grade  = 'A';     // char: one character, in single quotes
+    bool  alive  = true;    // bool: true or false
+    const int lives = 3;    // const: this one can never be changed after it is set
+
+    printf("health = %d of %d\n", health, MAX_HEALTH);
+    printf("speed  = %f\n", speed);          // %f prints a float with six decimals
+    printf("speed  = %.1f\n", speed);        // %.1f prints one decimal
+    printf("grade  = %c\n", grade);          // %c prints one character
+    printf("alive  = %d\n", alive);          // a bool prints as 1 (true) or 0 (false)
+    printf("lives  = %d\n", lives);
+
+    // A variable can change. "=" does not mean "equals", it means "store this value".
+    health = health - 30;
+    printf("after a hit: %d\n", health);
+
+    // Shorthand: these three lines do the same thing.
+    health = health + 5;
+    health += 5;
+    health++;                // ++ adds one
+    printf("after healing: %d\n", health);
+
+    // How much memory does each type take? sizeof tells us, in bytes.
+    printf("an int takes %zu bytes, a float %zu, a char %zu, a double %zu\n",
+           sizeof(int), sizeof(float), sizeof(char), sizeof(double));
+
+    // Text: a string is a list of chars in double quotes, printed with %s.
+    printf("The hero's name is %s\n", "Pip");
+
+    // A variable you have not set holds garbage. Always give it a value:
+    int score = 0;
+    printf("score starts at %d\n", score);
+
+    return 0;
+}
+
+// Your turn:
+//   1. Make a variable called coins (an int) and print it.
+//   2. Make a float called gravity set to 9.81f and print it with two decimals.
+//   3. Try changing "lives" after it is set. What does the compiler say?
+</code></pre>
+<p><strong>What it prints:</strong></p>
+<pre class="plain"><code>health = 80 of 100
+speed  = 2.500000
+speed  = 2.5
+grade  = A
+alive  = 1
+lives  = 3
+after a hit: 50
+after healing: 61
+an int takes 4 bytes, a float 4, a char 1, a double 8
+The hero's name is Pip
+score starts at 0
+</code></pre>
+<!-- /lesson-code:02 -->
+<h2 id="variables-walk">Things worth noticing</h2>
+<ul>
+<li><strong><code>=</code> is not "equals".</strong> It means <em>store the value on the right in the box on the left</em>. So <code>health = health - 30;</code> is perfectly sensible: take the current health, subtract 30, store the result back.</li>
+<li>The <code>f</code> in <code>2.5f</code> says "this number is a <code>float</code>". Game code uses floats everywhere.</li>
+<li><code>const</code> locks a variable. <code>#define MAX_HEALTH 100</code> is another way to name a fixed number; the compiler swaps the name for <code>100</code> before it compiles.</li>
+<li>Names can use letters, digits and <code>_</code>, but cannot start with a digit. <code>playerHealth</code> or <code>player_health</code> are both fine. Choose names that say what the thing is.</li>
+<li>A variable you never set contains <strong>whatever junk was in that memory</strong>. Always initialise: <code>int score = 0;</code>.</li>
+<li><code>sizeof</code> tells you how many <strong>bytes</strong> a type takes. A byte holds one of 256 values. That is why an <code>int</code> (4 bytes) has a limit of about two billion.</li>
+</ul>
+<div class="callout adv"><p>Using the wrong placeholder, such as <code>%d</code> for a float, prints garbage. The compiler warns you with <code>-Wall</code> on, which is one reason the lessons are compiled with warnings enabled. Read warnings: they are usually right.</p></div>
+<details><summary>Check yourself: after <code>int x = 5; x += 3; x++;</code>, what is <code>x</code>?</summary><p>9. <code>x += 3</code> makes it 8, <code>x++</code> makes it 9.</p></details>
+<details><summary>Check yourself: which type would you use for a hero's speed in pixels per second, and why?</summary><p><code>float</code>: speeds are rarely whole numbers, and games do their arithmetic in floats.</p></details>
+</section>
+
+<!-- 3 -->
+<section class="page narrow" id="maths-section">
+<h1 id="maths">Lesson 3: Numbers and maths</h1>
+<p class="goal">Goal: calculate with whole numbers and decimals, and avoid the classic traps.</p>
+<p>Games are mostly arithmetic: positions, speeds, distances and timers. C has the usual operators, plus two you may not have met.</p>
+<!-- lesson-code:03 -->
+<span class="file">lessons/03-maths.c</span>
+<pre><code class="language-c">// Lesson 3: Numbers and maths
+//
+// Games are mostly arithmetic: positions, speeds, distances, timers.
+
+#include &lt;stdio.h&gt;
+#include &lt;math.h&gt;
+#include "opxium/opxium.h"   // for Vec2 and its helpers
+
+int main(void) {
+    // The usual operators: + - * /   and % (the remainder after dividing)
+    printf("7 + 2 = %d\n", 7 + 2);
+    printf("7 * 2 = %d\n", 7 * 2);
+    printf("7 / 2 = %d\n", 7 / 2);        // whole numbers divide to a whole number: 3, not 3.5!
+    printf("7 %% 2 = %d\n", 7 % 2);       // the remainder: 1  (print a real % by writing %%)
+    printf("7 / 2.0 = %.1f\n", 7 / 2.0);  // one decimal number makes the whole sum decimal
+
+    // Order of operations works like school: * and / before + and -. Use brackets to be sure.
+    printf("2 + 3 * 4 = %d, (2 + 3) * 4 = %d\n", 2 + 3 * 4, (2 + 3) * 4);
+
+    // Changing between types is called casting.
+    int tiles = 7;
+    float half = (float)tiles / 2.0f;
+    printf("half of %d tiles is %.1f\n", tiles, half);
+    int whole = (int)3.99f;                   // casting to int chops off the decimals
+    printf("(int)3.99 = %d\n", whole);
+
+    // The maths library: #include &lt;math.h&gt;. The f versions work on floats.
+    printf("sqrt(25)     = %.1f\n", sqrtf(25.0f));
+    printf("|-4.5|       = %.1f\n", fabsf(-4.5f));
+    printf("floor(2.7)   = %.1f\n", floorf(2.7f));
+    printf("2 to the 10  = %.0f\n", powf(2.0f, 10.0f));
+
+    // Using time: distance = speed * time. dt is "delta time", the time of one frame.
+    float speed = 240.0f;                     // pixels per second
+    float dt    = 1.0f / 60.0f;               // one frame at 60 frames per second
+    float x     = 100.0f;
+    for (int frame = 0; frame &lt; 60; frame++) x += speed * dt;   // one second of frames
+    printf("after one second the hero moved from 100 to %.1f\n", x);
+
+    // Opxium's Vec2 holds an x and a y together, with helper functions.
+    Vec2 a = vec2(3.0f, 4.0f);
+    Vec2 b = vec2(1.0f, 2.0f);
+    Vec2 sum = vec2_add(a, b);
+    printf("a + b = (%.1f, %.1f)\n", sum.x, sum.y);
+    printf("length of a = %.1f\n", vec2_len(a));          // Pythagoras: sqrt(3*3 + 4*4)
+    Vec2 dir = vec2_norm(a);                              // same direction, length 1
+    printf("a pointing direction = (%.2f, %.2f)\n", dir.x, dir.y);
+
+    // Computers store decimals approximately. Never compare floats with ==.
+    // (double is a float with about twice the precision; it is used here to show the problem.)
+    double tenth = 0.1 + 0.2;
+    printf("0.1 + 0.2 is exactly 0.3? %s\n", tenth == 0.3 ? "yes" : "no");
+    printf("close enough to 0.3? %s\n", fabs(tenth - 0.3) &lt; 0.0001 ? "yes" : "no");
+
+    return 0;
+}
+
+// Your turn:
+//   1. How many whole minutes are in 725 seconds? Use / and % to print "12 min 5 s".
+//   2. Make a Vec2 called hero at (10, 20) and a Vec2 called coin at (13, 24).
+//      Print the distance between them with vec2_sub and vec2_len.
+</code></pre>
+<p><strong>What it prints:</strong></p>
+<pre class="plain"><code>7 + 2 = 9
+7 * 2 = 14
+7 / 2 = 3
+7 % 2 = 1
+7 / 2.0 = 3.5
+2 + 3 * 4 = 14, (2 + 3) * 4 = 20
+half of 7 tiles is 3.5
+(int)3.99 = 3
+sqrt(25)     = 5.0
+|-4.5|       = 4.5
+floor(2.7)   = 2.0
+2 to the 10  = 1024
+after one second the hero moved from 100 to 340.0
+a + b = (4.0, 6.0)
+length of a = 5.0
+a pointing direction = (0.60, 0.80)
+0.1 + 0.2 is exactly 0.3? no
+close enough to 0.3? yes
+</code></pre>
+<!-- /lesson-code:03 -->
+<h2 id="maths-walk">The traps</h2>
+<ul>
+<li><strong>Whole-number division chops.</strong> <code>7 / 2</code> is <code>3</code>, not 3.5, because both sides are whole numbers so the answer is too. If either side is a decimal (<code>7 / 2.0</code>), you get a decimal. This catches everyone once.</li>
+<li><strong><code>%</code> is the remainder</strong>: what is left after dividing. <code>7 % 2</code> is 1. It is perfect for "every 3rd frame" (<code>frame % 3 == 0</code>) and for wrapping around (<code>(x + 1) % width</code>).</li>
+<li><strong>Casting</strong> converts types: <code>(float)tiles</code> makes a float from an int. <code>(int)3.99f</code> chops to 3.</li>
+<li><strong>Decimals are approximate.</strong> Computers store them in binary, which cannot represent 0.1 exactly, just as decimal cannot write one third. So never compare two floats with <code>==</code>. Test whether they are close: <code>fabsf(a - b) &lt; 0.0001f</code>.</li>
+</ul>
+<h2 id="maths-games">Why <code>speed * dt</code>?</h2>
+<p>A game redraws many times a second. If the hero moved 4 pixels each frame, they would move faster on a computer that draws more frames. Instead we measure time: <strong>distance = speed &times; time</strong>. <code>dt</code> ("delta time") is the number of seconds one frame took. 240 pixels per second times 1/60 of a second is 4 pixels, on any machine. You will see <code>* dt</code> all over game code, including the engine's own.</p>
+<div class="callout c"><p><code>Vec2</code> and <code>vec2_add</code> are not part of C. They come from Opxium's <code>math.h</code>. The lesson uses them to show that C can be extended with your own types and functions, which is exactly what the next lessons teach you to do.</p></div>
+<details><summary>Check yourself: what do <code>10 / 4</code>, <code>10 % 4</code> and <code>10 / 4.0</code> give?</summary><p>2, 2 and 2.5.</p></details>
+<details><summary>Check yourself: a hero walks at 120 pixels per second. How far do they move in a frame of 0.05 seconds?</summary><p>120 &times; 0.05 = 6 pixels.</p></details>
+</section>
+
+<!-- 4 -->
+<section class="page narrow" id="decisions-section">
+<h1 id="decisions">Lesson 4: Making decisions</h1>
+<p class="goal">Goal: make a program choose between different actions.</p>
+<p>So far a program does the same thing every time. Real programs react: if the player pressed jump, jump. A <strong>condition</strong> is something that is either true or false. <code>if</code> runs code only when its condition is true.</p>
+<!-- lesson-code:04 -->
+<span class="file">lessons/04-decisions.c</span>
+<pre><code class="language-c">// Lesson 4: Making decisions
+//
+// Programs choose what to do with if, else, and switch.
+
+#include &lt;stdio.h&gt;
+#include &lt;stdbool.h&gt;
+
+// An enum is a list of named choices. The names are really numbers (0, 1, 2...)
+typedef enum {
+    STATE_IDLE,
+    STATE_WALKING,
+    STATE_JUMPING,
+    STATE_FALLING
+} HeroState;
+
+int main(void) {
+    int health = 35;
+
+    // if / else if / else: the first condition that is true wins
+    if (health &gt; 70) {
+        printf("health: great\n");
+    } else if (health &gt; 30) {
+        printf("health: ok\n");
+    } else {
+        printf("health: low!\n");
+    }
+
+    // Comparisons give true or false:  ==  !=  &lt;  &gt;  &lt;=  &gt;=
+    // (== compares. A single = would STORE, which is a very common mistake.)
+    printf("health == 35 ? %d\n", health == 35);
+    printf("health != 35 ? %d\n", health != 35);
+
+    // Combine conditions:  &amp;&amp;  means AND,  ||  means OR,  !  means NOT
+    bool onGround = true;
+    bool jumpPressed = true;
+    if (onGround &amp;&amp; jumpPressed) printf("the hero jumps\n");
+    if (!onGround || health &lt;= 0) printf("(this line does not print)\n");
+
+    // Short form: condition ? value_if_true : value_if_false
+    int damage = (health &gt; 50) ? 5 : 10;
+    printf("damage taken: %d\n", damage);
+
+    // switch picks one of many cases. break ends a case (forget it and it falls through).
+    HeroState state = STATE_JUMPING;
+    switch (state) {
+        case STATE_IDLE:    printf("standing still\n");  break;
+        case STATE_WALKING: printf("walking\n");         break;
+        case STATE_JUMPING: printf("in the air, going up\n"); break;
+        case STATE_FALLING: printf("falling\n");         break;
+    }
+
+    // A curly-brace pair { } is a block. Variables made inside only exist inside.
+    if (health &lt; 50) {
+        int bonus = 10;               // only exists in this block
+        health += bonus;
+    }
+    printf("health after the bonus: %d\n", health);
+
+    return 0;
+}
+
+// Your turn:
+//   1. Change health to 90, 50 and 10 and check each message.
+//   2. Add STATE_SWIMMING to the enum and a matching case in the switch. If you forget
+//      the case, the compiler warns you. That is what -Wall is for.
+//   3. Print "can double jump" only if the hero is NOT on the ground AND health &gt; 0.
+</code></pre>
+<p><strong>What it prints:</strong></p>
+<pre class="plain"><code>health: ok
+health == 35 ? 1
+health != 35 ? 0
+the hero jumps
+damage taken: 10
+in the air, going up
+health after the bonus: 45
+</code></pre>
+<!-- /lesson-code:04 -->
+<h2 id="decisions-walk">The pieces</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Write</th><th>Means</th></tr></thead>
+<tbody>
+<tr><td><code>a == b</code>, <code>a != b</code></td><td>equal, not equal</td></tr>
+<tr><td><code>a &lt; b</code>, <code>a &lt;= b</code>, <code>a &gt; b</code>, <code>a &gt;= b</code></td><td>less than, at most, greater than, at least</td></tr>
+<tr><td><code>a &amp;&amp; b</code></td><td>both true (AND)</td></tr>
+<tr><td><code>a || b</code></td><td>at least one true (OR)</td></tr>
+<tr><td><code>!a</code></td><td>the opposite (NOT)</td></tr>
+</tbody>
+</table></div>
+<p>In C, <strong>zero is false and anything else is true</strong>. That is why <code>if (health)</code> means "if health is not zero".</p>
+<div class="callout adv"><p><code>if (health = 0)</code> (one equals sign) does not compare. It <em>stores</em> 0 in <code>health</code> and then treats the result as false. It compiles, and it is a bug. Use <code>==</code> to compare. Turning warnings on helps catch this.</p></div>
+<h2 id="decisions-enum">Enums</h2>
+<p>The lesson also introduces an <code>enum</code>: a list of named choices, such as the states a hero can be in. Behind the scenes the names are just the numbers 0, 1, 2&hellip;, but writing <code>STATE_JUMPING</code> is far clearer than writing <code>2</code>. A <code>switch</code> picks one action per choice. Each <code>case</code> ends with <code>break</code>, or execution carries on into the next case.</p>
+<details><summary>Check yourself: with <code>int x = 7;</code>, is <code>x &gt; 3 &amp;&amp; x &lt; 6</code> true?</summary><p>No. 7 is greater than 3, but not less than 6, and AND needs both.</p></details>
+<details><summary>Check yourself: why do <code>if</code>/<code>else if</code> chains check the biggest threshold first?</summary><p>The first true condition wins and the rest are skipped. If you checked <code>health &gt; 30</code> first, a health of 90 would match it and never reach <code>health &gt; 70</code>.</p></details>
+</section>
+
+<!-- 5 -->
+<section class="page narrow" id="loops-section">
+<h1 id="loops">Lesson 5: Loops</h1>
+<p class="goal">Goal: repeat code, and see why a game is one big loop.</p>
+<p>A <strong>loop</strong> runs the same code over and over. There are three kinds. <code>for</code> is for "do this a known number of times". <code>while</code> is for "keep going while something is true". <code>do</code>-<code>while</code> is like <code>while</code> but always runs at least once.</p>
+<!-- lesson-code:05 -->
+<span class="file">lessons/05-loops.c</span>
+<pre><code class="language-c">// Lesson 5: Loops
+//
+// A loop repeats code. A game is itself one giant loop: update, draw, repeat.
+
+#include &lt;stdio.h&gt;
+#include "opxium/opxium.h"
+
+int main(void) {
+    // for (start; keep going while this is true; after each time do this)
+    for (int i = 1; i &lt;= 5; i++) {
+        printf("%d ", i);
+    }
+    printf("\n");
+
+    // Counting down, and in steps of two:
+    for (int i = 10; i &gt; 0; i -= 3) printf("%d ", i);
+    printf("\n");
+
+    // while: repeat as long as a condition holds
+    int coins = 0;
+    while (coins &lt; 3) {
+        coins++;
+        printf("collected coin %d\n", coins);
+    }
+
+    // do-while: always runs at least once, then checks
+    int tries = 0;
+    do {
+        tries++;
+    } while (tries &lt; 4);
+    printf("tried %d times\n", tries);
+
+    // break leaves the loop early, continue skips to the next round
+    for (int i = 1; i &lt;= 10; i++) {
+        if (i % 2 == 0) continue;          // skip even numbers
+        if (i &gt; 7) break;                  // stop after 7
+        printf("odd: %d\n", i);
+    }
+
+    // Loops inside loops: rows and columns
+    for (int row = 0; row &lt; 3; row++) {
+        for (int col = 0; col &lt; 6; col++) {
+            printf("%c", (row + col) % 2 == 0 ? '#' : '.');
+        }
+        printf("\n");
+    }
+
+    // A real game idea: simulate a jump frame by frame.
+    // Gravity pulls the speed down a little each step; the speed moves the height.
+    float height = 0.0f, velocity = 6.0f;
+    float gravity = -12.0f, dt = 1.0f / 10.0f;
+    int steps = 0;
+    do {
+        velocity += gravity * dt;
+        height   += velocity * dt;
+        steps++;
+        printf("step %2d: height %5.2f\n", steps, height);
+    } while (height &gt; 0.0f);
+    printf("the jump took %d steps (%.1f seconds)\n", steps, steps * dt);
+
+    // The engine's fixed timestep: how many 1/60 s steps fit in a slow 50 ms frame?
+    float leftover = 0.0f;
+    int n = opxium_fixed_steps(&amp;leftover, 0.05f, 1.0f / 60.0f, 5);
+    printf("a 50 ms frame runs %d fixed steps\n", n);
+
+    return 0;
+}
+
+// Your turn:
+//   1. Print the 7 times table (7, 14, ... 70) with a for loop.
+//   2. Change the grid to 5 rows by 10 columns.
+//   3. Make the jump higher by changing velocity. How does the step count change?
+//   4. Danger: delete "height += ..." in the jump loop and run it. It never ends.
+//      Stop a stuck program with Ctrl+C in the terminal.
+</code></pre>
+<p><strong>What it prints:</strong></p>
+<pre class="plain"><code>1 2 3 4 5 
+10 7 4 1 
+collected coin 1
+collected coin 2
+collected coin 3
+tried 4 times
+odd: 1
+odd: 3
+odd: 5
+odd: 7
+#.#.#.
+.#.#.#
+#.#.#.
+step  1: height  0.48
+step  2: height  0.84
+step  3: height  1.08
+step  4: height  1.20
+step  5: height  1.20
+step  6: height  1.08
+step  7: height  0.84
+step  8: height  0.48
+step  9: height -0.00
+the jump took 9 steps (0.9 seconds)
+a 50 ms frame runs 2 fixed steps
+</code></pre>
+<!-- /lesson-code:05 -->
+<h2 id="loops-walk">Reading a <code>for</code> loop</h2>
+<pre><code class="language-c">for (int i = 1; i &lt;= 5; i++) { ... }
+//   start      keep going while   after each round
+</code></pre>
+<p>It reads: set <code>i</code> to 1; while <code>i</code> is at most 5, run the body; after each round, add 1 to <code>i</code>. Programmers usually count from 0, because arrays start at 0 (next lesson).</p>
+<h2 id="loops-game">Your game is a loop</h2>
+<p>Inside the engine, <code>opxium_engine_run</code> is a <code>while</code> loop that runs once per frame: read input, call your update function, draw. The jump example in the lesson does the same on a small scale: each pass moves time forward by one small step, and the speed and height are updated using the rules of gravity. That is a <strong>simulation</strong>. The engine's fixed timestep, which the last example calls, says how many such small steps are due after a slow frame.</p>
+<div class="callout adv"><p>A loop whose condition never becomes false runs <strong>forever</strong> (an "infinite loop"). The program looks frozen. Press <kbd>Ctrl</kbd>+<kbd>C</kbd> in the terminal to stop it, then check that something inside the loop changes the thing the condition tests.</p></div>
+<details><summary>Check yourself: how many times does <code>for (int i = 0; i &lt; 4; i++)</code> run its body?</summary><p>4 times: <code>i</code> is 0, 1, 2 and 3. When it becomes 4 the condition is false.</p></details>
+<details><summary>Check yourself: what is the difference between <code>break</code> and <code>continue</code>?</summary><p><code>break</code> leaves the loop completely. <code>continue</code> skips the rest of this round and starts the next one.</p></details>
+</section>
+
+<!-- 6 -->
+<section class="page narrow" id="functions-section">
+<h1 id="functions">Lesson 6: Functions</h1>
+<p class="goal">Goal: write your own reusable pieces of code.</p>
+<p>You have used functions already (<code>printf</code>, <code>sqrtf</code>, <code>vec2_add</code>). Writing your own lets you give a name to an idea, use it in many places, and change it in one.</p>
+<!-- lesson-code:06 -->
+<span class="file">lessons/06-functions.c</span>
+<pre><code class="language-c">// Lesson 6: Functions
+//
+// A function is a named piece of code you can use again and again. You have been using
+// them already: printf, sqrtf, vec2_add. Now you write your own.
+
+#include &lt;stdio.h&gt;
+#include &lt;math.h&gt;
+#include "opxium/opxium.h"
+
+// A prototype: promises that this function exists further down.
+// That lets main call it before the compiler has seen its body.
+int add_bonus(int score, int bonus);
+
+// returnType name(parameters) { body }
+// This one takes a number and gives back a number.
+static float clamp_float(float value, float low, float high) {
+    if (value &lt; low) return low;
+    if (value &gt; high) return high;
+    return value;
+}
+
+// Linear interpolation: 0 gives a, 1 gives b, 0.5 gives halfway.
+static float lerp_float(float a, float b, float t) {
+    return a + (b - a) * t;
+}
+
+// void means "gives nothing back". This one only prints.
+static void print_hero(const char* name, int health) {
+    printf("%s has %d health\n", name, health);
+}
+
+// Parameters are COPIES. Changing them does not change the caller's variable.
+static void try_to_heal(int health) {
+    health += 50;
+    printf("inside the function health is %d\n", health);
+}
+
+// A function can call itself: recursion. 5! = 5 * 4 * 3 * 2 * 1
+static int factorial(int n) {
+    if (n &lt;= 1) return 1;               // the stopping point: without it, it never ends
+    return n * factorial(n - 1);
+}
+
+// A static variable inside a function remembers its value between calls.
+static int next_id(void) {
+    static int counter = 0;
+    counter++;
+    return counter;
+}
+
+int main(void) {
+    printf("add_bonus(10, 5) = %d\n", add_bonus(10, 5));
+
+    printf("clamp(150, 0, 100) = %.0f\n", clamp_float(150.0f, 0.0f, 100.0f));
+    printf("clamp(-3, 0, 100)  = %.0f\n", clamp_float(-3.0f, 0.0f, 100.0f));
+    printf("lerp(10, 20, 0.25) = %.1f\n", lerp_float(10.0f, 20.0f, 0.25f));
+
+    print_hero("Pip", 90);
+
+    int health = 40;
+    try_to_heal(health);
+    printf("outside the function health is still %d\n", health);
+
+    printf("5! = %d\n", factorial(5));
+
+    // (Call each one in its own statement: C does not promise which argument runs first.)
+    int first = next_id();
+    int second = next_id();
+    int third = next_id();
+    printf("ids: %d %d %d\n", first, second, third);
+
+    // Engine functions work the same way: they take values and give one back.
+    Vec2 hero = vec2(10.0f, 20.0f), coin = vec2(13.0f, 24.0f);
+    float distance = vec2_len(vec2_sub(coin, hero));
+    printf("distance to the coin: %.1f\n", distance);
+
+    return 0;
+}
+
+// The body of the function promised above:
+int add_bonus(int score, int bonus) {
+    return score + bonus;
+}
+
+// Your turn:
+//   1. Write a function  int max_of(int a, int b)  that returns the larger one.
+//   2. Write  float to_pixels(float tiles, float tileSize)  and use it.
+//   3. Write a function that takes a hero's health and returns true if it is below 25.
+//      (You need #include &lt;stdbool.h&gt; for bool.)
+</code></pre>
+<p><strong>What it prints:</strong></p>
+<pre class="plain"><code>add_bonus(10, 5) = 15
+clamp(150, 0, 100) = 100
+clamp(-3, 0, 100)  = 0
+lerp(10, 20, 0.25) = 12.5
+Pip has 90 health
+inside the function health is 90
+outside the function health is still 40
+5! = 120
+ids: 1 2 3
+distance to the coin: 5.0
+</code></pre>
+<!-- /lesson-code:06 -->
+<h2 id="functions-anatomy">Anatomy</h2>
+<pre><code class="language-c">float clamp_float(float value, float low, float high) {
+    ...
+    return value;
+}
+// ^ returns   ^ name   ^ parameters (inputs)
+</code></pre>
+<ul>
+<li>The <strong>return type</strong> says what comes back. <code>void</code> means nothing does.</li>
+<li><strong>Parameters</strong> are the inputs. When you call <code>clamp_float(150.0f, 0.0f, 100.0f)</code>, those values are copied into the parameters.</li>
+<li><code>return</code> sends a value back and leaves the function immediately.</li>
+<li>A <strong>prototype</strong> (<code>int add_bonus(int score, int bonus);</code>) announces a function before its body so earlier code can call it. Headers (<code>.h</code> files) are mostly lists of prototypes.</li>
+<li><code>static</code> before a function means "only this file can use it". That is the right default.</li>
+</ul>
+<div class="callout c"><p><strong>Parameters are copies.</strong> In <code>try_to_heal(health)</code> the function gets its own copy of the number. Changing it inside does nothing to the original. That is exactly what the lesson prints. To let a function change the caller's variable, you pass its <em>address</em>, the subject of Lesson 9.</p></div>
+<h2 id="functions-scope">Scope</h2>
+<p>A variable lives only inside the braces where it is made. A <code>health</code> inside one function is a different box from a <code>health</code> inside another. A <code>static</code> variable inside a function is the exception: it keeps its value between calls (<code>next_id</code>).</p>
+<details><summary>Check yourself: what is wrong with a function declared <code>int twice(int n) { n * 2; }</code>?</summary><p>It never <code>return</code>s the result. It should be <code>return n * 2;</code>.</p></details>
+<details><summary>Check yourself: why does <code>factorial</code> need <code>if (n &lt;= 1) return 1;</code>?</summary><p>A function that calls itself needs a stopping point, or it calls itself forever until the program crashes.</p></details>
+</section>
+
+<!-- 7 -->
+<section class="page narrow" id="arrays-section">
+<h1 id="arrays">Lesson 7: Arrays and strings</h1>
+<p class="goal">Goal: hold many values of one type, and work with text.</p>
+<p>An <strong>array</strong> is a row of boxes of the same type, side by side in memory, numbered from <strong>zero</strong>. <code>int scores[5]</code> has boxes <code>scores[0]</code> to <code>scores[4]</code>. There is no <code>scores[5]</code>.</p>
+<!-- lesson-code:07 -->
+<span class="file">lessons/07-arrays-strings.c</span>
+<pre><code class="language-c">// Lesson 7: Arrays and strings
+//
+// An array is a row of boxes of the same type, numbered from ZERO.
+
+#include &lt;stdio.h&gt;
+#include &lt;string.h&gt;
+
+#define MAP_W 8
+#define MAP_H 4
+
+int main(void) {
+    // An array of five ints. The first is scores[0], the last scores[4].
+    int scores[5] = {120, 80, 250, 40, 175};
+    printf("first = %d, last = %d\n", scores[0], scores[4]);
+
+    scores[1] = 95;                         // change one element
+
+    // The usual way to visit every element, and the usual way to find the length:
+    int count = (int)(sizeof(scores) / sizeof(scores[0]));
+    int total = 0;
+    for (int i = 0; i &lt; count; i++) {
+        total += scores[i];
+    }
+    printf("%d scores, total %d, average %.1f\n", count, total, (float)total / count);
+
+    // Find the biggest:
+    int best = scores[0];
+    for (int i = 1; i &lt; count; i++) {
+        if (scores[i] &gt; best) best = scores[i];
+    }
+    printf("best score: %d\n", best);
+
+    // DANGER: scores[5] does not exist. C will not stop you reading or writing it,
+    // and the result is a crash or silent corruption. Always keep i &lt; count.
+
+    // A 2D array is a grid, just like a tilemap: [row][column].
+    char map[MAP_H][MAP_W + 1] = {
+        "########",
+        "#..o...#",
+        "#.##.#.#",
+        "########",
+    };
+    int coins = 0;
+    for (int y = 0; y &lt; MAP_H; y++) {
+        for (int x = 0; x &lt; MAP_W; x++) {
+            if (map[y][x] == 'o') coins++;
+        }
+        printf("%s\n", map[y]);
+    }
+    printf("coins on the map: %d\n", coins);
+
+    // Strings are arrays of char that end with a hidden zero (the "null terminator").
+    char name[16] = "Pip";
+    printf("name = %s, length = %zu\n", name, strlen(name));
+
+    // Never compare strings with ==. Use strcmp: it returns 0 when they are equal.
+    if (strcmp(name, "Pip") == 0) printf("hello again, Pip\n");
+
+    // Build text safely with snprintf: it never writes past the end of the array.
+    char label[32];
+    snprintf(label, sizeof(label), "%s has %d coins", name, coins);
+    printf("%s\n", label);
+
+    // This is how the action names in controls.json are stored: arrays of char.
+    char action[32] = "jump";
+    printf("action \"%s\" is %zu letters\n", action, strlen(action));
+
+    return 0;
+}
+
+// Your turn:
+//   1. Add a sixth score and make sure the average and best still come out right.
+//   2. Count how many walls ('#') the map has.
+//   3. Change the map so the coin is somewhere else, and check the count.
+</code></pre>
+<p><strong>What it prints:</strong></p>
+<pre class="plain"><code>first = 120, last = 175
+5 scores, total 680, average 136.0
+best score: 250
+########
+#..o...#
+#.##.#.#
+########
+coins on the map: 1
+name = Pip, length = 3
+hello again, Pip
+Pip has 1 coins
+action "jump" is 4 letters
+</code></pre>
+<!-- /lesson-code:07 -->
+<h2 id="arrays-walk">Key ideas</h2>
+<ul>
+<li>The pattern <code>for (int i = 0; i &lt; count; i++)</code> visits every element. Together with <code>sizeof(array) / sizeof(array[0])</code> it gives you the length.</li>
+<li>A <strong>2D array</strong> is an array of arrays, written <code>map[row][column]</code>. This is exactly how a tilemap is laid out: the engine's <code>OPXTilemap</code> stores its tiles in one long row and works out the position as <code>y * width + x</code>.</li>
+<li>A <strong>string</strong> is an array of <code>char</code> ending in a hidden zero. That zero is how functions like <code>strlen</code> know where the text stops. So a string of 3 letters needs 4 boxes.</li>
+<li>Compare strings with <code>strcmp</code> (0 means equal), <strong>never</strong> with <code>==</code>, which compares addresses, not letters.</li>
+<li>Build text with <code>snprintf(buffer, size, "format", ...)</code>. The size argument stops it writing past the end of the array.</li>
+</ul>
+<div class="callout adv"><p><strong>C does not check array bounds.</strong> Reading or writing <code>scores[5]</code> in a 5-element array is not an error message; it silently touches whatever memory is next. It may crash, or corrupt another variable, or appear to work. This is behind a large share of real-world security bugs. Always keep your index below the length. The engine does this where it matters: <code>opx_tilemap_at</code> checks the position and returns <code>NULL</code> for a tile that is off the map.</p></div>
+<details><summary>Check yourself: for <code>int a[3] = {10, 20, 30};</code>, what is <code>a[1]</code>?</summary><p>20. Counting starts at zero.</p></details>
+<details><summary>Check yourself: how many <code>char</code> boxes does <code>"Pip"</code> need?</summary><p>4: three letters and the hidden zero at the end.</p></details>
+</section>
+
+<!-- 8 -->
+<section class="page narrow" id="structs-section">
+<h1 id="structs">Lesson 8: Structs</h1>
+<p class="goal">Goal: bundle related values into one thing you can name.</p>
+<p>A hero has a name, health and a position. You could keep four separate variables, and a second hero would need four more. A <strong>struct</strong> groups them into one type, and you can make as many as you like.</p>
+<!-- lesson-code:08 -->
+<span class="file">lessons/08-structs.c</span>
+<pre><code class="language-c">// Lesson 8: Structs
+//
+// A struct groups several variables into one thing. It is how you describe "a hero",
+// "a coin" or "a tile" in C.
+
+#include &lt;stdio.h&gt;
+#include &lt;string.h&gt;
+#include "opxium/opxium.h"
+
+// Define the shape of the group once...
+typedef struct {
+    char  name[16];
+    int   health;
+    float x, y;
+} Hero;
+
+// ...then you can make as many as you like.
+typedef struct {
+    Hero  heroes[2];
+    int   score;
+} Party;
+
+// Functions can take a struct. This receives a COPY (like any other parameter)...
+static void print_hero(Hero h) {
+    printf("%s at (%.1f, %.1f) with %d health\n", h.name, h.x, h.y, h.health);
+}
+
+// ...and this builds and returns one.
+static Hero make_hero(const char* name, float x, float y) {
+    Hero h = {0};                                   // {0} sets every field to zero
+    snprintf(h.name, sizeof(h.name), "%s", name);
+    h.health = 100;
+    h.x = x;
+    h.y = y;
+    return h;
+}
+
+int main(void) {
+    // Set fields one by one with a dot...
+    Hero pip;
+    memset(&amp;pip, 0, sizeof(pip));
+    snprintf(pip.name, sizeof(pip.name), "Pip");   // copy text into a char array
+    pip.health = 90;
+    pip.x = 4.0f;
+    pip.y = 7.5f;
+    print_hero(pip);
+
+    // ...or all at once, by name (a "designated initialiser"). Unlisted fields become zero.
+    Hero mo = {.name = "Mo", .health = 60, .x = 1.0f};
+    print_hero(mo);
+
+    Hero ada = make_hero("Ada", 10.0f, 2.0f);
+    print_hero(ada);
+
+    // Structs can contain structs and arrays of structs.
+    Party party = {.heroes = {pip, mo}, .score = 0};
+    party.heroes[1].health -= 25;                   // reach in with . and []
+    for (int i = 0; i &lt; 2; i++) {
+        printf("party member %d: %s, health %d\n", i, party.heroes[i].name, party.heroes[i].health);
+    }
+
+    // Copying a struct with = copies every field. The copy is independent.
+    Hero copy = pip;
+    copy.health = 1;
+    printf("original health %d, copy health %d\n", pip.health, copy.health);
+
+    // The engine is full of structs. A tile is three small fields:
+    OPXTile tile = {.id = 38, .height = 2, .flags = OPX_TILE_BLOCKED};
+    printf("tile id %d, height %d, flags %d\n", tile.id, tile.height, tile.flags);
+
+    // Vec2 is a struct too. This one has two names for the same data (a "union"):
+    Vec2 v = vec2(3.0f, 4.0f);
+    printf("v.x = %.0f and v.v[0] = %.0f are the same box\n", v.x, v.v[0]);
+
+    // sizeof works on structs: it can be bigger than the sum of the fields (padding).
+    printf("a Hero is %zu bytes, a tile is %zu bytes\n", sizeof(Hero), sizeof(OPXTile));
+
+    return 0;
+}
+
+// Your turn:
+//   1. Add a "float speed" field to Hero and give each hero a different speed.
+//   2. Write  static float hero_distance(Hero a, Hero b)  using vec2_len and vec2_sub.
+//   3. Make an array of three Coin structs (x, y, value) and add up their values.
+</code></pre>
+<p><strong>What it prints:</strong></p>
+<pre class="plain"><code>Pip at (4.0, 7.5) with 90 health
+Mo at (1.0, 0.0) with 60 health
+Ada at (10.0, 2.0) with 100 health
+party member 0: Pip, health 90
+party member 1: Mo, health 35
+original health 90, copy health 1
+tile id 38, height 2, flags 1
+v.x = 3 and v.v[0] = 3 are the same box
+a Hero is 28 bytes, a tile is 4 bytes
+</code></pre>
+<!-- /lesson-code:08 -->
+<h2 id="structs-walk">Key ideas</h2>
+<ul>
+<li><code>typedef struct { ... } Hero;</code> defines a new type called <code>Hero</code>. <code>Hero pip;</code> then makes a variable of that type.</li>
+<li>Reach a <strong>field</strong> with a dot: <code>pip.health</code>.</li>
+<li><code>{.name = "Mo", .health = 60}</code> sets fields by name when creating a struct. Fields you do not mention become zero. <code>{0}</code> zeroes everything.</li>
+<li>Assigning one struct to another (<code>Hero copy = pip;</code>) copies every field. The two are then independent.</li>
+<li>Structs can hold arrays and other structs, and you can make arrays of structs: <code>Hero party[3];</code>.</li>
+<li>Functions can take and return structs by value (a copy). For big ones, or to change the original, use pointers (next lesson).</li>
+</ul>
+<div class="callout c"><p>This is how the whole engine is built. An <code>OPXTile</code> is a struct of three fields. A <code>Vec2</code> is a struct of two floats. An <code>OPXBody25</code> (the hero's physics) is a struct of position, height, velocity and flags. Once you can read a struct definition, you can read most of Opxium's headers.</p></div>
+<details><summary>Check yourself: after <code>Hero b = a; b.health = 1;</code>, what happens to <code>a.health</code>?</summary><p>Nothing. <code>b</code> is a separate copy.</p></details>
+<details><summary>Check yourself: why does <code>sizeof(Hero)</code> print 28?</summary><p>The fields are a 16-byte name, a 4-byte <code>int</code> and two 4-byte floats: 16 + 4 + 4 + 4 = 28. (The compiler may add padding bytes to line fields up, so <code>sizeof</code> can be larger than the plain sum for other layouts.)</p></details>
+</section>
+
+<!-- 9 -->
+<section class="page narrow" id="pointers-section">
+<h1 id="pointers">Lesson 9: Pointers</h1>
+<p class="goal">Goal: understand addresses, and how code reaches data it does not own.</p>
+<p>Every variable lives somewhere in memory, and every location has an <strong>address</strong>, like a house number. A <strong>pointer</strong> is a variable that holds an address. That is all it is. Think of a pointer as a note saying "the data is at number 4096", while the variable is the house.</p>
+<!-- lesson-code:09 -->
+<span class="file">lessons/09-pointers.c</span>
+<pre><code class="language-c">// Lesson 9: Pointers
+//
+// A pointer is a variable that holds the ADDRESS of another variable: where it lives in
+// memory. Pointers sound scary and are really just "a way to point at something".
+// They are how a function changes the caller's data, and how the engine hands you things.
+
+#include &lt;stdio.h&gt;
+#include &lt;stddef.h&gt;
+#include "opxium/opxium.h"
+
+typedef struct {
+    int health;
+    float x, y;
+} Hero;
+
+// A pointer parameter lets the function change the original.
+static void heal(int* health, int amount) {
+    *health += amount;                  // *p means "the thing p points at"
+}
+
+// With a struct pointer we reach fields with -&gt; (an arrow instead of a dot).
+static void move_hero(Hero* hero, float dx, float dy) {
+    hero-&gt;x += dx;
+    hero-&gt;y += dy;
+}
+
+// const says "I will only look, not change".
+static void print_hero(const Hero* hero) {
+    printf("hero at (%.1f, %.1f), health %d\n", hero-&gt;x, hero-&gt;y, hero-&gt;health);
+}
+
+// A function can say "nothing" by returning NULL (a pointer that points nowhere).
+static Hero* find_weakest(Hero* heroes, int count) {
+    if (count &lt;= 0) return NULL;
+    Hero* weakest = &amp;heroes[0];
+    for (int i = 1; i &lt; count; i++) {
+        if (heroes[i].health &lt; weakest-&gt;health) weakest = &amp;heroes[i];
+    }
+    return weakest;
+}
+
+int main(void) {
+    int health = 40;
+    int* p = &amp;health;                   // &amp; means "the address of"
+    printf("health = %d, *p = %d\n", health, *p);
+
+    *p = 55;                            // change health THROUGH the pointer
+    printf("after *p = 55, health = %d\n", health);
+
+    heal(&amp;health, 20);                  // give the function the address, so it can change it
+    printf("after heal, health = %d\n", health);
+
+    Hero hero = {.health = 100, .x = 1.0f, .y = 1.0f};
+    move_hero(&amp;hero, 2.5f, -1.0f);
+    print_hero(&amp;hero);
+
+    // Arrays and pointers are close relatives: an array's name acts like a pointer to element 0.
+    Hero party[3] = {{.health = 70}, {.health = 25}, {.health = 90}};
+    Hero* weakest = find_weakest(party, 3);
+    if (weakest != NULL) {              // ALWAYS check a pointer that might be NULL
+        printf("the weakest hero has %d health\n", weakest-&gt;health);
+        weakest-&gt;health += 50;          // changes the one inside the array
+    }
+    printf("party health: %d %d %d\n", party[0].health, party[1].health, party[2].health);
+
+    // Walking an array with a pointer:
+    int numbers[4] = {10, 20, 30, 40};
+    int sum = 0;
+    for (int* it = numbers; it &lt; numbers + 4; it++) sum += *it;
+    printf("sum via pointer = %d\n", sum);
+
+    // This is how the engine gives you a tile: a pointer into the map's own memory.
+    OPXTilemap map;
+    if (opx_tilemap_create(&amp;map, 4, 4, 16.0f)) {
+        OPXTile* tile = opx_tilemap_at(&amp;map, 2, 1);      // pointer to tile (2, 1)
+        tile-&gt;height = 3;                                // edit the map directly
+        printf("tile (2,1) now has height %d\n", opx_tilemap_at(&amp;map, 2, 1)-&gt;height);
+
+        OPXTile* outside = opx_tilemap_at(&amp;map, 9, 9);   // off the map: the engine returns NULL
+        printf("tile (9,9) is %s\n", outside == NULL ? "NULL (not on the map)" : "there");
+        opx_tilemap_destroy(&amp;map);
+    }
+
+    return 0;
+}
+
+// Your turn:
+//   1. Write  static void swap(int* a, int* b)  and use it to swap two variables.
+//   2. Write  static void reset_hero(Hero* h)  that sets health to 100 and x, y to 0.
+//   3. Read it carefully: why does heal(health, 20) (no &amp;) not compile?
+</code></pre>
+<p><strong>What it prints:</strong></p>
+<pre class="plain"><code>health = 40, *p = 40
+after *p = 55, health = 55
+after heal, health = 75
+hero at (3.5, 0.0), health 100
+the weakest hero has 25 health
+party health: 70 75 90
+sum via pointer = 100
+tile (2,1) now has height 3
+tile (9,9) is NULL (not on the map)
+</code></pre>
+<!-- /lesson-code:09 -->
+<h2 id="pointers-symbols">The four symbols</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Write</th><th>Means</th></tr></thead>
+<tbody>
+<tr><td><code>int* p</code></td><td><code>p</code> is a pointer to an <code>int</code></td></tr>
+<tr><td><code>&amp;x</code></td><td>the address of <code>x</code></td></tr>
+<tr><td><code>*p</code></td><td>the thing <code>p</code> points at (follow the pointer)</td></tr>
+<tr><td><code>p-&gt;field</code></td><td>the field of the struct <code>p</code> points at (short for <code>(*p).field</code>)</td></tr>
+</tbody>
+</table></div>
+<h2 id="pointers-why">Why pointers exist</h2>
+<ul>
+<li><strong>To let a function change the caller's data.</strong> <code>heal(&amp;health, 20)</code> hands over the address, so the function can write to the real variable. This is why engine functions take <code>&amp;engine</code>.</li>
+<li><strong>To avoid copying big things.</strong> Passing a 100-byte struct by pointer copies 8 bytes.</li>
+<li><strong>To refer to something that may not exist.</strong> <code>NULL</code> is the pointer that points at nothing. <code>opx_tilemap_at</code> returns <code>NULL</code> for a tile off the map. <strong>Always check a pointer that might be NULL before following it.</strong> Following <code>NULL</code> crashes the program.</li>
+<li><strong>To share.</strong> When the engine gives you <code>OPXTile*</code>, you are editing the map's own tile, not a copy.</li>
+</ul>
+<div class="callout c"><p><code>const Hero* hero</code> means "a pointer through which I promise only to read". Use it for parameters a function does not change. It documents your intention, and the compiler enforces it.</p></div>
+<h2 id="pointers-callbacks">Remember from earlier lessons</h2>
+<p>In the tutorial you wrote <code>Game* game = userData;</code>. The engine kept a <code>void*</code> (a pointer to <em>anything</em>) and gave it back, and you told C what it really pointed at. Now you can read that line: it is a pointer to your <code>Game</code> struct, stored by the engine, handed back in each callback.</p>
+<details><summary>Check yourself: with <code>int x = 5; int* p = &amp;x; *p = 9;</code>, what is <code>x</code>?</summary><p>9. Writing through the pointer changes the variable it points at.</p></details>
+<details><summary>Check yourself: what is wrong with <code>Hero* h = NULL; h-&gt;health = 10;</code>?</summary><p>It follows a pointer that points nowhere. The program crashes. Check for <code>NULL</code> first.</p></details>
+</section>
+
+<!-- 10 -->
+<section class="page narrow" id="memory-section">
+<h1 id="memory">Lesson 10: Memory</h1>
+<p class="goal">Goal: ask for memory, use it, and give it back.</p>
+<p>Ordinary local variables live on the <strong>stack</strong>: memory that is claimed when a function starts and released automatically when it returns. That is fast and simple, but those variables vanish when the function ends, and their size is fixed when you write the code.</p>
+<p>For data that must outlive a function, or whose size you only learn while running (a map whose width comes from a file), you ask for memory from the <strong>heap</strong>. You get it with <code>malloc</code> or <code>calloc</code> and you <strong>must give it back with <code>free</code></strong>. Nothing does it for you.</p>
+<!-- lesson-code:10 -->
+<span class="file">lessons/10-memory.c</span>
+<pre><code class="language-c">// Lesson 10: Memory
+//
+// Local variables live on the "stack" and vanish when their function returns.
+// When you need memory that lasts, or whose size you only know while the program runs,
+// you ask for it from the "heap" with malloc, and give it back with free.
+
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;         // malloc, calloc, realloc, free
+#include &lt;string.h&gt;
+#include "opxium/opxium.h"
+
+typedef struct {
+    float x, y;
+    int   value;
+} Coin;
+
+typedef struct {
+    Coin* items;            // points at heap memory
+    int   count;
+    int   capacity;
+} CoinList;
+
+// A growing list: start small, double when full. This is how many engine arrays work.
+static bool coinlist_add(CoinList* list, Coin coin) {
+    if (list-&gt;count == list-&gt;capacity) {
+        int newCapacity = list-&gt;capacity == 0 ? 2 : list-&gt;capacity * 2;
+        Coin* bigger = realloc(list-&gt;items, (size_t)newCapacity * sizeof(Coin));
+        if (bigger == NULL) return false;           // out of memory: the old block is still valid
+        list-&gt;items = bigger;
+        list-&gt;capacity = newCapacity;
+    }
+    list-&gt;items[list-&gt;count++] = coin;
+    return true;
+}
+
+static void coinlist_free(CoinList* list) {
+    free(list-&gt;items);
+    list-&gt;items = NULL;                             // so a second free is harmless
+    list-&gt;count = list-&gt;capacity = 0;
+}
+
+int main(void) {
+    // Stack: automatic. Heap: you manage it.
+    int on_stack = 5;
+    int* on_heap = malloc(sizeof(int));             // ask for room for one int
+    if (on_heap == NULL) return 1;                  // malloc can fail: always check
+    *on_heap = 7;
+    printf("stack %d, heap %d\n", on_stack, *on_heap);
+    free(on_heap);                                  // give it back, exactly once
+
+    // An array whose size is decided at run time. calloc also fills it with zeros.
+    int tileCount = 6;
+    float* heights = calloc((size_t)tileCount, sizeof(float));
+    if (heights == NULL) return 1;
+    for (int i = 0; i &lt; tileCount; i++) heights[i] = (float)i * 0.5f;
+    printf("heights: %.1f %.1f %.1f ... %.1f\n", heights[0], heights[1], heights[2], heights[tileCount - 1]);
+    free(heights);
+
+    // A list that grows
+    CoinList coins = {0};
+    for (int i = 0; i &lt; 5; i++) {
+        Coin c = {.x = (float)i, .y = 2.0f * (float)i, .value = 10 * (i + 1)};
+        if (!coinlist_add(&amp;coins, c)) break;
+        printf("added coin %d: count %d, capacity %d\n", i, coins.count, coins.capacity);
+    }
+    int total = 0;
+    for (int i = 0; i &lt; coins.count; i++) total += coins.items[i].value;
+    printf("total value: %d\n", total);
+    coinlist_free(&amp;coins);
+
+    // The engine follows the same rules: create allocates, destroy frees.
+    OPXTilemap map;
+    if (opx_tilemap_create(&amp;map, 100, 100, 16.0f)) {
+        printf("a 100 x 100 map holds %d tiles using %zu bytes\n", map.width * map.height,
+               (size_t)(map.width * map.height) * sizeof(OPXTile));
+        opx_tilemap_destroy(&amp;map);                  // forget this and it is a "memory leak"
+    }
+
+    // Copying memory: memcpy copies bytes, memset fills them.
+    int a[4] = {1, 2, 3, 4}, b[4];
+    memcpy(b, a, sizeof(a));
+    memset(a, 0, sizeof(a));
+    printf("b = %d %d %d %d, a = %d %d %d %d\n", b[0], b[1], b[2], b[3], a[0], a[1], a[2], a[3]);
+
+    return 0;
+}
+
+// The three classic mistakes (never do these):
+//   - use after free:  free(p); *p = 1;        // p points at memory that is no longer yours
+//   - double free:     free(p); free(p);       // corrupts the heap
+//   - leak:            p = malloc(...); p = NULL;   // nobody can free it any more
+//
+// Your turn:
+//   1. Change the loop to add 20 coins. Watch the capacity double: 2, 4, 8, 16, 32.
+//   2. Remove the call to coinlist_free and run:  make lesson N=10 SANITIZE=1
+//      On Linux the sanitizer reports the leak and where the memory was allocated.
+//      On macOS it does not check for leaks; run the built program under the `leaks`
+//      tool instead:  leaks --atExit -- ./build/bin/lessons/10-memory
+</code></pre>
+<p><strong>What it prints:</strong></p>
+<pre class="plain"><code>stack 5, heap 7
+heights: 0.0 0.5 1.0 ... 2.5
+added coin 0: count 1, capacity 2
+added coin 1: count 2, capacity 2
+added coin 2: count 3, capacity 4
+added coin 3: count 4, capacity 4
+added coin 4: count 5, capacity 8
+total value: 150
+a 100 x 100 map holds 10000 tiles using 40000 bytes
+b = 1 2 3 4, a = 0 0 0 0
+</code></pre>
+<!-- /lesson-code:10 -->
+<h2 id="memory-rules">The rules</h2>
+<ol>
+<li><strong>Check the result of <code>malloc</code>.</strong> It returns <code>NULL</code> if memory ran out.</li>
+<li><strong><code>free</code> everything you allocate, exactly once.</strong> Missing a <code>free</code> is a <em>leak</em> (the program slowly eats memory). Doing it twice corrupts memory.</li>
+<li><strong>Never touch memory after freeing it.</strong> The pointer still holds the old address, but the memory is no longer yours.</li>
+<li><code>calloc(count, size)</code> allocates and fills with zeros. <code>realloc</code> resizes a block (and may move it, so use its return value).</li>
+<li>Whoever creates something should be clearly responsible for destroying it. In Opxium that is the <code>_create</code> / <code>_destroy</code> pairs: <code>opx_tilemap_create</code> allocates, <code>opx_tilemap_destroy</code> frees.</li>
+</ol>
+<p>The growing list in the lesson is a pattern used throughout programming: when it is full, ask for double the room, copy across (<code>realloc</code> does it), carry on. Watching the capacity go 2, 4, 8 shows why it is efficient.</p>
+<div class="callout adv"><p>Use-after-free, double free and buffer overruns are the classic C bugs. The compiler cannot see them, but a tool can find them while the program runs: <code>make lesson N=10 SANITIZE=1</code> builds with the "address sanitizer", which stops with a report that names the exact line. You will use it in the debugging lesson.</p></div>
+<details><summary>Check yourself: what is a memory leak?</summary><p>Memory you allocated and never freed, and no longer have a pointer to. The program keeps using more and more until it runs out.</p></details>
+<details><summary>Check yourself: why set a pointer to <code>NULL</code> after freeing it?</summary><p>So a later mistaken <code>free</code> does nothing (freeing <code>NULL</code> is allowed), and so a mistaken use is a clear crash instead of silent corruption.</p></details>
+</section>
+
+<!-- 11 -->
+<section class="page narrow" id="bits-section">
+<h1 id="bits">Lesson 11: Enums and bit flags</h1>
+<p class="goal">Goal: pack several yes/no facts into one number.</p>
+<p>A tile might be solid, a one-way platform, a hazard, or several of these. Instead of a separate <code>bool</code> for each, the engine uses one byte per tile and gives each fact one <strong>bit</strong>. A byte has eight bits, each either 0 or 1, so one byte holds eight yes/no facts.</p>
+<!-- lesson-code:11 -->
+<span class="file">lessons/11-enums-bits.c</span>
+<pre><code class="language-c">// Lesson 11: Enums, constants and bit flags
+//
+// Small whole numbers can carry a lot of meaning. This lesson shows the tricks the engine
+// uses for tile types and tile properties.
+
+#include &lt;stdio.h&gt;
+#include &lt;stdbool.h&gt;
+#include &lt;stdint.h&gt;
+#include "opxium/opxium.h"
+
+// Enum values count up from zero unless you say otherwise.
+typedef enum {
+    TERRAIN_WATER,          // 0
+    TERRAIN_SAND,           // 1
+    TERRAIN_GRASS,          // 2
+    TERRAIN_ROCK = 10,      // 10
+    TERRAIN_SNOW            // 11 (counts on from the last one)
+} Terrain;
+
+// A table indexed by an enum is a handy way to get a name:
+static const char* terrain_name(Terrain t) {
+    switch (t) {
+        case TERRAIN_WATER: return "water";
+        case TERRAIN_SAND:  return "sand";
+        case TERRAIN_GRASS: return "grass";
+        case TERRAIN_ROCK:  return "rock";
+        case TERRAIN_SNOW:  return "snow";
+    }
+    return "unknown";
+}
+
+// Print a byte as eight binary digits so we can SEE the bits.
+static void print_bits(uint8_t value) {
+    for (int bit = 7; bit &gt;= 0; bit--) printf("%d", (value &gt;&gt; bit) &amp; 1);
+}
+
+int main(void) {
+    printf("sand is %d, rock is %d, snow is %d\n", TERRAIN_SAND, TERRAIN_ROCK, TERRAIN_SNOW);
+    printf("terrain 10 is %s\n", terrain_name(TERRAIN_ROCK));
+
+    // A byte has eight on/off switches (bits). Each flag takes one switch:
+    //   OPX_TILE_BLOCKED = 0x01  =  00000001
+    //   OPX_TILE_ONEWAY  = 0x02  =  00000010
+    //   OPX_TILE_HAZARD  = 0x04  =  00000100
+    printf("blocked=%d oneway=%d hazard=%d\n", OPX_TILE_BLOCKED, OPX_TILE_ONEWAY, OPX_TILE_HAZARD);
+
+    uint8_t flags = 0;
+    printf("start:        "); print_bits(flags); printf("\n");
+
+    flags |= OPX_TILE_BLOCKED;              // |=  turns a flag ON
+    flags |= OPX_TILE_HAZARD;
+    printf("blocked+hazard: "); print_bits(flags); printf("\n");
+
+    bool isHazard = (flags &amp; OPX_TILE_HAZARD) != 0;     // &amp;   tests whether a flag is on
+    bool isOneWay = (flags &amp; OPX_TILE_ONEWAY) != 0;
+    printf("hazard? %s   one-way? %s\n", isHazard ? "yes" : "no", isOneWay ? "yes" : "no");
+
+    flags &amp;= ~OPX_TILE_BLOCKED;             // &amp;= ~ turns a flag OFF
+    printf("after clearing blocked: "); print_bits(flags); printf("\n");
+
+    flags ^= OPX_TILE_ONEWAY;               // ^=  flips a flag
+    printf("after flipping one-way: "); print_bits(flags); printf("\n");
+
+    // Shifts move bits: 1 &lt;&lt; 3 is 00001000, which is 8.
+    printf("1 &lt;&lt; 3 = %d, 40 &gt;&gt; 2 = %d\n", 1 &lt;&lt; 3, 40 &gt;&gt; 2);
+
+    // The engine does exactly this: one byte per tile holds all its properties.
+    OPXTilemap map;
+    if (opx_tilemap_create(&amp;map, 3, 1, 16.0f)) {
+        opx_tilemap_at(&amp;map, 0, 0)-&gt;flags = OPX_TILE_BLOCKED;
+        opx_tilemap_at(&amp;map, 1, 0)-&gt;flags = OPX_TILE_HAZARD;
+        opx_tilemap_at(&amp;map, 2, 0)-&gt;flags = OPX_TILE_ONEWAY | OPX_TILE_HAZARD;
+        for (int x = 0; x &lt; 3; x++) {
+            uint8_t f = opx_tilemap_at(&amp;map, x, 0)-&gt;flags;
+            printf("tile %d: blocked=%d oneway=%d hazard=%d\n", x,
+                   (f &amp; OPX_TILE_BLOCKED) != 0, (f &amp; OPX_TILE_ONEWAY) != 0, (f &amp; OPX_TILE_HAZARD) != 0);
+        }
+        opx_tilemap_destroy(&amp;map);
+    }
+
+    return 0;
+}
+
+// Your turn:
+//   1. Add TERRAIN_LAVA to the enum. The compiler will warn about the switch. Fix it.
+//   2. Define your own flag, #define MY_ICE 0x08, and set it on a tile.
+//   3. Why must each flag be a different power of two (1, 2, 4, 8, 16...)?
+</code></pre>
+<p><strong>What it prints:</strong></p>
+<pre class="plain"><code>sand is 1, rock is 10, snow is 11
+terrain 10 is rock
+blocked=1 oneway=2 hazard=4
+start:        00000000
+blocked+hazard: 00000101
+hazard? yes   one-way? no
+after clearing blocked: 00000100
+after flipping one-way: 00000110
+1 &lt;&lt; 3 = 8, 40 &gt;&gt; 2 = 10
+tile 0: blocked=1 oneway=0 hazard=0
+tile 1: blocked=0 oneway=0 hazard=1
+tile 2: blocked=0 oneway=1 hazard=1
+</code></pre>
+<!-- /lesson-code:11 -->
+<h2 id="bits-ops">The operators</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Write</th><th>Does</th><th>Example</th></tr></thead>
+<tbody>
+<tr><td><code>flags |= FLAG</code></td><td>turn a flag on</td><td><code>flags |= OPX_TILE_HAZARD;</code></td></tr>
+<tr><td><code>flags &amp;= ~FLAG</code></td><td>turn a flag off</td><td><code>flags &amp;= ~OPX_TILE_BLOCKED;</code></td></tr>
+<tr><td><code>flags &amp; FLAG</code></td><td>is it on? (non-zero means yes)</td><td><code>if (flags &amp; OPX_TILE_ONEWAY) ...</code></td></tr>
+<tr><td><code>flags ^= FLAG</code></td><td>flip it</td><td><code>flags ^= OPX_TILE_ONEWAY;</code></td></tr>
+<tr><td><code>1 &lt;&lt; n</code></td><td>a 1 shifted n places: the n-th flag</td><td><code>1 &lt;&lt; 3</code> is 8</td></tr>
+</tbody>
+</table></div>
+<p>Each flag must be a <strong>different power of two</strong> (1, 2, 4, 8, 16&hellip;) so that each uses its own bit. That is why <code>OPX_TILE_BLOCKED</code> is <code>0x01</code>, <code>OPX_TILE_ONEWAY</code> is <code>0x02</code> and <code>OPX_TILE_HAZARD</code> is <code>0x04</code>. (<code>0x</code> means a number written in <em>hexadecimal</em>, base 16, which lines up neatly with bits.) The Opxium tutorial's "extend the engine" chapter adds a new flag exactly this way.</p>
+<details><summary>Check yourself: after <code>flags = 0; flags |= 4; flags |= 1;</code>, what binary pattern is <code>flags</code>?</summary><p><code>00000101</code>, which is 5.</p></details>
+<details><summary>Check yourself: why can't you use <code>3</code> as a flag?</summary><p>3 is <code>00000011</code>: it uses two bits, so it overlaps flags 1 and 2. Each flag needs its own bit.</p></details>
+</section>
+
+<!-- 12 -->
+<section class="page narrow" id="callbacks-section">
+<h1 id="callbacks">Lesson 12: Functions as values</h1>
+<p class="goal">Goal: hand a function to other code, and understand how the engine calls yours.</p>
+<p>In C a function has an address like any other data, so you can store it in a variable and pass it around. A variable that holds a function is a <strong>function pointer</strong>. Code that receives one and calls it later is using a <strong>callback</strong>.</p>
+<!-- lesson-code:12 -->
+<span class="file">lessons/12-callbacks.c</span>
+<pre><code class="language-c">// Lesson 12: Functions as values (callbacks)
+//
+// In C you can pass a FUNCTION to another function. The receiver calls it later.
+// That is how the engine calls your game code: you hand it game_update, it calls it
+// every frame. The same idea drives the ECS "systems".
+
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include "opxium/opxium.h"
+
+// A function pointer type. "A pointer to a function that takes an int and returns an int."
+typedef int (*IntFn)(int);
+
+static int double_it(int n) { return n * 2; }
+static int square_it(int n) { return n * n; }
+static int negate_it(int n) { return -n; }
+
+// This function does not know WHAT to do to the number: the caller decides.
+static void apply_to_all(int* values, int count, IntFn fn) {
+    for (int i = 0; i &lt; count; i++) values[i] = fn(values[i]);
+}
+
+// Callbacks are how sorting works: you say how to compare, qsort does the rest.
+static int by_value_descending(const void* a, const void* b) {
+    int x = *(const int*)a, y = *(const int*)b;
+    return y - x;
+}
+
+// ---- A tiny ECS: entities with data, and a system that acts on them -------------------
+
+typedef struct { float x, y; } Position;
+typedef struct { float dx, dy; } Velocity;
+
+static OPXComponentID POSITION, VELOCITY;
+
+// A system: called once for every entity that has all the components it asked for.
+static void move_system(OPXWorld* world, OPXEntity entity, float dt, void* userData) {
+    Position* p = opx_component_get(world, entity, POSITION);
+    Velocity* v = opx_component_get(world, entity, VELOCITY);
+    p-&gt;x += v-&gt;dx * dt;
+    p-&gt;y += v-&gt;dy * dt;
+    (*(int*)userData)++;                // userData: whatever you gave when registering
+}
+
+int main(void) {
+    int numbers[4] = {1, 2, 3, 4};
+    apply_to_all(numbers, 4, double_it);
+    printf("doubled: %d %d %d %d\n", numbers[0], numbers[1], numbers[2], numbers[3]);
+    apply_to_all(numbers, 4, square_it);
+    printf("squared: %d %d %d %d\n", numbers[0], numbers[1], numbers[2], numbers[3]);
+
+    // Store functions in an array and pick one by number:
+    IntFn actions[3] = {double_it, square_it, negate_it};
+    printf("action 2 on 9 gives %d\n", actions[2](9));
+
+    int scores[5] = {30, 90, 10, 70, 50};
+    qsort(scores, 5, sizeof(int), by_value_descending);
+    printf("sorted: %d %d %d %d %d\n", scores[0], scores[1], scores[2], scores[3], scores[4]);
+
+    // Now the engine's own callback mechanism, with no window needed.
+    static OPXWorld world;
+    opx_world_init(&amp;world);
+    POSITION = opx_component_register(&amp;world, sizeof(Position));
+    VELOCITY = opx_component_register(&amp;world, sizeof(Velocity));
+
+    for (int i = 0; i &lt; 3; i++) {
+        OPXEntity e = opx_entity_create(&amp;world);
+        Position* p = opx_component_add(&amp;world, e, POSITION);
+        p-&gt;x = 0.0f; p-&gt;y = (float)i;
+        if (i &lt; 2) {                    // the third entity has a position but no velocity
+            Velocity* v = opx_component_add(&amp;world, e, VELOCITY);
+            v-&gt;dx = 10.0f; v-&gt;dy = 0.0f;
+        }
+    }
+
+    int visited = 0;
+    opx_system_add(&amp;world, OPX_PHASE_UPDATE, opx_mask(POSITION, VELOCITY, -1, -1, -1, -1, -1, -1),
+                   move_system, &amp;visited);
+
+    // The engine does this once per frame. Ten frames of a tenth of a second:
+    for (int frame = 0; frame &lt; 10; frame++) opx_world_run_systems(&amp;world, OPX_PHASE_UPDATE, 0.1f);
+    printf("the system ran %d times (2 entities x 10 frames)\n", visited);
+
+    for (uint32_t e = 0; e &lt; 3; e++) {
+        Position* p = opx_component_get(&amp;world, e, POSITION);
+        printf("entity %u is at (%.1f, %.1f)\n", e, p-&gt;x, p-&gt;y);
+    }
+    opx_world_destroy(&amp;world);
+
+    return 0;
+}
+
+// Your turn:
+//   1. Add  static int add_ten(int n)  and apply it.
+//   2. Sort ascending instead of descending (change one line).
+//   3. Give the third entity a Velocity too and see how "visited" changes.
+</code></pre>
+<p><strong>What it prints:</strong></p>
+<pre class="plain"><code>doubled: 2 4 6 8
+squared: 4 16 36 64
+action 2 on 9 gives -9
+sorted: 90 70 50 30 10
+the system ran 20 times (2 entities x 10 frames)
+entity 0 is at (10.0, 0.0)
+entity 1 is at (10.0, 1.0)
+entity 2 is at (0.0, 2.0)
+</code></pre>
+<!-- /lesson-code:12 -->
+<h2 id="callbacks-walk">Reading the syntax</h2>
+<pre><code class="language-c">typedef int (*IntFn)(int);
+//          ^ a pointer to a function that takes an int and returns an int
+</code></pre>
+<p>The brackets and star look strange; the pattern is always <code>typedef returnType (*Name)(parameter types);</code>. After that, <code>IntFn fn = double_it;</code> stores a function, and <code>fn(5)</code> calls it.</p>
+<h2 id="callbacks-engine">How the engine uses them</h2>
+<ul>
+<li><code>opxium_engine_set_update_callback(&amp;engine, game_update, &amp;game)</code> gives the engine your function <em>and</em> a <code>void*</code> to hand back. Every frame it calls <code>game_update(engine, dt, userData)</code>.</li>
+<li>An ECS <strong>system</strong> is a callback the engine calls once for every entity that has certain components. The second half of the lesson builds a tiny one, with no window, and runs ten "frames" by hand. The engine does the same thing, once per real frame.</li>
+<li><code>qsort</code> from the standard library takes a callback that says how to compare two items. It does not know your data; your callback does.</li>
+</ul>
+<div class="callout c"><p>The <code>void* userData</code> trick is C's version of "carry some context along". The receiver does not know what it is; it just passes it back. Inside your callback you turn it back into the real type: <code>Game* game = userData;</code>.</p></div>
+<details><summary>Check yourself: who calls <code>game_update</code> in a game?</summary><p>The engine, once per frame. You only give it the function's name.</p></details>
+<details><summary>Check yourself: in the ECS example, why did the third entity's position never change?</summary><p>The system was registered for entities that have <em>both</em> Position and Velocity. The third has no Velocity, so the system skips it.</p></details>
+</section>
+
+<!-- 13 -->
+<section class="page narrow" id="files-section">
+<h1 id="files">Lesson 13: Several files</h1>
+<p class="goal">Goal: split a program into modules, the way every real project is organised.</p>
+<p>A program in one file is fine for a lesson. A game has thousands of lines. Splitting it across files keeps each part small enough to understand. This lesson is a <em>folder</em> of three files. Run it with <code>make lesson N=13</code>.</p>
+<!-- lesson-code:13 -->
+<span class="file">lessons/13-multi-file/inventory.h</span>
+<pre><code class="language-c">// inventory.h: the PUBLIC face of the inventory module.
+// A header says what a module offers; the .c file holds how it works.
+
+#ifndef INVENTORY_H     // an "include guard": stops this file being pasted in twice
+#define INVENTORY_H
+
+#include &lt;stdbool.h&gt;
+
+#define INVENTORY_SLOTS 4
+
+typedef struct {
+    char name[16];
+    int  count;
+} Slot;
+
+typedef struct {
+    Slot slots[INVENTORY_SLOTS];
+} Inventory;
+
+// Starts with every slot empty.
+void inventory_init(Inventory* inv);
+
+// Adds `count` of `name`. Stacks with an existing slot. Returns false if there is no room.
+bool inventory_add(Inventory* inv, const char* name, int count);
+
+// How many of `name` do we hold? 0 if none.
+int inventory_count(const Inventory* inv, const char* name);
+
+// Prints the contents.
+void inventory_print(const Inventory* inv);
+
+#endif // INVENTORY_H
+</code></pre>
+<span class="file">lessons/13-multi-file/inventory.c</span>
+<pre><code class="language-c">// inventory.c: how the inventory module works.
+
+#include "inventory.h"
+#include &lt;stdio.h&gt;
+#include &lt;string.h&gt;
+
+// static: only this file can see it. Helpers stay private.
+static Slot* find_slot(Inventory* inv, const char* name) {
+    for (int i = 0; i &lt; INVENTORY_SLOTS; i++) {
+        if (inv-&gt;slots[i].count &gt; 0 &amp;&amp; strcmp(inv-&gt;slots[i].name, name) == 0) return &amp;inv-&gt;slots[i];
+    }
+    return NULL;
+}
+
+void inventory_init(Inventory* inv) {
+    memset(inv, 0, sizeof(*inv));
+}
+
+bool inventory_add(Inventory* inv, const char* name, int count) {
+    Slot* existing = find_slot(inv, name);
+    if (existing != NULL) {
+        existing-&gt;count += count;
+        return true;
+    }
+    for (int i = 0; i &lt; INVENTORY_SLOTS; i++) {
+        if (inv-&gt;slots[i].count == 0) {                 // an empty slot
+            snprintf(inv-&gt;slots[i].name, sizeof(inv-&gt;slots[i].name), "%s", name);
+            inv-&gt;slots[i].count = count;
+            return true;
+        }
+    }
+    return false;                                       // full
+}
+
+int inventory_count(const Inventory* inv, const char* name) {
+    for (int i = 0; i &lt; INVENTORY_SLOTS; i++) {
+        if (inv-&gt;slots[i].count &gt; 0 &amp;&amp; strcmp(inv-&gt;slots[i].name, name) == 0) return inv-&gt;slots[i].count;
+    }
+    return 0;
+}
+
+void inventory_print(const Inventory* inv) {
+    for (int i = 0; i &lt; INVENTORY_SLOTS; i++) {
+        if (inv-&gt;slots[i].count &gt; 0) printf("  %-8s x%d\n", inv-&gt;slots[i].name, inv-&gt;slots[i].count);
+    }
+}
+</code></pre>
+<span class="file">lessons/13-multi-file/main.c</span>
+<pre><code class="language-c">// Lesson 13: Several files
+//
+// Real programs are split across many files. This lesson is a FOLDER of three:
+//
+//   inventory.h   what the inventory module offers (the "interface")
+//   inventory.c   how it works (the "implementation")
+//   main.c        this file: uses the module by including its header
+//
+// Each .c file is compiled separately into an "object file", then the linker joins them.
+// That is exactly what `make` does for your game: every .c under scripts/ and ui/ is
+// compiled on its own, then everything is linked with the engine library.
+//
+// Run it:   make lesson N=13
+
+#include &lt;stdio.h&gt;
+#include "inventory.h"      // quotes mean "a file of ours"; &lt;angle brackets&gt; mean "from the system"
+
+int main(void) {
+    Inventory bag;
+    inventory_init(&amp;bag);
+
+    inventory_add(&amp;bag, "coin", 5);
+    inventory_add(&amp;bag, "key", 1);
+    inventory_add(&amp;bag, "coin", 3);          // stacks onto the existing coin slot
+    inventory_add(&amp;bag, "gem", 2);
+    inventory_add(&amp;bag, "potion", 1);
+
+    printf("bag contents:\n");
+    inventory_print(&amp;bag);
+
+    printf("coins: %d, gems: %d, apples: %d\n",
+           inventory_count(&amp;bag, "coin"), inventory_count(&amp;bag, "gem"), inventory_count(&amp;bag, "apple"));
+
+    // The bag has 4 slots and 4 different items, so a fifth kind does not fit.
+    if (!inventory_add(&amp;bag, "scroll", 1)) printf("the bag is full\n");
+
+    return 0;
+}
+
+// Why bother?
+//   - Each file is small enough to understand.
+//   - Changing inventory.c only recompiles that one file.
+//   - Other code can only use what the header promises, so the inside can change freely.
+//
+// Your turn:
+//   1. Add  bool inventory_remove(Inventory* inv, const char* name, int count)  to the
+//      header and the .c file, then use it in main.c.
+//   2. Try calling find_slot from main.c. The linker says it cannot find it: it is static.
+</code></pre>
+<p><strong>What it prints:</strong></p>
+<pre class="plain"><code>bag contents:
+  coin     x8
+  key      x1
+  gem      x2
+  potion   x1
+coins: 8, gems: 2, apples: 0
+the bag is full
+</code></pre>
+<!-- /lesson-code:13 -->
+<h2 id="files-walk">How it fits together</h2>
+<ul>
+<li>The <strong>header</strong> (<code>inventory.h</code>) is the public face: type definitions and prototypes. Anyone who wants the module <code>#include "inventory.h"</code>.</li>
+<li>The <strong>source</strong> (<code>inventory.c</code>) is the private inside: the function bodies, and any helpers marked <code>static</code>.</li>
+<li>The compiler compiles <strong>each <code>.c</code> file separately</strong> into an object file. The <strong>linker</strong> then joins the object files (and libraries such as the engine) into the program. When it complains "undefined reference to ...", a function was promised in a header but its body is missing from what was linked.</li>
+<li>The <code>#ifndef INVENTORY_H ... #endif</code> lines are an <strong>include guard</strong>. They stop the header's contents appearing twice if two files include it, which would be an error.</li>
+<li><code>#include "file.h"</code> with quotes looks near your own files first; <code>&lt;file.h&gt;</code> with angle brackets looks in the system's.</li>
+</ul>
+<div class="callout c"><p>This is exactly how your game is built. <code>main.c</code>, <code>scripts/game.c</code>, <code>scripts/island.c</code>, <code>scripts/tower.c</code> and <code>ui/hud.c</code> are separate files; <code>game.h</code> lists what they share. <code>mk/game.mk</code> compiles each one and links them with the engine library into your game.</p></div>
+<details><summary>Check yourself: why mark helper functions <code>static</code>?</summary><p>It hides them from other files, so the module's inside can change without breaking anyone, and names cannot clash.</p></details>
+<details><summary>Check yourself: what goes in a header, and what goes in a .c file?</summary><p>Header: types, constants, and prototypes of what others may use. Source: the function bodies and private helpers.</p></details>
+</section>
+
+<!-- 14 -->
+<section class="page narrow" id="capstone-section">
+<h1 id="capstone">Lesson 14: Putting it together</h1>
+<p class="goal">Goal: read and change a complete program that uses everything so far.</p>
+<p>This program generates an island from a seed, draws it as text, places a hero, coins and a flag, finds a route with the A* algorithm, and walks it using a fixed timestep like a real game loop. Run it with <code>make lesson N=14</code>.</p>
+<!-- lesson-code:14 -->
+<span class="file">lessons/14-capstone.c</span>
+<pre><code class="language-c">// Lesson 14: Putting it together
+//
+// A complete little game run in the terminal, using only what you have learned and a few
+// engine modules: terrain generation, pathfinding and the fixed timestep.
+//
+//   1. Generate an island from a seed.
+//   2. Draw it as text.
+//   3. Place a hero, some coins and a flag.
+//   4. Find a path with A* and walk it, one fixed step at a time, collecting coins.
+//
+// Run it:   make lesson N=14
+
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+#include "opxium/opxium.h"
+
+#define MAP_W 28
+#define MAP_H 14
+#define MAX_COINS 6
+
+typedef struct {
+    OPXTileCoord pos;
+    bool         collected;
+} Coin;
+
+typedef struct {
+    OPXTilemap   map;
+    OPXTileCoord start, flag;
+    Coin         coins[MAX_COINS];
+    int          coinCount;
+} Level;
+
+// Which character shows a tile?
+static char tile_char(const OPXTile* t) {
+    if (t-&gt;flags &amp; OPX_TILE_BLOCKED) return '~';     // water
+    switch (t-&gt;id) {
+        case OPX_TERRAIN_SAND:  return '.';
+        case OPX_TERRAIN_GRASS: return t-&gt;height &gt;= 2 ? '^' : '"';
+        default:                return '#';
+    }
+}
+
+// Looks at every tile and picks the walkable one closest to a wanted spot.
+static bool nearest_land(const OPXTilemap* map, OPXTileCoord want, OPXTileCoord* out) {
+    int best = 1 &lt;&lt; 30;
+    bool found = false;
+    for (int y = 0; y &lt; map-&gt;height; y++) {
+        for (int x = 0; x &lt; map-&gt;width; x++) {
+            if (opx_tilemap_is_blocked(map, x, y)) continue;
+            int d = (x - want.x) * (x - want.x) + (y - want.y) * (y - want.y);
+            if (d &lt; best) { best = d; *out = (OPXTileCoord){x, y}; found = true; }
+        }
+    }
+    return found;
+}
+
+static bool level_create(Level* level) {
+    memset(level, 0, sizeof(*level));
+    if (!opx_tilemap_create(&amp;level-&gt;map, MAP_W, MAP_H, 1.0f)) return false;
+
+    OPXTerrainParams params = opx_terrain_default_params();
+    params.seed = 7;
+    params.scale = 6.0f;
+    params.maxHeight = 3;
+    opx_terrain_generate(&amp;level-&gt;map, &amp;params);
+
+    // Put things on land near fixed spots, so the result is the same every run.
+    if (!nearest_land(&amp;level-&gt;map, (OPXTileCoord){4, 7}, &amp;level-&gt;start)) return false;
+    if (!nearest_land(&amp;level-&gt;map, (OPXTileCoord){23, 7}, &amp;level-&gt;flag)) return false;
+
+    OPXTileCoord wanted[MAX_COINS] = {{8, 4}, {11, 9}, {14, 6}, {17, 4}, {19, 9}, {21, 6}};
+    for (int i = 0; i &lt; MAX_COINS; i++) {
+        if (nearest_land(&amp;level-&gt;map, wanted[i], &amp;level-&gt;coins[level-&gt;coinCount].pos))
+            level-&gt;coinCount++;
+    }
+    return true;
+}
+
+static void level_print(const Level* level, OPXTileCoord hero) {
+    for (int y = 0; y &lt; MAP_H; y++) {
+        for (int x = 0; x &lt; MAP_W; x++) {
+            char c = tile_char(opx_tilemap_at(&amp;level-&gt;map, x, y));
+            for (int i = 0; i &lt; level-&gt;coinCount; i++)
+                if (!level-&gt;coins[i].collected &amp;&amp; level-&gt;coins[i].pos.x == x &amp;&amp; level-&gt;coins[i].pos.y == y) c = 'o';
+            if (level-&gt;flag.x == x &amp;&amp; level-&gt;flag.y == y) c = 'F';
+            if (hero.x == x &amp;&amp; hero.y == y) c = '@';
+            putchar(c);
+        }
+        putchar('\n');
+    }
+}
+
+int main(void) {
+    Level level;
+    if (!level_create(&amp;level)) {
+        printf("could not build the level\n");
+        return 1;
+    }
+
+    printf("The island (@ hero, o coin, F flag, ~ water, . sand, \" grass, ^ hills, # rock)\n");
+    level_print(&amp;level, level.start);
+
+    // Visit the coins in order, then the flag. Build one long route out of A* pieces.
+    OPXTileCoord route[2048];
+    int routeLength = 0;
+    OPXTileCoord from = level.start;
+    for (int stop = 0; stop &lt;= level.coinCount; stop++) {
+        OPXTileCoord to = stop &lt; level.coinCount ? level.coins[stop].pos : level.flag;
+        OPXTileCoord leg[512];
+        int n = opx_path_find(&amp;level.map, from, to, NULL, leg, 512);
+        if (n &lt;= 0) {
+            printf("no path to stop %d, skipping it\n", stop);
+            continue;
+        }
+        for (int i = (routeLength == 0 ? 0 : 1); i &lt; n &amp;&amp; routeLength &lt; 2048; i++) route[routeLength++] = leg[i];
+        from = to;
+    }
+    if (routeLength == 0) {
+        printf("no route at all: try a different seed\n");
+        opx_tilemap_destroy(&amp;level.map);
+        return 1;
+    }
+    printf("\nthe route is %d tiles long\n", routeLength);
+
+    // Walk it with a fixed timestep, like a game loop: 8 tiles per second, 60 steps per second.
+    float tilesPerSecond = 8.0f;
+    float step = 1.0f / 60.0f;
+    float progress = 0.0f;              // how far along the route, in tiles
+    int steps = 0, collected = 0;
+    OPXTileCoord hero = route[0];
+
+    while ((int)progress &lt; routeLength - 1) {
+        progress += tilesPerSecond * step;
+        steps++;
+        hero = route[(int)progress];
+        for (int i = 0; i &lt; level.coinCount; i++) {
+            Coin* c = &amp;level.coins[i];
+            if (!c-&gt;collected &amp;&amp; c-&gt;pos.x == hero.x &amp;&amp; c-&gt;pos.y == hero.y) {
+                c-&gt;collected = true;
+                collected++;
+                printf("step %3d (%.2f s): collected coin %d at (%d, %d)\n", steps, steps * step, collected, hero.x, hero.y);
+            }
+        }
+    }
+    printf("reached the flag at (%d, %d) after %d steps (%.2f seconds)\n", hero.x, hero.y, steps, steps * step);
+    printf("coins collected: %d of %d\n\n", collected, level.coinCount);
+
+    level_print(&amp;level, hero);
+
+    opx_tilemap_destroy(&amp;level.map);
+    return 0;
+}
+
+// Your turn: this program is yours now.
+//   1. Change params.seed to get a different island (try 1, 2, 3...).
+//   2. Make the hero faster or slower with tilesPerSecond.
+//   3. Add a "gem" worth more points and print a final score.
+//   4. Stretch goal: turn the printing into a real window. That is exactly what the
+//      Opxium tutorial does with sprites instead of characters.
+</code></pre>
+<p><strong>What it prints:</strong></p>
+<pre class="plain"><code>The island (@ hero, o coin, F flag, ~ water, . sand, " grass, ^ hills, # rock)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~""""~~~~~~~~~~~~~~
+~~~~~~~~~.""^""""..~~~~~~~~~
+~~~~~~~~.""##^"""""""~~~~~~~
+~~~~~~~~o""^####"o"""..~~~~~
+~~~~~~~~~"""####"""""""".~~~
+~~~~~~~~~."""#o##^"""o""".~~
+~~~~~~~~~~"""###^""""""F"~~~
+~~~~~~~~@."""""""""""""..~~~
+~~~~~~~~~~"o""""""~o"".~~~~~
+~~~~~~~~~~."""""..~...~~~~~~
+~~~~~~~~~~~...~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+the route is 30 tiles long
+step  53 (0.88 s): collected coin 1 at (8, 4)
+step  98 (1.63 s): collected coin 2 at (11, 9)
+step 121 (2.02 s): collected coin 3 at (14, 6)
+step 143 (2.38 s): collected coin 4 at (17, 4)
+step 181 (3.02 s): collected coin 5 at (19, 9)
+step 203 (3.38 s): collected coin 6 at (21, 6)
+reached the flag at (23, 7) after 218 steps (3.63 seconds)
+coins collected: 6 of 6
+
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~""""~~~~~~~~~~~~~~
+~~~~~~~~~.""^""""..~~~~~~~~~
+~~~~~~~~.""##^"""""""~~~~~~~
+~~~~~~~~.""^####"""""..~~~~~
+~~~~~~~~~"""####"""""""".~~~
+~~~~~~~~~."""####^""""""".~~
+~~~~~~~~~~"""###^""""""@"~~~
+~~~~~~~~.."""""""""""""..~~~
+~~~~~~~~~~""""""""~."".~~~~~
+~~~~~~~~~~."""""..~...~~~~~~
+~~~~~~~~~~~...~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+</code></pre>
+<!-- /lesson-code:14 -->
+<h2 id="capstone-find">Find the ideas</h2>
+<p>Read the program top to bottom and spot each lesson:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Idea</th><th>Where it appears</th></tr></thead>
+<tbody>
+<tr><td>Variables, types, <code>#define</code></td><td><code>MAP_W</code>, <code>tilesPerSecond</code>, <code>progress</code></td></tr>
+<tr><td>Decisions</td><td><code>tile_char</code>'s <code>switch</code>; the <code>if</code> that tests for a coin</td></tr>
+<tr><td>Loops</td><td>Nested <code>for</code> loops to draw the map; the <code>while</code> that walks the route</td></tr>
+<tr><td>Functions</td><td><code>tile_char</code>, <code>nearest_land</code>, <code>level_create</code>, <code>level_print</code></td></tr>
+<tr><td>Arrays</td><td><code>route[2048]</code>, <code>coins[MAX_COINS]</code></td></tr>
+<tr><td>Structs</td><td><code>Coin</code> and <code>Level</code>, with a struct inside a struct</td></tr>
+<tr><td>Pointers</td><td><code>const Level*</code>, <code>OPXTile*</code> from <code>opx_tilemap_at</code>, <code>Coin* c</code></td></tr>
+<tr><td>Memory</td><td><code>opx_tilemap_create</code> / <code>opx_tilemap_destroy</code> pair</td></tr>
+<tr><td>Bit flags</td><td><code>t-&gt;flags &amp; OPX_TILE_BLOCKED</code></td></tr>
+</tbody>
+</table></div>
+<p>Notice what it does <em>not</em> do: it does not draw anything fancy. The tutorial takes the same island and draws it with sprites in a window. The logic, "where is the hero, which tiles block, what is the route", is identical.</p>
+<div class="callout try"><p>Change the seed to get a new island. Change <code>tilesPerSecond</code>. Add a second flag or a "gem" worth more points and print a total score. When you can do those without help, you can write C. Next, build a real game in the <a href="tutorial.html">tutorial</a>.</p></div>
+</section>
+
+<!-- 15 -->
+<section class="page narrow" id="debug-section">
+<h1 id="debug">Debugging and reading errors</h1>
+<p class="goal">Goal: find out why a program is wrong, calmly.</p>
+<p>Every programmer spends most of their time finding mistakes. There are three kinds, and each needs a different approach.</p>
+<h2 id="debug-compile">1. Compile errors: the compiler refuses</h2>
+<p>The compiler found something it cannot understand. It prints a file name, a line number, and a message. <strong>Read the first one first.</strong> Later errors are often just echoes of the first. The line it names is where the compiler <em>noticed</em> the problem, which can be the line after the real mistake (a missing semicolon is reported on the next line).</p>
+<div class="table-wrap"><table>
+<thead><tr><th>You see</th><th>Usually means</th></tr></thead>
+<tbody>
+<tr><td><code>expected ';' before ...</code></td><td>A semicolon is missing at the end of the previous line.</td></tr>
+<tr><td><code>use of undeclared identifier 'x'</code></td><td>A typo in a name, or you never declared it, or forgot an <code>#include</code>.</td></tr>
+<tr><td><code>unknown type name 'bool'</code></td><td>Missing <code>#include &lt;stdbool.h&gt;</code>.</td></tr>
+<tr><td><code>expected '}' at end of input</code></td><td>A <code>{</code> was never closed.</td></tr>
+<tr><td><code>incompatible pointer to integer conversion</code></td><td>You passed a pointer where a value goes, or the other way round. Check <code>&amp;</code> and <code>*</code>.</td></tr>
+<tr><td><code>format specifies type 'int' but the argument has type 'float'</code></td><td>The placeholder does not match the value. Use <code>%f</code> for floats.</td></tr>
+</tbody>
+</table></div>
+<h2 id="debug-link">2. Linker errors: the pieces do not join</h2>
+<p><code>undefined reference to 'foo'</code> (or <code>Undefined symbols for architecture</code> on a Mac) means the compiler was happy, but when linking, no file provides <code>foo</code>. Did you write the function body? Is its file compiled? In an engine game, the <code>.c</code> must be under <code>scripts/</code> or <code>ui/</code>.</p>
+<h2 id="debug-runtime">3. Runtime bugs: it runs, but does the wrong thing</h2>
+<p>These are the hard ones, and the method is always the same: <strong>make the invisible visible.</strong></p>
+<ol>
+<li><strong>Print.</strong> Put <code>printf("health is %d\n", health);</code> where you suspect the problem. Check your assumptions: is the value what you thought? Print before and after the suspicious line.</li>
+<li><strong>Shrink it.</strong> Take away code until the bug disappears; the last thing you removed is the cause. Or reproduce it in a tiny lesson-style program.</li>
+<li><strong>Explain it aloud.</strong> Describe line by line what the code does, to anyone, or to a rubber duck. You will often hear the mistake as you say it.</li>
+<li><strong>Change one thing at a time.</strong> If you change five things, you will not know which fixed it.</li>
+</ol>
+<h2 id="debug-tools">Tools that find bugs for you</h2>
+<ul>
+<li><strong>Warnings.</strong> Every lesson and every engine file is compiled with <code>-Wall -Wextra -Wpedantic</code>. Treat each warning as a bug until proven otherwise.</li>
+<li><strong>The sanitizers.</strong> <code>make lesson N=9 SANITIZE=1</code> adds the <em>address sanitizer</em> and the <em>undefined-behaviour sanitizer</em>. They check every memory access while the program runs and stop with the exact line of an out-of-bounds read, use after free, or overflow. For your own game, add <code>-fsanitize=address,undefined -g</code> to the compile flags.</li>
+<li><strong>A debugger</strong> lets you pause a program and look inside it. On a Mac it is <code>lldb</code>; on Linux <code>gdb</code>. Compile with <code>-g</code>, then <code>lldb ./build/bin/yourprogram</code>, and use <code>b main</code> (stop at main), <code>r</code> (run), <code>n</code> (next line), <code>p health</code> (print a variable), <code>bt</code> (show how you got here after a crash), <code>q</code> (quit).</li>
+<li><strong>A crash message.</strong> <code>Segmentation fault</code> means the program touched memory it does not own. The usual causes are a <code>NULL</code> pointer, an array index too large, or a freed pointer. Run it under the sanitizer to find which.</li>
+</ul>
+<div class="callout adv"><p>Debugging is not a sign that you are bad at this. It is the job. The beginners who get good fastest are the ones who stay curious about <em>why</em> a thing happened, and print a lot.</p></div>
+<h2 id="debug-engine">In the engine</h2>
+<p>Opxium helps with its own diagnostics. Every message is printed with a <code>[Opxium ...]</code> tag, saying what failed and often how to fix it (a missing folder, a bad scene file with the field that is wrong, an asset path that cannot be loaded). Read them: they are written for you. Run any game with <code>OPXIUM_SCREENSHOT=shot.png</code> to save what it drew, which is handy when you cannot tell whether something is on screen.</p>
+</section>
+
+<!-- 16 -->
+<section class="page narrow" id="cheat-section">
+<h1 id="cheat">Cheat sheet</h1>
+<p class="goal">Goal: one page to look things up on.</p>
+<h2 id="cheat-types">Types and printing</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Type</th><th>Print</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td><code>int</code></td><td><code>%d</code></td><td>whole numbers; <code>size_t</code> uses <code>%zu</code></td></tr>
+<tr><td><code>float</code> / <code>double</code></td><td><code>%f</code>, <code>%.2f</code></td><td>write <code>2.5f</code> for float; never compare with <code>==</code></td></tr>
+<tr><td><code>char</code></td><td><code>%c</code></td><td><code>'a'</code> single quotes; <code>"abc"</code> double quotes is a string</td></tr>
+<tr><td>string</td><td><code>%s</code></td><td>array of <code>char</code> ending in zero</td></tr>
+<tr><td><code>bool</code></td><td><code>%d</code></td><td><code>#include &lt;stdbool.h&gt;</code></td></tr>
+</tbody>
+</table></div>
+<h2 id="cheat-syntax">Syntax at a glance</h2>
+<pre><code class="language-c">// comment                                /* or this style, over several lines */
+#include &lt;stdio.h&gt;                        // system header
+#include "mine.h"                         // your header
+#define SIZE 10                           // a named constant
+
+int x = 5;  float f = 1.5f;  const int k = 3;
+
+if (a &gt; b) { ... } else if (a == b) { ... } else { ... }
+switch (n) { case 1: ...; break; default: ...; }
+for (int i = 0; i &lt; n; i++) { ... }
+while (cond) { ... }        do { ... } while (cond);
+break;  continue;  return value;
+
+int add(int a, int b) { return a + b; }   // function
+int nums[4] = {1, 2, 3, 4};               // array, nums[0] .. nums[3]
+typedef struct { int hp; float x, y; } Hero;
+Hero h = {.hp = 10};  h.hp = 5;           // dot for a struct
+
+int* p = &amp;x;  *p = 9;                     // pointer: & address, * follow
+Hero* hp = &amp;h;  hp-&gt;hp = 7;              // arrow for a pointer to a struct
+int* mem = malloc(n * sizeof(int));  if (mem) { ... }  free(mem);
+
+typedef int (*Fn)(int);                   // function pointer type
+enum { A, B, C };                         // names for 0, 1, 2
+flags |= BIT;  flags &amp;= ~BIT;  if (flags &amp; BIT) { ... }
+</code></pre>
+<h2 id="cheat-operators">Operators</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Group</th><th>Operators</th></tr></thead>
+<tbody>
+<tr><td>Arithmetic</td><td><code>+ - * / %</code> and <code>++ -- += -= *= /=</code></td></tr>
+<tr><td>Compare</td><td><code>== != &lt; &lt;= &gt; &gt;=</code></td></tr>
+<tr><td>Logic</td><td><code>&amp;&amp; || !</code></td></tr>
+<tr><td>Bits</td><td><code>&amp; | ^ ~ &lt;&lt; &gt;&gt;</code></td></tr>
+<tr><td>Pointers</td><td><code>&amp;x</code> address, <code>*p</code> follow, <code>p-&gt;f</code> field</td></tr>
+<tr><td>Other</td><td><code>sizeof(x)</code>, <code>(type)x</code> cast, <code>c ? a : b</code></td></tr>
+</tbody>
+</table></div>
+<h2 id="cheat-lib">Library functions you will use a lot</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Header</th><th>Functions</th></tr></thead>
+<tbody>
+<tr><td><code>&lt;stdio.h&gt;</code></td><td><code>printf</code>, <code>snprintf</code>, <code>fopen</code>, <code>fclose</code>, <code>fprintf</code></td></tr>
+<tr><td><code>&lt;stdlib.h&gt;</code></td><td><code>malloc</code>, <code>calloc</code>, <code>realloc</code>, <code>free</code>, <code>qsort</code>, <code>exit</code>, <code>atoi</code></td></tr>
+<tr><td><code>&lt;string.h&gt;</code></td><td><code>strlen</code>, <code>strcmp</code>, <code>memcpy</code>, <code>memset</code></td></tr>
+<tr><td><code>&lt;math.h&gt;</code></td><td><code>sqrtf</code>, <code>fabsf</code>, <code>floorf</code>, <code>powf</code>, <code>sinf</code>, <code>cosf</code></td></tr>
+</tbody>
+</table></div>
+<h2 id="cheat-opx">Opxium names to know</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Name</th><th>What it is</th></tr></thead>
+<tbody>
+<tr><td><code>Vec2</code>, <code>vec2()</code>, <code>vec2_add</code>, <code>vec2_len</code></td><td>2D vectors (math lesson)</td></tr>
+<tr><td><code>OPXTilemap</code>, <code>opx_tilemap_create / _at / _destroy</code></td><td>The grid of tiles</td></tr>
+<tr><td><code>OPXTile</code>, <code>OPX_TILE_BLOCKED / ONEWAY / HAZARD</code></td><td>One tile and its flags</td></tr>
+<tr><td><code>opx_path_find</code></td><td>A* route across a map</td></tr>
+<tr><td><code>OPXWorld</code>, <code>opx_entity_create</code>, <code>opx_component_add</code></td><td>The ECS</td></tr>
+<tr><td><code>opx_action_down / _pressed</code></td><td>Reading input actions</td></tr>
+</tbody>
+</table></div>
+<p>The full reference is in the <a href="index.html#contents">docs</a>, and the <a href="tutorial.html">tutorial</a> uses all of this to build a game.</p>
+</section>
+
+</article></main>
+<footer>Opxium is MIT licensed. <a href="https://github.com/gbudjeakp/Opxium">Source on GitHub</a>.</footer>
+
+<script>
+(function () {
+  // Chapters: [contents, start, 1 ... 14, debug, cheat]. A chapter is a section.page with id <slug>-section.
+  var pages = Array.prototype.slice.call(document.querySelectorAll('section.page'));
+  var chapters = pages.slice(1);
+  var baseTitle = document.title;
+  var SHORT = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', 'D', 'C'];
+  var SYM = ['St', 'Hi', 'Va', 'Ma', 'If', 'Lp', 'Fn', 'Ar', 'Sr', 'Pt', 'Me', 'Bt', 'Cb', 'Fl', 'Cp', 'Db', 'Ch'];
+  var NUM = ['', '01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', 'Fix', 'Ref'];
+
+  function titleOf(sec) { return sec.querySelector('h1').textContent.replace(/#$/, '').trim(); }
+  function slugOf(sec) { return sec.id.replace(/-section$/, ''); }
+  function short(sec) { return titleOf(sec).replace(/^Lesson \d+:\s*/, ''); }
+
+  document.querySelectorAll('section.page h2[id], section.page h3[id]').forEach(function (h) {
+    var a = document.createElement('a');
+    a.className = 'anchor'; a.href = '#' + h.id; a.setAttribute('aria-label', 'Link to this section'); a.textContent = '#';
+    h.appendChild(a);
+  });
+
+  document.querySelectorAll('pre:not(.plain)').forEach(function (pre) {
+    var b = document.createElement('button');
+    b.className = 'copy'; b.type = 'button'; b.textContent = 'Copy';
+    b.addEventListener('click', function () {
+      var code = pre.querySelector('code');
+      navigator.clipboard.writeText(code ? code.textContent : pre.textContent).then(function () {
+        b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1500);
+      });
+    });
+    pre.appendChild(b);
+  });
+
+  var tiles = document.getElementById('chapter-tiles');
+  chapters.forEach(function (sec, i) {
+    var goal = sec.querySelector('.goal');
+    var a = document.createElement('a');
+    a.className = 'el' + (i < 4 ? ' start' : '') + (i >= 15 ? ' plan' : '');
+    a.href = '#' + slugOf(sec);
+    a.innerHTML = '<i></i><b></b><span></span><small></small>';
+    a.querySelector('i').textContent = NUM[i] || 'Go';
+    a.querySelector('b').textContent = SYM[i];
+    a.querySelector('span').textContent = short(sec);
+    a.querySelector('small').textContent = goal ? goal.textContent.replace(/^Goal:\s*/, '') : '';
+    tiles.appendChild(a);
+  });
+
+  chapters.forEach(function (sec, i) {
+    var bar = document.createElement('ul');
+    bar.className = 'chbar';
+    bar.setAttribute('aria-label', 'Lessons');
+    var html = '<li><a class="all" href="#contents">All lessons</a></li><li class="sep"></li>';
+    chapters.forEach(function (c, k) {
+      html += '<li><a href="#' + slugOf(c) + '" data-ch="' + k + '" aria-label="' + titleOf(c) + '">' + SHORT[k] + '</a></li>';
+    });
+    bar.innerHTML = html;
+    sec.insertBefore(bar, sec.firstChild);
+
+    var pager = document.createElement('div');
+    pager.className = 'pager';
+    function link(cls, text, label, href) {
+      var a = document.createElement('a');
+      a.className = cls; a.href = href;
+      a.innerHTML = '<small>' + text + '</small><b></b>';
+      a.querySelector('b').textContent = label;
+      pager.appendChild(a);
+    }
+    if (i > 0) link('prev', 'Previous', titleOf(chapters[i - 1]), '#' + slugOf(chapters[i - 1]));
+    else link('prev', 'Back to', 'All lessons', '#contents');
+    if (i < chapters.length - 1) link('next', 'Next', titleOf(chapters[i + 1]), '#' + slugOf(chapters[i + 1]));
+    else link('next', 'Then', 'Build a game: the tutorial', 'tutorial.html');
+    sec.appendChild(pager);
+  });
+
+  function show() {
+    var id = decodeURIComponent(location.hash.slice(1)) || 'contents';
+    var el = document.getElementById(id);
+    var sec = el ? el.closest('section.page') : pages[0];
+    if (!sec) sec = pages[0];
+    pages.forEach(function (p) { p.classList.toggle('active', p === sec); });
+    document.title = sec === pages[0] ? baseTitle : titleOf(sec) + ' | Learn C with Opxium';
+
+    var current = chapters.indexOf(sec);
+    document.querySelectorAll('.chbar a').forEach(function (a) {
+      if (a.getAttribute('data-ch') !== null && Number(a.getAttribute('data-ch')) === current) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+    });
+
+    if (el && el !== sec && el.tagName !== 'H1') el.scrollIntoView();
+    else window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', show);
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="#"]');
+    if (a && a.getAttribute('href') === location.hash) show();
+  });
+  show();
+  window.addEventListener('load', function () {
+    setTimeout(function () { if (document.querySelector('section.page.active h1[id="' + location.hash.slice(1) + '"]')) window.scrollTo(0, 0); }, 30);
+  });
+})();
+</script>
+</body>
+</html>

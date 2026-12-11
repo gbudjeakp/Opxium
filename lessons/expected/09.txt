@@ -1,0 +1,9 @@
+health = 40, *p = 40
+after *p = 55, health = 55
+after heal, health = 75
+hero at (3.5, 0.0), health 100
+the weakest hero has 25 health
+party health: 70 75 90
+sum via pointer = 100
+tile (2,1) now has height 3
+tile (9,9) is NULL (not on the map)

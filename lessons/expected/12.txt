@@ -1,0 +1,8 @@
+doubled: 2 4 6 8
+squared: 4 16 36 64
+action 2 on 9 gives -9
+sorted: 90 70 50 30 10
+the system ran 20 times (2 entities x 10 frames)
+entity 0 is at (10.0, 0.0)
+entity 1 is at (10.0, 1.0)
+entity 2 is at (0.0, 2.0)

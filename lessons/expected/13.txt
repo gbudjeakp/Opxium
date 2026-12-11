@@ -1,0 +1,7 @@
+bag contents:
+  coin     x8
+  key      x1
+  gem      x2
+  potion   x1
+coins: 8, gems: 2, apples: 0
+the bag is full
