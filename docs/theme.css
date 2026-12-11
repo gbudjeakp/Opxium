@@ -1,9 +1,10 @@
-/* Shared by every docs page: fonts, colours (light and dark), base type, sidebar and theme switch */
+/* Shared by every docs page: fonts, colours (light and dark), base type, sidebar and theme control */
 
 /* Fonts are self-hosted (SIL Open Font License, see fonts/LICENSE.md) */
 @font-face { font-family:"Archivo"; src:url(fonts/archivo.woff2) format("woff2"); font-weight:100 900; font-stretch:62% 125%; font-display:swap; }
 @font-face { font-family:"Source Serif 4"; src:url(fonts/source-serif-4.woff2) format("woff2"); font-weight:400 700; font-display:swap; }
 @font-face { font-family:"JetBrains Mono"; src:url(fonts/jetbrains-mono.woff2) format("woff2"); font-weight:400 600; font-display:swap; }
+@font-face { font-family:"Black Ops One"; src:url(fonts/black-ops-one.woff2) format("woff2"); font-weight:400; font-display:swap; }
 
 /* Light. Turquoise is the water band of Opxium's own terrain generator.
    Structure comes from soft fills and hairlines, not heavy outlines. */
@@ -15,6 +16,7 @@
   --tint:#c6ebe2; --tint2:#dbeee7;
   --shadow:0 1px 2px rgba(16,32,30,.06), 0 14px 28px -18px rgba(16,32,30,.35);
   --side:264px;
+  --combat:"Black Ops One","Archivo Black","Arial Black",Impact,sans-serif;
   --display:"Archivo","Helvetica Neue",Arial,sans-serif;
   --text:"Source Serif 4",Georgia,"Times New Roman",serif;
   --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
@@ -40,7 +42,7 @@
 }
 
 * { box-sizing:border-box; }
-body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--text); -webkit-font-smoothing:antialiased; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--text); -webkit-font-smoothing:antialiased; font-synthesis:none; }
 a { color:var(--link); text-underline-offset:3px; } a:hover { text-decoration-thickness:2px; }
 code,pre { font-family:var(--mono); font-variant-ligatures:none; font-feature-settings:"liga" 0,"calt" 0; }
 :focus-visible { outline:3px solid var(--hi); outline-offset:2px; }
@@ -49,44 +51,49 @@ code,pre { font-family:var(--mono); font-variant-ligatures:none; font-feature-se
 /* Element tile used as the logo */
 .mark { position:relative; display:inline-grid; place-items:center; width:44px; height:44px; background:var(--hi); color:var(--onhi); border-radius:10px; font-family:var(--display); box-shadow:inset 0 0 0 1.5px rgba(0,0,0,.18); flex:none; }
 .mark i { position:absolute; top:3px; left:5px; font:700 8px var(--display); font-style:normal; }
-.mark b { font:800 16px/1 var(--display); font-stretch:108%; }
+.mark b { font:400 17px/1 var(--combat); }
 .mark small { position:absolute; bottom:3px; font:600 6px var(--display); letter-spacing:.3px; }
+.brand { display:flex; align-items:center; gap:12px; color:var(--ink); text-decoration:none; font:400 21px var(--combat); letter-spacing:.01em; }
 
 /* Sidebar */
 body.has-side main, body.has-side footer { margin-left:var(--side); }
-.side { position:fixed; inset:0 auto 0 0; width:var(--side); display:flex; flex-direction:column; background:var(--tile); border-right:1px solid var(--rule); z-index:30; }
+.side { position:fixed; inset:0 auto 0 0; width:var(--side); display:flex; flex-direction:column; background:var(--tile); border-right:1px solid var(--rule); z-index:30; transition:transform .28s cubic-bezier(.2,.8,.2,1); }
 .side-top { padding:20px 18px 14px; }
-.brand { display:flex; align-items:center; gap:12px; color:var(--ink); text-decoration:none; font:800 21px var(--display); font-stretch:118%; letter-spacing:-.3px; }
 .side nav { flex:1; overflow-y:auto; padding:0 10px 14px; scrollbar-width:thin; }
 .grp { margin:18px 10px 6px; font:700 13px var(--display); color:var(--muted); }
 a.nav { display:flex; align-items:center; gap:10px; padding:5px 10px; margin:1px 0; border-radius:9px; color:var(--ink); text-decoration:none; font:600 14.5px var(--display); }
 a.nav:hover { background:var(--tint2); }
 a.nav[aria-current="page"] { background:var(--tint); }
-.sym { flex:none; display:grid; place-items:center; width:30px; height:24px; border-radius:6px; background:var(--paper); box-shadow:inset 0 0 0 1px var(--rule); font:800 11.5px var(--display); font-stretch:108%; letter-spacing:-.01em; }
+.sym { flex:none; display:grid; place-items:center; width:30px; height:24px; border-radius:6px; background:var(--paper); box-shadow:inset 0 0 0 1px var(--rule); font:400 12.5px var(--combat); }
 a.nav[aria-current="page"] .sym { background:var(--hi); color:var(--onhi); box-shadow:none; }
 .side-foot { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 18px 16px; border-top:1px solid var(--rule); font:600 13.5px var(--display); }
 .side-foot a { color:var(--ink); text-decoration:none; } .side-foot a:hover { text-decoration:underline; text-decoration-color:var(--hi); text-decoration-thickness:3px; }
-.theme-row { display:flex; align-items:center; gap:10px; color:var(--muted); }
 
-/* Light / dark switch */
-.switch { position:relative; width:54px; height:28px; padding:0; border-radius:999px; border:0; background:var(--paper); box-shadow:inset 0 0 0 1px var(--rule), inset 0 1px 3px rgba(0,0,0,.12); cursor:pointer; flex:none; }
-.switch .knob { position:absolute; top:3px; left:3px; width:22px; height:22px; border-radius:50%; background:var(--hi); color:var(--onhi); display:grid; place-items:center; box-shadow:0 1px 3px rgba(0,0,0,.3); transition:transform .18s ease; }
-.switch[aria-checked="true"] .knob { transform:translateX(26px); }
-.switch svg { width:13px; height:13px; }
-.switch .moon, .switch[aria-checked="true"] .sun { display:none; } .switch[aria-checked="true"] .moon { display:block; }
+/* Theme control: Auto / Light / Dark */
+.seg { display:inline-flex; gap:2px; padding:3px; border-radius:12px; background:var(--paper); box-shadow:inset 0 0 0 1px var(--rule); }
+.seg button { display:grid; place-items:center; width:32px; height:28px; padding:0; border:0; border-radius:9px; background:transparent; color:var(--muted); cursor:pointer; transition:background .15s, color .15s; }
+.seg button:hover { background:var(--tint2); color:var(--ink); }
+.seg button[aria-checked="true"] { background:var(--ink); color:var(--paper); }
+.seg svg { width:16px; height:16px; }
 
-/* Phones: the sidebar slides in */
+/* While the landing screen is showing, the sidebar waits off-screen and slides in on scroll */
+body.has-landing .side { transform:translateX(-100%); }
+body.has-landing.docs-on .side { transform:none; }
+
+/* Phones: the sidebar becomes a drawer */
 .topbar { display:none; }
 .overlay { display:none; }
 @media (max-width:900px) {
   body.has-side main, body.has-side footer { margin-left:0; }
-  .side { transform:translateX(-100%); transition:transform .2s ease; }
-  body.nav-open .side { transform:none; box-shadow:var(--shadow); }
+  .side { transform:translateX(-100%); }
+  body.has-landing.docs-on .side { transform:translateX(-100%); }
+  body.nav-open .side, body.has-landing.docs-on.nav-open .side { transform:none; box-shadow:var(--shadow); }
   body.nav-open .overlay { display:block; position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:25; }
-  .topbar { display:flex; align-items:center; gap:12px; position:sticky; top:0; z-index:20; height:54px; padding:0 14px; background:var(--paper); border-bottom:1px solid var(--rule); }
-  .topbar button { background:var(--tile); color:var(--ink); border:0; border-radius:9px; width:38px; height:38px; font-size:20px; cursor:pointer; box-shadow:inset 0 0 0 1px var(--rule); }
-  .topbar .brand { font-size:18px; } .topbar .mark { width:34px; height:34px; border-radius:8px; } .topbar .mark b { font-size:12px; } .topbar .mark i, .topbar .mark small { display:none; }
+  .topbar { display:flex; align-items:center; gap:12px; position:sticky; top:0; z-index:20; height:54px; padding:0 14px; background:var(--paper); border-bottom:1px solid var(--rule); transition:transform .25s ease; }
+  body.has-landing:not(.docs-on) .topbar { transform:translateY(-100%); position:fixed; left:0; right:0; }
+  .topbar button#menuBtn { background:var(--tile); color:var(--ink); border:0; border-radius:9px; width:38px; height:38px; font-size:20px; cursor:pointer; box-shadow:inset 0 0 0 1px var(--rule); }
+  .topbar .brand { font-size:18px; } .topbar .mark { width:34px; height:34px; border-radius:8px; } .topbar .mark b { font-size:13px; } .topbar .mark i, .topbar .mark small { display:none; }
 }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior:auto; } .switch .knob, .side { transition:none; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior:auto; } .side, .topbar, .seg button { transition:none; } }
 
 footer { padding:36px 24px 56px; color:var(--muted); font:15px var(--text); text-align:center; }

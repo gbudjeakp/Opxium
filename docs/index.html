@@ -7,6 +7,7 @@
 <title>Opxium: a small engine for 2.5D games</title>
 <meta name="description" content="Opxium is a lightweight Vulkan game engine written in C, built for tile-based 2.5D games.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2330d5c3'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='Arial Black,Arial' font-weight='900' font-size='24' fill='%2310201e'%3EOpx%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="fonts/black-ops-one.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <script>
 // Runs before first paint: enables the one-section-at-a-time view and applies a saved theme
@@ -19,15 +20,17 @@
 <style>
 html { scroll-padding-top:24px; }
 main { margin:0; }
-article { max-width:880px; margin:0 auto; padding:0 32px; min-height:70vh; }
+article { max-width:880px; margin:0 auto; padding:0 32px; min-height:100vh; }
 section.page { padding:48px 0 40px; }
 .js section.page { display:none; } .js section.page.active { display:block; }
 
-h1,h2,h3 { font-family:var(--display); font-stretch:112%; font-weight:800; letter-spacing:-.02em; position:relative; }
-h1 { font-size:clamp(32px,5vw,44px); line-height:1.05; margin:0 0 22px; }
-h2 { font-size:26px; line-height:1.15; margin:44px 0 12px; }
+h1,h2,h3 { position:relative; }
+h1,h2 { font-family:var(--combat); font-weight:400; letter-spacing:.005em; }
+h3 { font-family:var(--display); font-weight:800; letter-spacing:-.01em; }
+h1 { font-size:clamp(34px,5vw,50px); line-height:1.05; margin:0 0 22px; }
+h2 { font-size:28px; line-height:1.15; margin:44px 0 12px; }
 h3 { font-size:19px; margin:28px 0 8px; }
-.anchor { margin-left:8px; opacity:0; color:var(--muted); font:400 .8em var(--display); text-decoration:none; } h1:hover .anchor,h2:hover .anchor,h3:hover .anchor { opacity:1; }
+.anchor { margin-left:8px; opacity:0; color:var(--muted); font:400 .6em var(--display); text-decoration:none; } h1:hover .anchor,h2:hover .anchor,h3:hover .anchor { opacity:1; }
 p,li { color:var(--ink); } ul,ol { padding-left:24px; } li { margin:5px 0; }
 strong { font-weight:700; }
 hr { border:0; border-top:1px solid var(--rule); }
@@ -56,26 +59,37 @@ th { background:var(--tile); font:700 14px var(--display); }
 .pager a:hover { background:var(--tint2); box-shadow:inset 0 0 0 1px var(--hi); }
 .pager a.next { text-align:right; grid-column:2; }
 .pager small { display:block; font:600 13px var(--display); color:var(--muted); }
-.pager b { font:800 19px var(--display); font-stretch:108%; }
+.pager b { font:400 20px var(--combat); }
 
-/* Home */
-.home { padding-top:40px; }
-.hero { display:grid; grid-template-columns:1.1fr 1fr; gap:36px; align-items:center; }
-.eyebrow { font:600 15px var(--display); color:var(--muted); margin:0 0 14px; }
-.hero-title { font:800 clamp(38px,5.6vw,64px)/1 var(--display); font-stretch:118%; letter-spacing:-.035em; margin:0 0 20px; }
-.hero-title mark { background:var(--hi); color:var(--onhi); padding:0 .1em; border-radius:6px; }
-.lead { font-size:19px; line-height:1.55; color:var(--muted); max-width:30em; margin:0 0 26px; }
+/* ---- Landing: one full screen, then the docs ---- */
+.landing { position:relative; min-height:100vh; min-height:100svh; display:flex; flex-direction:column; padding:0 clamp(20px,5vw,72px) 22px; overflow:hidden; }
+.land-nav { display:flex; align-items:center; justify-content:space-between; width:100%; max-width:1280px; margin:0 auto; padding:20px 0; }
+.land-nav ul { display:flex; align-items:center; gap:24px; list-style:none; margin:0; padding:0; }
+.land-nav li a { color:var(--ink); text-decoration:none; font:600 15px var(--display); } .land-nav li a:hover { text-decoration:underline; text-decoration-color:var(--hi); text-decoration-thickness:3px; text-underline-offset:5px; }
+.land-main { flex:1; display:grid; grid-template-columns:1.05fr 1fr; gap:clamp(20px,4vw,64px); align-items:center; width:100%; max-width:1280px; margin:0 auto; padding:12px 0 24px; }
+.eyebrow { font:600 15px var(--display); color:var(--muted); margin:0 0 16px; }
+.land-title { font:400 clamp(50px,8.2vw,124px)/.94 var(--combat); text-transform:uppercase; letter-spacing:.004em; margin:0 0 22px; }
+.land-title mark { background:var(--hi); color:var(--onhi); padding:0 .07em; border-radius:10px; }
+.lead { font-size:clamp(17px,1.5vw,21px); line-height:1.55; color:var(--muted); max-width:30em; margin:0 0 28px; }
 .buttons { display:flex; gap:10px; flex-wrap:wrap; }
-.btn { display:inline-block; padding:10px 20px; border-radius:11px; font:700 15px var(--display); text-decoration:none; color:var(--ink); background:var(--tile); box-shadow:inset 0 0 0 1px var(--rule); transition:background .15s, box-shadow .15s; }
-.btn:hover { background:var(--tint2); box-shadow:inset 0 0 0 1px var(--hi); }
+.btn { display:inline-block; padding:11px 22px; border-radius:12px; font:700 15px var(--display); text-decoration:none; color:var(--ink); background:var(--tile); box-shadow:inset 0 0 0 1px var(--rule); transition:background .15s, box-shadow .15s, transform .15s; }
+.btn:hover { background:var(--tint2); box-shadow:inset 0 0 0 1px var(--hi); transform:translateY(-1px); }
 .btn.primary { background:var(--ink); color:var(--paper); box-shadow:none; } .btn.primary:hover { background:var(--hi); color:var(--onhi); }
-.specimen { margin:0; border-radius:16px; background:var(--tile); box-shadow:inset 0 0 0 1px var(--rule), var(--shadow); overflow:hidden; }
-.specimen img { display:block; width:100%; height:auto; padding:10px; }
-.specimen figcaption { padding:10px 16px 14px; font:italic 15px/1.45 var(--text); color:var(--muted); }
-.strip { margin:36px 0 0; display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
-.strip div { padding:12px 16px; border-radius:12px; background:var(--tile); box-shadow:inset 0 0 0 1px var(--rule); font:14px/1.7 var(--mono); }
-.strip b { display:block; font:700 14px var(--display); color:var(--muted); }
-.home-h { margin-top:52px; } .sub { color:var(--muted); max-width:36em; }
+.land-art { margin:0; text-align:center; }
+.land-art img { display:block; width:100%; height:auto; filter:drop-shadow(0 28px 30px rgba(16,32,30,.28)); animation:bob 7s ease-in-out infinite; }
+.land-art figcaption { margin:10px auto 0; max-width:30em; font:italic 15px/1.45 var(--text); color:var(--muted); }
+@keyframes bob { 50% { transform:translateY(-12px); } }
+.land-strip { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; width:100%; max-width:1280px; margin:0 auto; }
+.land-strip div { padding:12px 18px; border-radius:14px; background:var(--tile); box-shadow:inset 0 0 0 1px var(--rule); font:14px/1.7 var(--mono); }
+.land-strip b { display:block; font:700 14px var(--display); color:var(--muted); }
+.scroll-cue { align-self:center; margin-top:18px; display:inline-flex; align-items:center; gap:8px; color:var(--muted); text-decoration:none; font:600 14px var(--display); }
+.scroll-cue span { display:inline-block; animation:nudge 1.6s ease-in-out infinite; }
+@keyframes nudge { 50% { transform:translateY(5px); } }
+.land-copy > * { animation:rise .7s cubic-bezier(.2,.8,.2,1) both; }
+.land-copy > :nth-child(2) { animation-delay:.08s; } .land-copy > :nth-child(3) { animation-delay:.16s; } .land-copy > :nth-child(4) { animation-delay:.24s; }
+@keyframes rise { from { opacity:0; transform:translateY(18px); } }
+
+.sub { color:var(--muted); max-width:36em; }
 
 /* The table: every page is an element tile */
 .table { display:grid; grid-template-columns:repeat(auto-fill,minmax(148px,1fr)); gap:10px; margin-top:16px; }
@@ -83,27 +97,43 @@ th { background:var(--tile); font:700 14px var(--display); }
 .el.start { background:var(--tint); }
 .el.plan { background:var(--ink); color:var(--paper); }
 .el i { font:700 12px var(--display); font-style:normal; color:var(--muted); } .el.plan i { color:var(--paper); opacity:.7; }
-.el b { margin-top:14px; font:800 34px/1 var(--display); font-stretch:112%; letter-spacing:-.03em; }
-.el span { margin-top:2px; font:700 14.5px var(--display); }
+.el b { margin-top:12px; font:400 34px/1 var(--combat); letter-spacing:.01em; }
+.el span { margin-top:4px; font:700 14.5px var(--display); }
 .el small { margin-top:2px; font:13px/1.3 var(--text); color:var(--muted); } .el.plan small { color:var(--paper); opacity:.75; }
 .el:hover, .el:focus-visible { transform:translateY(-3px); box-shadow:inset 0 0 0 1.5px var(--hi), var(--shadow); text-decoration:none; }
 
 @media (max-width:900px) {
-  article { padding:0 18px; } .hero { grid-template-columns:1fr; } .strip { grid-template-columns:1fr; }
+  article { padding:0 18px; }
+  .land-main { grid-template-columns:1fr; padding-top:0; } .land-art { order:-1; max-width:420px; margin:0 auto; }
+  .land-strip { grid-template-columns:1fr; } .land-nav li.hide-s { display:none; }
   .pager { grid-template-columns:1fr; } .pager a.next { grid-column:1; }
 }
-@media (prefers-reduced-motion: reduce) { .el, .pager a { transition:none; } .el:hover { transform:none; } }
+@media (prefers-reduced-motion: reduce) {
+  .land-art img, .scroll-cue span, .land-copy > * { animation:none; }
+  .el, .pager a, .btn { transition:none; } .el:hover { transform:none; }
+}
 </style>
 </head>
-<body data-page="index">
+<body data-page="index" class="has-landing">
 <a class="skip" href="#content">Skip to content</a>
 <script src="theme.js"></script>
-<main id="content"><article>
-<section class="page home" id="home">
-  <div class="hero">
-    <div>
+
+<header class="landing" id="home">
+  <div class="land-nav">
+    <a class="brand" href="#home"><span class="mark" aria-hidden="true"><i>2.5</i><b>Opx</b><small>Opxium</small></span>Opxium</a>
+    <ul>
+      <li class="hide-s"><a href="#getting-started">Quick start</a></li>
+      <li class="hide-s"><a href="#how-it-works">How it works</a></li>
+      <li class="hide-s"><a href="roadmap.html">Roadmap</a></li>
+      <li><a href="https://github.com/gbudjeakp/Opxium">GitHub</a></li>
+      <li><span data-theme-control></span></li>
+    </ul>
+  </div>
+
+  <div class="land-main">
+    <div class="land-copy">
       <p class="eyebrow">A game engine in C, using Vulkan. MIT licensed.</p>
-      <h1 class="hero-title">A small engine for <mark>2.5D</mark> games.</h1>
+      <h1 class="land-title">A small engine for <mark>2.5D</mark> games</h1>
       <p class="lead">Opxium is a game engine written in C for tile-based 2.5D games. It comes with terrain generation, collision, pathfinding, an ECS, UI and sound, and every game you make follows the same folder layout.</p>
       <div class="buttons">
         <a class="btn primary" href="#getting-started">Get started</a>
@@ -111,19 +141,23 @@ th { background:var(--tile); font:700 14px var(--display); }
         <a class="btn" href="roadmap.html">Roadmap</a>
       </div>
     </div>
-    <figure class="specimen">
+    <figure class="land-art">
       <img src="images/island.svg" width="900" height="560" alt="An isometric island with terraced green hills, sand beaches and grey rock outcrops on a turquoise sea block">
       <figcaption>Terrain from Opxium's world generator (seed 5), drawn isometrically. The engine can't draw it in-game yet; that's next on the <a href="roadmap.html">roadmap</a>.</figcaption>
     </figure>
   </div>
 
-  <div class="strip">
+  <div class="land-strip">
     <div><b>Install</b><span class="p">$</span> make deps</div>
     <div><b>Run</b><span class="p">$</span> make run</div>
     <div><b>Make a game</b><span class="p">$</span> make project my-game</div>
   </div>
+  <a class="scroll-cue" href="#contents">Scroll for the docs <span aria-hidden="true">&darr;</span></a>
+</header>
 
-  <h2 class="home-h" id="table">Pick a section</h2>
+<main id="content"><article>
+<section class="page" id="contents-section">
+  <h1 id="contents">All sections</h1>
   <p class="sub">Every part of Opxium has a tile. Start with 02 and 03 if you are new.</p>
   <div class="table">
     <a class="el start" href="#overview"><i>01</i><b>Ov</b><span>Overview</span><small>What exists, what does not</small></a>
@@ -199,7 +233,7 @@ th { background:var(--tile); font:700 14px var(--display); }
 <li><a href="#getting-started">Getting started</a>: install dependencies, build, run.</li>
 <li><a href="#project-structure">Project structure</a>: the folder layout every game follows, and how to create one.</li>
 <li><a href="#architecture">Architecture</a>: how init, the main loop and shutdown fit together.</li>
-<li>The <a href="#home">documentation index</a> for each subsystem.</li>
+<li>The <a href="#contents">documentation index</a> for each subsystem.</li>
 </ol>
 </section>
 <section class="page narrow" id="getting-started-section">
@@ -1247,6 +1281,8 @@ opx_world_each(&amp;engine-&gt;ecs, opx_mask(POS, -1, -1, -1, -1, -1, -1, -1), c
 <footer>Opxium is MIT licensed. <a href="https://github.com/gbudjeakp/Opxium">Source on GitHub</a>.</footer>
 <script>
 (function () {
+  var body = document.body;
+
   // Heading anchors
   document.querySelectorAll('section.page h1[id], section.page h2[id], section.page h3[id]').forEach(function (h) {
     var a = document.createElement('a');
@@ -1267,13 +1303,15 @@ opx_world_each(&amp;engine-&gt;ecs, opx_mask(POS, -1, -1, -1, -1, -1, -1, -1), c
     pre.appendChild(b);
   });
 
-  // One section at a time: the sidebar, links and the URL hash pick what is shown
+  // The landing screen, then the docs. Pages: [all sections, overview ... math]; sidebar: [Home, overview ... roadmap]
+  var landing = document.getElementById('home');
+  var docs = document.getElementById('content');
   var pages = Array.prototype.slice.call(document.querySelectorAll('section.page'));
   var navs = Array.prototype.slice.call(document.querySelectorAll('.side a[data-nav]'));
   var baseTitle = document.title;
   function label(a) { return a.querySelector('.lbl').textContent; }
 
-  // Previous / next links at the end of every page (the sidebar order is the reading order)
+  // Previous / next links at the end of every doc page (the sidebar order is the reading order)
   pages.forEach(function (sec, i) {
     if (i === 0) return;
     var pager = document.createElement('div');
@@ -1290,29 +1328,45 @@ opx_world_each(&amp;engine-&gt;ecs, opx_mask(POS, -1, -1, -1, -1, -1, -1, -1), c
     sec.appendChild(pager);
   });
 
+  // The sidebar slides in once the docs scroll into view
+  function updateDocsOn() {
+    body.classList.toggle('docs-on', docs.getBoundingClientRect().top < window.innerHeight * 0.55);
+  }
+  window.addEventListener('scroll', updateDocsOn, { passive: true });
+  window.addEventListener('resize', updateDocsOn);
+
+  function docsTop() { return docs.getBoundingClientRect().top + window.pageYOffset; }
+
   function show() {
     var id = decodeURIComponent(location.hash.slice(1)) || 'home';
-    var el = document.getElementById(id);
-    var sec = el ? el.closest('section.page') : null;
-    if (!sec) { sec = pages[0]; el = null; }
+    var toLanding = id === 'home';
+    var el = toLanding ? null : document.getElementById(id);
+    var sec = el ? el.closest('section.page') : pages[0];
+    if (!sec) sec = pages[0];
     pages.forEach(function (p) { p.classList.toggle('active', p === sec); });
 
     var slug = sec.id.replace(/-section$/, ''), current = null;
     navs.forEach(function (a) {
-      if (a.getAttribute('href') === '#' + slug) { a.setAttribute('aria-current', 'page'); current = a; }
-      else a.removeAttribute('aria-current');
+      var home = a.getAttribute('href') === '#home';
+      var on = slug === 'contents' ? home : a.getAttribute('href') === '#' + slug;
+      if (on) { a.setAttribute('aria-current', 'page'); current = a; } else a.removeAttribute('aria-current');
     });
-    document.title = slug === 'home' ? baseTitle : label(current) + ' | Opxium';
+    document.title = (toLanding || slug === 'contents') ? baseTitle : label(current) + ' | Opxium';
 
-    if (el && el !== sec && el.tagName !== 'H1') el.scrollIntoView();
-    else window.scrollTo(0, 0);
+    if (toLanding) window.scrollTo(0, 0);
+    else if (el && el !== sec && el.tagName !== 'H1') el.scrollIntoView();
+    else window.scrollTo(0, docsTop());
+    updateDocsOn();
   }
   window.addEventListener('hashchange', show);
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('a[href^="#"]');
     if (a && a.getAttribute('href') === location.hash) show(); // same link again: jump back to the top
   });
-  show();
+
+  // A plain load (no hash) stays on the landing screen; deep links go straight to the docs
+  if (location.hash.length > 1) show();
+  else { pages[0].classList.add('active'); navs[0].setAttribute('aria-current', 'page'); updateDocsOn(); }
 })();
 </script>
 </body>
