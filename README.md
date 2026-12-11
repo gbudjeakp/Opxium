@@ -66,7 +66,7 @@ Other commands: `make demo` (feature showcase), `make test`, `make release`, `ma
 
 ## Documentation
 
-Full docs (architecture, renderer, UI, audio, ECS, physics, roadmap) live in [`docs/`](docs) and are published with GitHub Pages at https://gbudjeakp.github.io/Opxium/.
+Full docs (architecture, renderer, UI, audio, ECS, physics, roadmap) live in [`docs/`](docs) and are published with GitHub Pages at https://gbudjeakp.github.io/Opxium/. They are Jekyll pages, so preview them with `make docs` (Docker, http://localhost:4000); a plain static server will show 404s and raw template tags.
 
 ## Roadmap
 

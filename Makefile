@@ -133,6 +133,15 @@ test: $(LIB)
 project:
 	@./tools/new-project.sh "$(PROJECT_NAME)" "$(DIR)"
 
+# Preview the docs site at http://localhost:4000 (needs Docker; the pages are Jekyll, so a plain
+# static server such as VS Code Live Server cannot render them)
+.PHONY: docs
+docs:
+	@command -v docker >/dev/null 2>&1 || { echo "Docker not found. Install it, or use Ruby 3+ and run: cd docs && bundle install && bundle exec jekyll serve --config _config.yml,_config_local.yml"; exit 1; }
+	@echo "Docs at http://localhost:4000  (Ctrl+C to stop)"
+	@docker run --rm -it -p 4000:4000 -e BUNDLE_PATH=/srv/.bundle -v "$(CURDIR)/docs":/srv -w /srv ruby:3.2 \
+		sh -c "bundle install --quiet && bundle exec jekyll serve --host 0.0.0.0 --config _config.yml,_config_local.yml"
+
 # Clean build artifacts
 .PHONY: clean
 clean:
@@ -179,6 +188,7 @@ help:
 	@echo "Other targets:"
 	@echo "  all / release - Build the engine library and shaders (debug / optimized)"
 	@echo "  lib           - Build only libopxium.a and shaders"
+	@echo "  docs          - Preview the docs site at http://localhost:4000 (needs Docker)"
 	@echo "  test          - Run unit tests"
 	@echo "  shaders       - Compile GLSL shaders to SPIR-V"
 	@echo "  clean         - Remove build artifacts"
