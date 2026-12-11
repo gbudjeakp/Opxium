@@ -22,27 +22,35 @@ make deps
 
 On macOS this runs `brew install glfw vulkan-headers vulkan-loader molten-vk shaderc`.
 
-## Build and run
+## Quick start
 
 ```bash
-make          # engine library, shaders and the demo project
-make demo     # build and run the demo (examples/demo); `make run` does the same
-make release  # optimized build
-make lib      # only libopxium.a and the shaders
-make test     # unit tests (project layout, input map)
+make deps              # once: installs the dependencies
+make run               # builds the engine and runs the empty starter project
+make project my-game   # creates projects/my-game and makes it the active project
+make run               # now runs my-game
+```
+
+`make run` always runs the **active project**: the one you created last with `make project`, or the built-in empty starter if you have not made one. Edit `scripts/game.c` (game logic), `ui/hud.c` (UI), `input/controls.json` (controls) and `config/game.json` (window) in your project and run again.
+
+## All commands
+
+```bash
+make run               # build and run the active project
+make project my-game   # new project in projects/my-game (also sets it active)
+make run PROJECT=path  # run a specific project once, without changing the active one
+make demo              # run the feature demo (terrain, pathfinding, ECS, UI, sound)
+make test              # unit tests
+make release           # optimized engine build
+make lib               # only libopxium.a and the shaders
 make clean
 make rebuild
+make help              # list everything
 ```
 
-## Make your own game
+`make project` takes the name as a plain argument. If the name matches a make target (for example `test`), write `make project NAME=test` instead. `make project NAME=my-game DIR=~/games` puts the project in another folder.
 
-```bash
-make new-project NAME=mygame
-cd ../mygame
-make run
-```
-
-This creates a project that follows the [standard layout](project-structure) (assets, audio, input, scenes, scripts, ui, config). Run a game from its own folder. The engine finds its shaders and default font through the directory it was built in; set `OPXIUM_ROOT` if you move the engine.
+The engine finds its shaders and default font through the directory it was built in; set `OPXIUM_ROOT` if you move the engine.
 
 {: .important }
 A game folder missing any standard folder is rejected at startup with a message listing what is missing. If the UI shaders or default font cannot be found, the engine still starts but prints `UI disabled` and shows only the clear color.
