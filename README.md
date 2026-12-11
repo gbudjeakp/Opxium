@@ -4,6 +4,22 @@ A lightweight Vulkan-based game engine written in C.
 <img width="1384" height="794" alt="Screenshot 2026-12-10 at 7 45 12 PM" src="https://github.com/user-attachments/assets/6b7887db-e981-4455-99b6-ea6580093be8" />
 
 
+## Supports 2D and 2.5D
+
+<table>
+  <tr>
+    <td align="center"><strong>2D</strong></td>
+    <td align="center"><strong>2.5D</strong></td>
+  </tr>
+  <tr>
+    <td><img src="https://github.com/user-attachments/assets/a77d7506-c4ae-400e-bb4b-28875bbbefbd" width="100%" /></td>
+    <td><img src="https://github.com/user-attachments/assets/991a29ec-88c4-415e-b68e-f9a4d2623e18" width="100%" /></td>
+  </tr>
+</table>
+
+<p align="center">
+  <sub>Both examples built with <strong>Oxium Engine</strong>.</sub>
+</p>
 
 ## Features
 
