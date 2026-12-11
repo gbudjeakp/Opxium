@@ -22,6 +22,7 @@ enum {
     TILE_GREEN     = 38,  // flat green: grass seen from above
     TILE_WATER     = 73,
     TILE_STONE     = 24,
+    TILE_SPIKES    = 68,  // harmful to touch
 };
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -171,6 +172,7 @@ static void make_island(void) {
 //
 //   #  solid ground      =  one-way platform (jump up through it, stand on it)
 //   o  coin              P  where the player starts        F  the flag
+//   ^  spikes: touching them sends the player back to the start
 //   .  empty
 //
 // Change the picture, run `make tutorial-maps`, and the level changes.
@@ -192,7 +194,7 @@ static const char* const TOWER[TOWER_H] = {
     "...............................oo...........oo..........o.F.",
     "...................oo.........====.....oo..====.....o.######",
     "........o.o.o.............##.....................o.##.######",
-    "...P......................##....................##.##.######",
+    "...P......................##.....^^.............##.##.######",
     "##################...#################....##################",
     "##################...#################....##################",
 };
@@ -219,6 +221,10 @@ static void make_tower(void) {
                 case '=':
                     tile->id = TILE_PLATFORM;
                     tile->flags = OPX_TILE_ONEWAY;
+                    break;
+                case '^':
+                    tile->id = TILE_SPIKES;
+                    tile->flags = OPX_TILE_HAZARD;
                     break;
                 case 'o': cJSON_AddItemToArray(entities, entity("coin", x, y)); break;
                 case 'P': cJSON_AddItemToArray(entities, entity("player", x, y)); break;

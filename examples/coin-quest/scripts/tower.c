@@ -22,8 +22,9 @@ void tower_step(Game* game, OpxiumEngine* engine, float dt) {
     if (body->justJumped) opx_sound_play(engine->audio, game->jumpSound);
     if (body->justLanded) opx_sound_play(engine->audio, game->landSound);
 
-    // Falling out of the bottom of the map puts the hero back at the start
-    if (opx_platformer_below_map(map, body)) {
+    // Falling out of the bottom of the map, or touching spikes, puts the hero back at the start
+    bool hitSpikes = opx_tilemap_touches_flag(map, body->position, body->halfExtents, OPX_TILE_HAZARD);
+    if (hitSpikes || opx_platformer_below_map(map, body)) {
         *body = opx_platformer_make(game->spawn, body->halfExtents);
         opx_sound_play(engine->audio, game->landSound);
     }

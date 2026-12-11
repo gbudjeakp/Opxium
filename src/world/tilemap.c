@@ -56,6 +56,22 @@ bool opx_tilemap_can_step(const OPXTilemap* map, OPXTileCoord from, OPXTileCoord
     return fabsf((float)b->height - (float)a->height) <= maxStep;
 }
 
+bool opx_tilemap_touches_flag(const OPXTilemap* map, Vec2 position, Vec2 halfExtents, uint8_t flag) {
+    const float eps = 0.001f;
+    int x0 = (int)floorf((position.x - halfExtents.x) / map->tileSize);
+    int x1 = (int)floorf((position.x + halfExtents.x - eps) / map->tileSize);
+    int y0 = (int)floorf((position.y - halfExtents.y) / map->tileSize);
+    int y1 = (int)floorf((position.y + halfExtents.y - eps) / map->tileSize);
+
+    for (int y = y0; y <= y1; y++) {
+        for (int x = x0; x <= x1; x++) {
+            const OPXTile* t = opx_tilemap_at(map, x, y);
+            if (t && (t->flags & flag)) return true;
+        }
+    }
+    return false;
+}
+
 static bool tile_stops_box(const OPXTilemap* map, int x, int y, float groundHeight, float maxStep) {
     const OPXTile* t = opx_tilemap_at(map, x, y);
     if (!t || (t->flags & OPX_TILE_BLOCKED)) return true;

@@ -6,7 +6,9 @@
   var page = body.getAttribute('data-page') || 'index';
 
   var NAV = [
-    { id: 'home', label: 'Home', sym: 'Op' },
+    { id: 'home', label: 'Home', sym: 'Op', skip: true },
+    { group: 'Learn', items: [
+      { id: 'tutorial', label: 'Tutorial', sym: 'Tu', page: 'tutorial.html', skip: true } ] },
     { group: 'Start here', items: [
       { id: 'overview', label: 'Overview', sym: 'Ov' },
       { id: 'getting-started', label: 'Getting started', sym: 'Gs' },
@@ -16,11 +18,14 @@
       { id: 'architecture', label: 'Architecture', sym: 'Ar' },
       { id: 'input', label: 'Input', sym: 'In' },
       { id: 'renderer', label: 'Renderer', sym: 'Rd' },
+      { id: 'sprites', label: 'Sprites and camera', sym: 'Sp' },
       { id: 'ui', label: 'UI (Clay)', sym: 'Ui' },
       { id: 'audio', label: 'Audio', sym: 'Au' },
+      { id: 'scenes', label: 'Assets and scenes', sym: 'As' },
       { id: 'world', label: 'World', sym: 'Wo' },
       { id: 'ecs', label: 'ECS', sym: 'Ec' },
       { id: 'physics', label: 'Physics', sym: 'Ph' },
+      { id: 'gravity', label: 'Gravity modes', sym: 'Gm' },
       { id: 'math', label: 'Math', sym: 'Ma' } ] },
     { group: 'Planning', items: [
       { id: 'roadmap', label: 'Roadmap', sym: 'Rm', page: 'roadmap.html' } ] }
@@ -28,8 +33,8 @@
 
   function link(item) {
     var href = item.page ? item.page : (page === 'index' ? '' : 'index.html') + '#' + item.id;
-    var current = page === 'roadmap' && item.page === 'roadmap.html';
-    return '<a class="nav" data-nav href="' + href + '"' + (current ? ' aria-current="page"' : '') + '>' +
+    var current = item.page === page + '.html';
+    return '<a class="nav" data-nav' + (item.skip ? ' data-skip' : '') + ' href="' + href + '"' + (current ? ' aria-current="page"' : '') + '>' +
       '<span class="sym">' + item.sym + '</span><span class="lbl">' + item.label + '</span></a>';
   }
   var links = NAV.map(function (n) {

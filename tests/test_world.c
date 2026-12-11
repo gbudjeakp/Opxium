@@ -63,6 +63,23 @@ static void test_tilemap_json(void) {
     CHECK(map.tiles == NULL);
 }
 
+static void test_touches_flag(void) {
+    OPXTilemap map;
+    CHECK(opx_tilemap_create(&map, 5, 5, 10.0f));
+    opx_tilemap_at(&map, 2, 3)->flags = OPX_TILE_HAZARD;
+    opx_tilemap_at(&map, 4, 4)->flags = OPX_TILE_BLOCKED;
+
+    // A box fully inside the hazard tile, one touching it only at an edge, and one beside it
+    CHECK(opx_tilemap_touches_flag(&map, vec2(25, 35), vec2(2, 2), OPX_TILE_HAZARD));
+    CHECK(opx_tilemap_touches_flag(&map, vec2(25, 28), vec2(2, 3), OPX_TILE_HAZARD));    // overlaps from above
+    CHECK(!opx_tilemap_touches_flag(&map, vec2(25, 27), vec2(2, 3), OPX_TILE_HAZARD));   // ends exactly on the edge
+    CHECK(!opx_tilemap_touches_flag(&map, vec2(5, 5), vec2(2, 2), OPX_TILE_HAZARD));
+    CHECK(!opx_tilemap_touches_flag(&map, vec2(25, 35), vec2(2, 2), OPX_TILE_BLOCKED)); // a different flag
+    CHECK(opx_tilemap_touches_flag(&map, vec2(45, 45), vec2(2, 2), OPX_TILE_BLOCKED));
+    CHECK(!opx_tilemap_touches_flag(&map, vec2(-30, -30), vec2(2, 2), OPX_TILE_HAZARD)); // outside the map
+    opx_tilemap_destroy(&map);
+}
+
 static void test_move_box(void) {
     // 5x1 corridor: wall at x=3, wall row above and below via out-of-bounds
     OPXTilemap map;
@@ -201,6 +218,7 @@ int main(void) {
     test_fixed_steps();
     test_tilemap_basics();
     test_tilemap_json();
+    test_touches_flag();
     test_move_box();
     test_terrain();
     test_pathfinding();

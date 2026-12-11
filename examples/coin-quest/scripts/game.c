@@ -246,7 +246,7 @@ static void draw_hero(Game* game, OpxiumEngine* engine) {
         Vec2 shadow = opx_camera_world_to_screen(cam, vec3(feet.x, feet.y, ground));
         float w = 10.0f * cam->zoom, h = 4.0f * cam->zoom;
         opx_sprites_rect(&engine->sprites, roundf(shadow.x - w * 0.5f), roundf(shadow.y - h * 0.5f), w, h,
-                         0, 0, 0, 90, OPX_LAYER_OBJECTS, opx_camera_depth(cam, vec3(feet.x, feet.y, ground)) - 0.5f);
+                         0, 0, 0, 130, OPX_LAYER_OBJECTS, opx_camera_depth(cam, vec3(feet.x, feet.y, ground)) - 0.5f);
     }
 
     OPXSpriteDraw d = opx_sprite_frame(game->characters, &game->charSheet, opx_anim_frame(&hero->anim),
