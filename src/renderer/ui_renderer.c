@@ -2,6 +2,7 @@
 #include "../../vendor/stb_truetype.h"
 
 #include "opxium/ui_renderer.h"
+#include "vk_util.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,79 +16,6 @@
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-static void* read_file(const char* path, size_t* outSize) {
-    FILE* f = fopen(path, "rb");
-    if (!f) {
-        fprintf(stderr, "[Opxium UI] Cannot open %s (run from the repo root)\n", path);
-        return NULL;
-    }
-    fseek(f, 0, SEEK_END);
-    long size = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    void* data = malloc((size_t)size);
-    if (data && fread(data, 1, (size_t)size, f) != (size_t)size) {
-        free(data);
-        data = NULL;
-    }
-    fclose(f);
-    if (outSize) *outSize = (size_t)size;
-    return data;
-}
-
-static bool find_memory_type(VkPhysicalDevice phys, uint32_t typeBits, VkMemoryPropertyFlags props,
-                             uint32_t* outIndex) {
-    VkPhysicalDeviceMemoryProperties mem;
-    vkGetPhysicalDeviceMemoryProperties(phys, &mem);
-    for (uint32_t i = 0; i < mem.memoryTypeCount; i++) {
-        if ((typeBits & (1u << i)) && (mem.memoryTypes[i].propertyFlags & props) == props) {
-            *outIndex = i;
-            return true;
-        }
-    }
-    return false;
-}
-
-static bool create_buffer(VkDevice device, VkPhysicalDevice phys, VkDeviceSize size,
-                          VkBufferUsageFlags usage, VkMemoryPropertyFlags props,
-                          VkBuffer* buffer, VkDeviceMemory* memory) {
-    VkBufferCreateInfo info = {0};
-    info.sType       = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
-    info.size        = size;
-    info.usage       = usage;
-    info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-    if (vkCreateBuffer(device, &info, NULL, buffer) != VK_SUCCESS) return false;
-
-    VkMemoryRequirements req;
-    vkGetBufferMemoryRequirements(device, *buffer, &req);
-
-    VkMemoryAllocateInfo alloc = {0};
-    alloc.sType          = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-    alloc.allocationSize = req.size;
-    if (!find_memory_type(phys, req.memoryTypeBits, props, &alloc.memoryTypeIndex)) return false;
-    if (vkAllocateMemory(device, &alloc, NULL, memory) != VK_SUCCESS) return false;
-    vkBindBufferMemory(device, *buffer, *memory, 0);
-    return true;
-}
-
-static VkShaderModule load_shader(VkDevice device, const char* path) {
-    size_t size = 0;
-    uint32_t* code = read_file(path, &size);
-    if (!code) return VK_NULL_HANDLE;
-
-    VkShaderModuleCreateInfo info = {0};
-    info.sType    = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
-    info.codeSize = size;
-    info.pCode    = code;
-
-    VkShaderModule module = VK_NULL_HANDLE;
-    if (vkCreateShaderModule(device, &info, NULL, &module) != VK_SUCCESS) {
-        fprintf(stderr, "[Opxium UI] Failed to create shader module %s\n", path);
-        module = VK_NULL_HANDLE;
-    }
-    free(code);
-    return module;
-}
-
 static float srgb_to_linear(float c255) {
     float c = c255 / 255.0f;
     return c <= 0.04045f ? c / 12.92f : powf((c + 0.055f) / 1.055f, 2.4f);
@@ -98,7 +26,7 @@ static float srgb_to_linear(float c255) {
 static bool create_atlas(OPXUIRenderer* r, VkPhysicalDevice phys, VkQueue queue,
                          VkCommandPool pool, const char* fontPath) {
     size_t ttfSize = 0;
-    unsigned char* ttf = read_file(fontPath, &ttfSize);
+    unsigned char* ttf = opx_vk_read_file(fontPath, &ttfSize);
     if (!ttf) return false;
 
     unsigned char* pixels = calloc(ATLAS_SIZE * ATLAS_SIZE, 1);
@@ -148,7 +76,7 @@ static bool create_atlas(OPXUIRenderer* r, VkPhysicalDevice phys, VkQueue queue,
     VkMemoryAllocateInfo alloc = {0};
     alloc.sType          = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
     alloc.allocationSize = req.size;
-    if (!find_memory_type(phys, req.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+    if (!opx_vk_find_memory_type(phys, req.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
                           &alloc.memoryTypeIndex) ||
         vkAllocateMemory(r->device, &alloc, NULL, &r->atlasMemory) != VK_SUCCESS) {
         free(pixels);
@@ -159,7 +87,7 @@ static bool create_atlas(OPXUIRenderer* r, VkPhysicalDevice phys, VkQueue queue,
     VkBuffer staging = VK_NULL_HANDLE;
     VkDeviceMemory stagingMem = VK_NULL_HANDLE;
     const VkDeviceSize bytes = ATLAS_SIZE * ATLAS_SIZE;
-    if (!create_buffer(r->device, phys, bytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+    if (!opx_vk_create_buffer(r->device, phys, bytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
                        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
                        &staging, &stagingMem)) {
         free(pixels);
@@ -293,8 +221,8 @@ static bool create_pipeline(OPXUIRenderer* r, VkRenderPass renderPass,
     if (vkCreatePipelineLayout(r->device, &plInfo, NULL, &r->pipelineLayout) != VK_SUCCESS)
         return false;
 
-    VkShaderModule vert = load_shader(r->device, vertPath);
-    VkShaderModule frag = load_shader(r->device, fragPath);
+    VkShaderModule vert = opx_vk_load_shader(r->device, vertPath);
+    VkShaderModule frag = opx_vk_load_shader(r->device, fragPath);
     if (!vert || !frag) {
         if (vert) vkDestroyShaderModule(r->device, vert, NULL);
         if (frag) vkDestroyShaderModule(r->device, frag, NULL);
@@ -405,7 +333,7 @@ OpxiumResult opx_uirender_create(OPXUIRenderer* r, VkDevice device, VkPhysicalDe
 
     const VkDeviceSize bufSize = sizeof(OPXUIVertex) * OPX_UI_MAX_VERTICES;
     for (int i = 0; i < OPX_UI_FRAMES_IN_FLIGHT; i++) {
-        if (!create_buffer(device, physicalDevice, bufSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
+        if (!opx_vk_create_buffer(device, physicalDevice, bufSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
                            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
                            &r->vertexBuffers[i], &r->vertexMemory[i]) ||
             vkMapMemory(device, r->vertexMemory[i], 0, bufSize, 0, (void**)&r->mapped[i]) != VK_SUCCESS) {

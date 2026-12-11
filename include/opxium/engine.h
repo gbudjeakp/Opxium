@@ -11,12 +11,17 @@
 #include "ui.h"
 #include "ui_renderer.h"
 #include "clay_ui.h"
+#include "sprite_renderer.h"
+#include "camera.h"
 #include "project.h"
 #include "input.h"
 
 #define MAX_FRAMES_IN_FLIGHT 2
 
 typedef void (*OpxiumUpdateFn)(OpxiumEngine* engine, float dt, void* userData);
+// Called once per frame to submit sprites for drawing (see opx_sprite_draw). Runs after the update
+// callbacks, with engine->camera already sized to the window.
+typedef void (*OpxiumDrawFn)(OpxiumEngine* engine, float dt, void* userData);
 typedef void (*OpxiumUIFn)(OpxiumEngine* engine, const OPXUIInput* input, float dt, void* userData);
 
 // Main engine structure
@@ -57,6 +62,11 @@ struct OpxiumEngine {
     OPXProject       project;
     OPXInput         input;
 
+    // Sprites and the camera that maps world positions to the screen
+    OPXSpriteRenderer sprites;
+    OPXCamera         camera;
+    bool              spritesReady;
+
     // Clay-driven UI + its Vulkan renderer
     OPXUIRenderer    uiRenderer;
     OPXClayUI        clayUi;
@@ -71,6 +81,8 @@ struct OpxiumEngine {
     OpxiumUpdateFn   fixedUpdateFn;
     void*            fixedUpdateUserData;
     float            fixedAccumulator;
+    OpxiumDrawFn     drawFn;
+    void*            drawUserData;
     OpxiumUIFn       uiFn;
     void*            uiUserData;
 
@@ -95,6 +107,9 @@ void opxium_engine_set_fixed_update_callback(OpxiumEngine* engine, OpxiumUpdateF
 // maxSteps). If the frame fell further behind than maxSteps, the backlog is dropped instead of
 // spiralling.
 int opxium_fixed_steps(float* accumulator, float frameDt, float step, int maxSteps);
+
+// Called each frame after the update step; queue sprites here with opx_sprite_draw(&engine->sprites, ...).
+void opxium_engine_set_draw_callback(OpxiumEngine* engine, OpxiumDrawFn fn, void* userData);
 
 // Called each frame between opx_clay_ui_begin/end; declare Clay elements inside it.
 void opxium_engine_set_ui_callback(OpxiumEngine* engine, OpxiumUIFn fn, void* userData);

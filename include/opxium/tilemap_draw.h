@@ -1,0 +1,40 @@
+#ifndef OPXIUM_TILEMAP_DRAW_H
+#define OPXIUM_TILEMAP_DRAW_H
+
+#include "tilemap.h"
+#include "camera.h"
+#include "sprite_renderer.h"
+
+// A texture plus how it is cut into tiles. A tile's `id` is its frame number in the sheet.
+typedef struct {
+    OPXTextureHandle texture;
+    OPXSpriteSheet   sheet;
+} OPXTileset;
+
+typedef struct {
+    int     skipId;     // tile id that is not drawn (for example an "empty" tile); -1 draws all
+    uint8_t sideShade;  // brightness 0..255 of cliff faces under raised tiles (default 150)
+    int     layer;      // sprite layer, OPX_LAYER_GROUND by default
+} OPXTileDrawOptions;
+
+OPXTileDrawOptions opx_tile_draw_options(void);
+
+// Draws every visible tile. What you see depends on cam->projection:
+//   FLAT         a plain grid; tile height is ignored.
+//   TOPDOWN_25D  raised tiles are lifted up the screen and the cliff face below them is drawn
+//                with darker copies of the tile, so height reads as depth.
+//   ISO          tiles are drawn as diamonds. Tile art must be isoTileW pixels wide with the
+//                diamond at the bottom of the image (the part above it is the block's side).
+// Tiles use the same depth values as opx_camera_depth(), so with options.layer set to
+// OPX_LAYER_OBJECTS they sort together with your characters (a tall tile can then hide someone
+// standing behind it). By default tiles are drawn first, under everything.
+// cam->tileSize should equal map->tileSize. Pass NULL options for the defaults.
+void opx_tilemap_draw(OPXSpriteRenderer* r, const OPXTilemap* map, const OPXTileset* tileset,
+                      const OPXCamera* cam, const OPXTileDrawOptions* options);
+
+// Range of tile indices (inclusive) that can be on screen, clamped to the map. Exposed so games
+// can cull their own objects the same way. If nothing is visible, min > max.
+void opx_tilemap_visible_range(const OPXTilemap* map, const OPXCamera* cam,
+                               int* minX, int* minY, int* maxX, int* maxY);
+
+#endif // OPXIUM_TILEMAP_DRAW_H
