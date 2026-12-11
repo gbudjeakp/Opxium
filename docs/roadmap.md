@@ -19,7 +19,7 @@ Target: a **2.5D game**, meaning a 2D tile world drawn with depth cues (layered 
 - Seeded procedural terrain generation
 - Tile collision (box movement with step height) and A* pathfinding
 - Fixed-timestep simulation loop with a fixed-update callback
-- ECS, 3D AABB/sphere collision, math library
+- ECS with engine-run systems (update and fixed-update phases), 3D AABB/sphere collision, math library
 
 ## Planned, in rough order
 
@@ -27,7 +27,7 @@ Target: a **2.5D game**, meaning a 2D tile world drawn with depth cues (layered 
 2. **Input extras:** analog sticks and triggers, runtime rebinding.
 3. **Pathfinding extras:** path smoothing, a request queue, and jump-point search for large maps.
 4. **More generators:** caves and rooms, rivers, biome rules.
-5. **Tile raycasts** (line of sight) and 2D shape colliders for dynamic objects.
+5. **Tile raycasts** (line of sight), 2D shape colliders, and height-aware dynamic bodies that rest on the tilemap surface.
 6. **Swapchain recreation** on resize, and a depth buffer if the camera needs it.
 7. **Scene loading** from `scenes/`, asset loading from `assets/`, and save data.
 

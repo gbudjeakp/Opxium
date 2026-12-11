@@ -11,6 +11,10 @@
 #define DEMO_PATH_MAX   512
 #define DEMO_WALK_SPEED 6.0f // tiles per second
 
+// ECS components
+typedef struct { Vec2 value; } DemoPosition;   // world position (1 unit = 1 tile)
+typedef struct { int nextTile; } DemoFollower; // index of the next tile in DemoState.path
+
 typedef struct {
     OPXSoundHandle   beep;
     float            volume;
@@ -21,8 +25,11 @@ typedef struct {
     OPXTerrainParams terrain;
     OPXTileCoord     path[DEMO_PATH_MAX];
     int              pathLength;
-    int              pathIndex; // next tile the walker is heading to
-    Vec2             walker;    // world position (1 unit = 1 tile)
+
+    OPXWorld*        world;
+    OPXEntity        walker;
+    OPXComponentID   positionId;
+    OPXComponentID   followerId;
 } DemoState;
 
 bool demo_init(DemoState* state, OpxiumEngine* engine);
@@ -34,8 +41,10 @@ void demo_regenerate(DemoState* state);
 // Finds a path from the walker to `goal` and starts walking it
 void demo_walk_to(DemoState* state, OPXTileCoord goal);
 
-// Engine callbacks: input actions (per frame) and walker movement (fixed step)
+Vec2 demo_walker_position(const DemoState* state);
+int  demo_walker_next_tile(const DemoState* state); // index into path of the next tile to visit
+
+// Engine update callback: input actions (once per frame)
 void demo_update(OpxiumEngine* engine, float dt, void* userData);
-void demo_fixed_update(OpxiumEngine* engine, float dt, void* userData);
 
 #endif // DEMO_H

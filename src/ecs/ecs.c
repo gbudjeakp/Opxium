@@ -120,3 +120,32 @@ uint64_t opx_mask(int id0, int id1, int id2, int id3,
         if (ids[i] >= 0) m |= (1ULL << ids[i]);
     return m;
 }
+
+// ── Registered systems ────────────────────────────────────────────────────────
+
+int opx_system_add(OPXWorld* world, OPXSystemPhase phase, uint64_t componentMask,
+                   OPXSystemUpdateFn fn, void* userData) {
+    if (!fn || phase < 0 || phase >= OPX_PHASE_COUNT || world->systemCount >= OPX_MAX_SYSTEMS)
+        return -1;
+
+    int id = (int)world->systemCount++;
+    world->systems[id] = (OPXSystem){fn, userData, componentMask, phase, true};
+    return id;
+}
+
+void opx_system_set_enabled(OPXWorld* world, int systemId, bool enabled) {
+    if (systemId >= 0 && (uint32_t)systemId < world->systemCount)
+        world->systems[systemId].enabled = enabled;
+}
+
+void opx_world_run_systems(OPXWorld* world, OPXSystemPhase phase, float dt) {
+    for (uint32_t s = 0; s < world->systemCount; s++) {
+        const OPXSystem system = world->systems[s];
+        if (!system.enabled || system.phase != phase) continue;
+
+        for (uint32_t e = 0; e < OPX_MAX_ENTITIES; e++) {
+            if (!world->alive[e] || (world->componentMask[e] & system.mask) != system.mask) continue;
+            system.fn(world, e, dt, system.userData);
+        }
+    }
+}

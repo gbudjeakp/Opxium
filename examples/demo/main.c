@@ -30,7 +30,6 @@ int main(void) {
         return EXIT_FAILURE;
     }
     opxium_engine_set_update_callback(&engine, demo_update, &demo);
-    opxium_engine_set_fixed_update_callback(&engine, demo_fixed_update, &demo);
     opxium_engine_set_ui_callback(&engine, hud_draw, &demo);
 
     opxium_engine_run(&engine);

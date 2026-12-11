@@ -36,3 +36,12 @@ The test functions `opx_aabb_vs_aabb`, `opx_sphere_vs_sphere` and `opx_aabb_vs_s
 - No rotation response (angular velocity is stored but not integrated), no friction, no raycasts.
 - Broadphase is quadratic, so it suits a few hundred colliders.
 - Shapes are 3D. For a 2.5D game, characters on the grid should use [tile collision](world#tile-collision) instead, and keep this world for dynamic objects.
+
+## Using it for 2.5D
+
+Short answer: use [tile collision](world#tile-collision) for anything that walks on the grid, and treat this world as a general 3D toolbox, not the 2.5D solution. It does not understand tilemaps yet.
+
+- **Axes do not line up.** Gravity is `-9.81` on Y (Y is up here), but the tilemap uses X and Y as the ground plane with Y pointing down the screen, and height is a separate per-tile value. If you use both, pick a mapping yourself, for example physics X to tile X, physics Z to tile Y, and physics Y to height, and set `world->gravity` accordingly.
+- **No terrain contact.** Bodies do not collide with tile heights or blocked tiles. A falling body would pass through the ground unless you add static colliders for it.
+- **Good fits today:** trigger volumes (pickups, damage zones), sphere projectiles and simple dynamic props, where you supply the ground yourself.
+- **Planned:** height-aware dynamic bodies that rest on the tilemap surface and stop at blocked tiles. Until then, characters and AI should use `opx_tilemap_move_box`.

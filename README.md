@@ -55,7 +55,7 @@ sudo dnf install glfw-devel vulkan-devel glslc
 
 ```bash
 make          # engine library, shaders and the demo project
-make run      # build and run the demo (examples/demo)
+make demo     # build and run the demo (examples/demo); `make run` does the same
 make release  # optimized build
 make test     # unit tests
 make clean

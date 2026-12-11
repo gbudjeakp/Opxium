@@ -325,11 +325,13 @@ void opxium_engine_run(OpxiumEngine* engine) {
         engine->lastFrameTime = now;
 
         if (engine->updateFn) engine->updateFn(engine, engine->deltaTime, engine->updateUserData);
+        opx_world_run_systems(&engine->ecs, OPX_PHASE_UPDATE, engine->deltaTime);
 
         const float step = engine->config.fixedTimestep > 0.0f ? engine->config.fixedTimestep : 1.0f / 60.0f;
         int steps = opxium_fixed_steps(&engine->fixedAccumulator, engine->deltaTime, step, OPX_MAX_FIXED_STEPS);
         for (int i = 0; i < steps; i++) {
             if (engine->fixedUpdateFn) engine->fixedUpdateFn(engine, step, engine->fixedUpdateUserData);
+            opx_world_run_systems(&engine->ecs, OPX_PHASE_FIXED_UPDATE, step);
             opx_physics_step(&engine->physics, step);
         }
         draw_frame(engine);
