@@ -1,6 +1,9 @@
 # Opxium Game Engine
 
 A lightweight Vulkan-based game engine written in C.
+<img width="1384" height="794" alt="Screenshot 2026-12-10 at 7 45 12 PM" src="https://github.com/user-attachments/assets/6b7887db-e981-4455-99b6-ea6580093be8" />
+
+
 
 ## Features
 
