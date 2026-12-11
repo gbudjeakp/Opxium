@@ -7,7 +7,7 @@
 <meta name="description" content="Opxium is a lightweight Vulkan game engine written in C, built for tile-based 2.5D games.">
 <style>
 :root { --bg:#0d0f17; --panel:#151927; --line:#262c42; --text:#e6e9f5; --muted:#9aa3c0;
-        --accent:#7aa2ff; --accent2:#b78cff; --side:268px; }
+        --accent:#7aa2ff; --accent2:#b78cff; }
 * { box-sizing:border-box; }
 html { scroll-behavior:smooth; scroll-padding-top:72px; }
 body { margin:0; background:var(--bg); color:var(--text);
@@ -16,23 +16,17 @@ a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:under
 code,pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
 .skip { position:absolute; left:-999px; } .skip:focus { left:8px; top:8px; background:var(--panel); padding:8px; z-index:99; }
 
-.sidebar { position:fixed; inset:0 auto 0 0; width:var(--side); overflow-y:auto; padding:24px 18px;
-           background:#0a0c13; border-right:1px solid var(--line); z-index:20; }
-.brand { display:block; font-weight:800; font-size:21px; letter-spacing:.5px; color:var(--text); margin:0 8px 22px; }
+.topnav { position:sticky; top:0; z-index:20; backdrop-filter:blur(10px); background:rgba(13,15,23,.85); border-bottom:1px solid var(--line); }
+.topnav .wrap { display:flex; align-items:center; justify-content:space-between; max-width:1080px; margin:0 auto; padding:0 24px; height:60px; }
+.brand { font-weight:800; font-size:20px; letter-spacing:.5px; color:var(--text); }
 .brand span { color:var(--accent); } .brand:hover { text-decoration:none; }
-.sidebar a.nav { display:block; padding:6px 10px; margin:1px 0; border-radius:6px; color:var(--muted); font-size:14.5px; }
-.sidebar a.nav:hover { color:var(--text); background:var(--panel); text-decoration:none; }
-.sidebar a.nav.active { color:var(--text); background:var(--panel); box-shadow:inset 2px 0 var(--accent); }
-.sidebar .group { margin:18px 10px 6px; font-size:11.5px; letter-spacing:1.4px; text-transform:uppercase; color:#5d6685; }
-.sidebar .ext { margin-top:22px; padding-top:14px; border-top:1px solid var(--line); }
+.topnav ul { display:flex; gap:24px; list-style:none; margin:0; padding:0; }
+.topnav li a { color:var(--muted); font-size:15px; } .topnav li a:hover { color:var(--text); text-decoration:none; }
 
-.topbar { display:none; position:sticky; top:0; z-index:15; align-items:center; gap:12px; height:52px; padding:0 16px;
-          background:rgba(13,15,23,.92); backdrop-filter:blur(8px); border-bottom:1px solid var(--line); }
-.topbar button { background:none; border:1px solid var(--line); color:var(--text); border-radius:8px; padding:5px 10px; font-size:18px; cursor:pointer; }
-.overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:18; }
-
-main { margin-left:var(--side); }
-article { max-width:860px; margin:0 auto; padding:0 36px; }
+main { margin:0; }
+article { max-width:900px; margin:0 auto; padding:0 24px; }
+.home-wrap { background:radial-gradient(ellipse at 50% -10%, rgba(122,162,255,.22), transparent 60%); }
+.back { display:inline-block; margin-top:28px; font-size:14px; color:var(--muted); }
 section.page { padding:64px 0 40px; border-bottom:1px solid var(--line); }
 section.page:first-child { padding-top:40px; }
 h1 { font-size:36px; line-height:1.15; margin:0 0 20px; letter-spacing:-.5px; }
@@ -76,40 +70,34 @@ a.card:hover { border-color:var(--accent); transform:translateY(-2px); text-deco
 .card h3 { margin:0 0 6px; font-size:16.5px; } .card p { margin:0; color:var(--muted); font-size:14.5px; }
 .split { display:grid; grid-template-columns:1.2fr 1fr; gap:16px; align-items:start; } .split pre { margin:0; }
 
-@media (max-width:900px) {
-  .sidebar { transform:translateX(-100%); transition:transform .2s; }
-  body.nav-open .sidebar { transform:none; } body.nav-open .overlay { display:block; }
-  main { margin-left:0; } .topbar { display:flex; } article { padding:0 20px; } .split { grid-template-columns:1fr; }
+@media (max-width:800px) {
+  .topnav li:not(:last-child) { display:none; } .split { grid-template-columns:1fr; } article { padding:0 18px; }
 }
+.docs-index { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; margin:20px 0; }
+.docs-index a { display:block; padding:12px 16px; border:1px solid var(--line); border-radius:10px; background:var(--panel); color:var(--text); font-size:15px; }
+.docs-index a:hover { border-color:var(--accent); text-decoration:none; }
+.docs-index small { display:block; color:var(--muted); font-size:13px; }
+footer { padding:36px 0; color:var(--muted); font-size:14px; text-align:center; }
 </style>
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
-<div class="topbar"><button id="menuBtn" aria-label="Open navigation" aria-expanded="false">☰</button><strong>Opxium</strong></div>
-<div class="overlay" id="overlay"></div>
-<nav class="sidebar" id="sidebar" aria-label="Documentation">
-  <a class="brand" href="#home">OP<span>X</span>IUM</a>
-  <a class="nav" href="#home">Home</a>
-  <a class="nav" href="#overview">Overview</a>
-  <a class="nav" href="#getting-started">Getting started</a>
-  <a class="nav" href="#how-it-works">How Opxium works</a>
-  <a class="nav" href="#project-structure">Project structure</a>
-  <a class="nav" href="#architecture">Architecture</a>
-  <a class="nav" href="#input">Input</a>
-  <a class="nav" href="#renderer">Renderer</a>
-  <a class="nav" href="#ui">UI (Clay)</a>
-  <a class="nav" href="#audio">Audio</a>
-  <a class="nav" href="#world">World (tilemap, terrain, pathfinding)</a>
-  <a class="nav" href="#ecs">ECS</a>
-  <a class="nav" href="#physics">Physics and collision</a>
-  <a class="nav" href="#math">Math</a>
-  <a class="nav" href="#roadmap">Roadmap (2.5D)</a>
-  <div class="ext">
-    <a class="nav" href="https://github.com/gbudjeakp/Opxium">GitHub ↗</a>
+<nav class="topnav" aria-label="Main">
+  <div class="wrap">
+    <a class="brand" href="#home">OP<span>X</span>IUM</a>
+    <ul>
+      <li><a href="#home-features">Features</a></li>
+      <li><a href="#getting-started">Quick start</a></li>
+      <li><a href="#how-it-works">How it works</a></li>
+      <li><a href="#project-structure">Project layout</a></li>
+      <li><a href="#docs-index">Docs</a></li>
+      <li><a href="#roadmap">Roadmap</a></li>
+      <li><a href="https://github.com/gbudjeakp/Opxium">GitHub</a></li>
+    </ul>
   </div>
 </nav>
 <main id="content"><article>
-<section class="page" id="home">
+<section class="page home-wrap" id="home">
 <div class="hero">
   <div class="tag">Open source · C11 · Vulkan · MIT</div>
   <h1 class="hero-title">A small engine for <em>2.5D games</em></h1>
@@ -181,6 +169,25 @@ opxium_engine_run(&amp;engine);</code></pre>
 </div>
 <p><a href="#project-structure">Project structure →</a></p>
 
+<h2 class="home-h" id="docs-index">Documentation</h2>
+<p class="sub">Start with <a href="#how-it-works">How Opxium works</a>, then dip into whichever page you need.</p>
+<div class="docs-index">
+  <a href="#overview">Overview<small>What exists and what does not</small></a>
+  <a href="#getting-started">Getting started<small>Install, build, run</small></a>
+  <a href="#how-it-works">How Opxium works<small>How the pieces connect, plus a full small game</small></a>
+  <a href="#project-structure">Project structure<small>Folders every game has</small></a>
+  <a href="#architecture">Architecture<small>Startup, main loop, shutdown</small></a>
+  <a href="#input">Input<small>Action maps and controls.json</small></a>
+  <a href="#renderer">Renderer<small>Vulkan core and the 2D UI renderer</small></a>
+  <a href="#ui">UI (Clay)<small>Layouts in ui/</small></a>
+  <a href="#audio">Audio<small>Sounds, music, generated tones</small></a>
+  <a href="#world">World<small>Tilemap, terrain, collision, A*</small></a>
+  <a href="#ecs">ECS<small>Entities, components, systems</small></a>
+  <a href="#physics">Physics and collision<small>3D bodies and colliders</small></a>
+  <a href="#math">Math<small>Vectors, quaternions, matrices</small></a>
+  <a href="#roadmap">Roadmap<small>What is done and what is next</small></a>
+</div>
+
 </section>
 <section class="page" id="overview-section">
 <h1 id="overview">Opxium</h1>
@@ -239,7 +246,7 @@ opxium_engine_run(&amp;engine);</code></pre>
 <li><a href="#getting-started">Getting started</a>: install dependencies, build, run.</li>
 <li><a href="#project-structure">Project structure</a>: the folder layout every game follows, and how to create one.</li>
 <li><a href="#architecture">Architecture</a>: how init, the main loop and shutdown fit together.</li>
-<li>Subsystem pages in the sidebar.</li>
+<li>The <a href="#docs-index">documentation index</a> for each subsystem.</li>
 </ol>
 </section>
 <section class="page" id="getting-started-section">
@@ -1335,25 +1342,17 @@ opx_world_each(&amp;engine-&gt;ecs, opx_mask(POS, -1, -1, -1, -1, -1, -1, -1), c
 </table></div>
 </section>
 </article></main>
+<footer>Opxium is MIT licensed · <a href="https://github.com/gbudjeakp/Opxium">GitHub</a> · <a href="#docs-index">Documentation index</a></footer>
 <script>
 (function () {
-  var body = document.body, btn = document.getElementById('menuBtn');
-  function setNav(open) {
-    body.classList.toggle('nav-open', open);
-    btn.setAttribute('aria-expanded', String(open));
-    btn.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
-  }
-  btn.addEventListener('click', function () { setNav(!body.classList.contains('nav-open')); });
-  document.getElementById('overlay').addEventListener('click', function () { setNav(false); });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setNav(false); });
-  document.querySelectorAll('.sidebar a').forEach(function (a) { a.addEventListener('click', function () { setNav(false); }); });
-
+  // Heading anchors
   document.querySelectorAll('section.page h1[id], section.page h2[id], section.page h3[id]').forEach(function (h) {
     var a = document.createElement('a');
     a.className = 'anchor'; a.href = '#' + h.id; a.setAttribute('aria-label', 'Link to this section'); a.textContent = '#';
     h.appendChild(a);
   });
 
+  // Copy buttons
   document.querySelectorAll('pre:not(.plain)').forEach(function (pre) {
     var b = document.createElement('button');
     b.className = 'copy'; b.type = 'button'; b.textContent = 'Copy';
@@ -1366,21 +1365,13 @@ opx_world_each(&amp;engine-&gt;ecs, opx_mask(POS, -1, -1, -1, -1, -1, -1, -1), c
     pre.appendChild(b);
   });
 
-  var links = {};
-  document.querySelectorAll('.sidebar a.nav').forEach(function (a) { links[a.getAttribute('href')] = a; });
-  var current = null;
-  function activate(id) {
-    var link = links['#' + id]; if (!link || link === current) return;
-    if (current) current.classList.remove('active');
-    link.classList.add('active'); current = link;
-  }
-  if ('IntersectionObserver' in window) {
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (e) { if (e.isIntersecting) activate(e.target.id.replace(/-section$/, '')); });
-    }, { rootMargin: '-10% 0px -80% 0px' });
-    document.querySelectorAll('section.page').forEach(function (s) { io.observe(s); });
-  }
-  activate('home');
+  // Link back to the docs index at the end of every page
+  document.querySelectorAll('section.page').forEach(function (s) {
+    if (s.id === 'home') return;
+    var a = document.createElement('a');
+    a.className = 'back'; a.href = '#docs-index'; a.textContent = '↑ All documentation';
+    s.appendChild(a);
+  });
 })();
 </script>
 </body>
