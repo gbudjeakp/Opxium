@@ -540,7 +540,8 @@ int main(void) {
         velocity += gravity * dt;
         height   += velocity * dt;
         steps++;
-        printf("step %2d: height %5.2f\n", steps, height);
+        // Below the ground the hero has landed: show 0 (and avoid printing a tiny -0.00)
+        printf("step %2d: height %5.2f\n", steps, height &gt; 0.0f ? height : 0.0f);
     } while (height &gt; 0.0f);
     printf("the jump took %d steps (%.1f seconds)\n", steps, steps * dt);
 
@@ -581,7 +582,7 @@ step  5: height  1.20
 step  6: height  1.08
 step  7: height  0.84
 step  8: height  0.48
-step  9: height -0.00
+step  9: height  0.00
 the jump took 9 steps (0.9 seconds)
 a 50 ms frame runs 2 fixed steps
 </code></pre>

@@ -54,7 +54,8 @@ int main(void) {
         velocity += gravity * dt;
         height   += velocity * dt;
         steps++;
-        printf("step %2d: height %5.2f\n", steps, height);
+        // Below the ground the hero has landed: show 0 (and avoid printing a tiny -0.00)
+        printf("step %2d: height %5.2f\n", steps, height > 0.0f ? height : 0.0f);
     } while (height > 0.0f);
     printf("the jump took %d steps (%.1f seconds)\n", steps, steps * dt);
 
