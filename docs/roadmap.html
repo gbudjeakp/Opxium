@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Roadmap | Opxium</title>
+<meta name="description" content="What Opxium has built and what is planned next on the way to a 2.5D game, shown as an isometric production line.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2330d5c3'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='Arial Black,Arial' font-weight='900' font-size='24' fill='%2310201e'%3EOpx%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="fonts/black-ops-one.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+// Applies a saved theme before first paint (the switch itself lives in theme.js)
+(function () {
+  try { var t = localStorage.getItem('opx-theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
+})();
+</script>
+<link rel="stylesheet" href="theme.css">
+<style>
+main { margin:0; }
+article { max-width:880px; margin:0 auto; padding:40px 32px 24px; }
+h1 { font:400 clamp(34px,5.4vw,52px)/1.04 var(--combat); letter-spacing:.005em; margin:0 0 14px; }
+h2 { font:400 26px/1.15 var(--combat); letter-spacing:.005em; margin:0; }
+code { background:var(--tile); box-shadow:inset 0 0 0 1px var(--rule); border-radius:5px; padding:1px 6px; font-size:.82em; }
+.lead { font-size:19px; line-height:1.55; color:var(--muted); max-width:38em; margin:0 0 22px; }
+
+/* The factory */
+.factory { margin:0 0 18px; border-radius:18px; background:var(--tile); box-shadow:inset 0 0 0 1px var(--rule), var(--shadow); overflow:hidden; }
+.factory-svg { display:block; width:100%; height:auto; }
+.factory figcaption { padding:4px 18px 14px; font:italic 15px/1.45 var(--text); color:var(--muted); }
+.factory-svg polygon { fill:var(--c); stroke:var(--c); stroke-width:.6; stroke-linejoin:round; }
+.plate-t { --c:var(--paper); } .plate-l { --c:var(--rule); } .plate-r { --c:color-mix(in srgb, var(--rule) 72%, var(--ink) 28%); }
+.belt-t { --c:var(--rule); } .belt-l { --c:color-mix(in srgb, var(--rule) 70%, var(--ink) 30%); } .belt-r { --c:color-mix(in srgb, var(--rule) 55%, var(--ink) 45%); }
+.built-t { --c:#3fdccb; } .built-l { --c:#26aa9c; } .built-r { --c:#1b8479; }
+.built2-t { --c:#8aeee3; } .built2-l { --c:#37bfb0; } .built2-r { --c:#2a9b8f; }
+.next-t { --c:var(--ink); } .next-l { --c:color-mix(in srgb, var(--ink) 78%, var(--paper)); } .next-r { --c:color-mix(in srgb, var(--ink) 58%, var(--paper)); }
+.next2-t { --c:var(--hi); } .next2-l { --c:#26aa9c; } .next2-r { --c:#1b8479; }
+.factory-svg .wire { fill:var(--paper); fill-opacity:.45; stroke:var(--muted); stroke-width:1.3; stroke-dasharray:5 5; stroke-linejoin:round; }
+.factory-svg line { fill:none; stroke-linecap:round; }
+.factory-svg .flow { stroke:var(--hi); stroke-width:2.4; stroke-dasharray:7 9; animation:belt .7s linear infinite; }
+.factory-svg .idle { stroke:var(--muted); stroke-width:1.8; stroke-dasharray:1 8; }
+@keyframes belt { to { stroke-dashoffset:-16; } }
+.factory-svg text { font-family:var(--combat); font-weight:400; letter-spacing:.02em; }
+.factory-svg .lane { fill:var(--muted); font-family:var(--display); font-weight:700; }
+.sym-built { fill:#0b1f1d; } .sym-next { fill:var(--hi); } .sym-planned { fill:var(--muted); }
+
+/* Totals */
+.stats { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:0 0 6px; }
+.stat { display:flex; align-items:baseline; gap:10px; padding:10px 16px; border-radius:14px; font:700 15px var(--display); }
+.stat b { font:400 36px/1 var(--combat); }
+.stat.built { background:var(--tint); box-shadow:inset 0 0 0 1px var(--rule); }
+.stat.next { background:var(--ink); color:var(--paper); }
+.stat.planned { background:var(--tile); box-shadow:inset 0 0 0 1px var(--rule); color:var(--muted); }
+
+/* Lanes of station tiles */
+.lane { margin:38px 0 0; }
+.lane-head { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 14px; margin-bottom:14px; }
+.lane-head p { margin:0; color:var(--muted); font:italic 16px var(--text); }
+.line-no { padding:2px 10px; border-radius:999px; background:var(--tint); box-shadow:inset 0 0 0 1px var(--rule); font:700 12px var(--display); align-self:center; }
+.line { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(var(--n),minmax(0,1fr)); gap:30px; }
+.st { position:relative; display:flex; flex-direction:column; padding:10px 12px 12px; border-radius:14px; min-height:196px; }
+.st i { font:700 12px var(--display); font-style:normal; color:var(--muted); }
+.st b { margin-top:6px; font:400 34px/1 var(--combat); letter-spacing:.01em; }
+.st h3 { margin:6px 0 4px; font:800 15.5px/1.2 var(--display); font-stretch:104%; }
+.st p { margin:0; font:13.5px/1.4 var(--text); color:var(--muted); }
+.state { margin-top:auto; padding-top:10px; }
+.state span { display:inline-block; padding:2px 10px; border-radius:999px; font:700 12px var(--display); }
+.st.built { background:var(--tint); box-shadow:inset 0 0 0 1px var(--rule); }
+.st.built .state span { background:var(--paper); color:var(--ink); }
+.st.next { background:var(--ink); color:var(--paper); box-shadow:var(--shadow); }
+.st.next i { color:var(--paper); opacity:.7; } .st.next b { color:var(--hi); } .st.next p { color:var(--paper); opacity:.82; }
+.st.next .state span { background:var(--hi); color:var(--onhi); }
+.st.planned { background:transparent; box-shadow:inset 0 0 0 1px var(--rule); }
+.st.planned b { color:var(--muted); }
+.st.planned .state span { background:var(--tile); color:var(--muted); }
+
+/* Belts between stations: solid and lit up to the last built one, dotted after */
+.st + .st::before { content:""; position:absolute; left:-30px; top:50%; width:30px; border-top:3px solid var(--hi); }
+.st.next::before, .st.planned::before { border-top:3px dotted var(--muted) !important; }
+
+.goal { margin:36px 0 0; padding:16px 20px; border-radius:16px; background:var(--hi); color:var(--onhi); }
+.goal h2 { margin-bottom:6px; } .goal p { margin:0; font-size:17px; color:var(--onhi); max-width:44em; }
+.stand { margin:36px 0 0; }
+.stand .table-wrap { margin-top:12px; border-radius:12px; box-shadow:inset 0 0 0 1px var(--rule); overflow-x:auto; }
+.stand table { border-collapse:collapse; width:100%; font-size:15px; }
+.stand th, .stand td { text-align:left; padding:10px 14px; border-bottom:1px solid var(--rule); vertical-align:top; }
+.stand th { background:var(--tile); font:700 14px var(--display); } .stand tr:last-child td { border-bottom:0; }
+
+@media (max-width:900px) { article { padding:28px 18px 16px; } }
+@media (max-width:760px) {
+  .stats { grid-template-columns:1fr; }
+  .line { grid-template-columns:1fr 1fr; gap:10px; }
+  .st + .st::before { display:none; }
+}
+@media (prefers-reduced-motion: reduce) { .factory-svg .flow { animation:none; } }
+</style>
+</head>
+<body data-page="roadmap">
+<a class="skip" href="#content">Skip to content</a>
+<script src="theme.js"></script>
+<main id="content"><article>
+  <h1>Roadmap</h1>
+  <p class="lead">The target is a 2.5D game: a 2D tile world drawn with depth cues, such as layered sprites, height and an isometric or perspective camera, instead of full 3D meshes. Below, the engine is a factory with five production lines. Each machine is one piece of the engine.</p>
+
+  <figure class="factory">
+<!-- factory-art:start -->
+<svg class="factory-svg" viewBox="-760 -105 1493 831" role="img" aria-labelledby="factory-title factory-desc">
+<title id="factory-title">The Opxium production line</title>
+<desc id="factory-desc">An isometric factory with five conveyor lanes: rendering, map, movement, simulation and game plumbing. Solid machines are built, the tall dark one (the sprite renderer) is next, and outlined machines are planned. All lanes feed an outlined output block marked 2.5D.</desc>
+<polygon class="plate-l" points="-743.6,345.4 -35.2,699.6 -35.2,710.6 -743.6,356.4"/>
+<polygon class="plate-r" points="717.2,323.4 -35.2,699.6 -35.2,710.6 717.2,334.4"/>
+<polygon class="plate-t" points="8.8,-30.8 717.2,323.4 -35.2,699.6 -743.6,345.4"/>
+<text class="lane" transform="translate(-19.8 18.7) matrix(22 11 -22 11 0 0)" font-size="0.5" text-anchor="start" dominant-baseline="central">Line 1</text>
+<polygon class="belt-l" points="79.2,72 565.4,315.1 565.4,320.1 79.2,77"/>
+<polygon class="belt-r" points="583,306.3 565.4,315.1 565.4,320.1 583,311.3"/>
+<polygon class="belt-t" points="96.8,63.2 583,306.3 565.4,315.1 79.2,72"/>
+<line class="flow" x1="88" y1="67.6" x2="264" y2="155.6"/>
+<line class="idle" x1="264" y1="155.6" x2="574.2" y2="310.7"/>
+<polygon class="built-l" points="79.2,66.8 136.4,95.4 136.4,120.4 79.2,91.8"/>
+<polygon class="built-r" points="193.6,66.8 136.4,95.4 136.4,120.4 193.6,91.8"/>
+<polygon class="built-t" points="136.4,38.2 193.6,66.8 136.4,95.4 79.2,66.8"/>
+<polygon class="built2-l" points="117.7,44.1 135.3,52.8 135.3,61.8 117.7,53.1"/>
+<polygon class="built2-r" points="152.9,44 135.3,52.8 135.3,61.8 152.9,53"/>
+<polygon class="built2-t" points="135.3,35.3 152.9,44 135.3,52.8 117.7,44.1"/>
+<text class="sym-built" transform="translate(136.4 74.8) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Vk</text>
+<polygon class="built-l" points="178.2,116.3 235.4,144.9 235.4,169.9 178.2,141.3"/>
+<polygon class="built-r" points="292.6,116.3 235.4,144.9 235.4,169.9 292.6,141.3"/>
+<polygon class="built-t" points="235.4,87.7 292.6,116.3 235.4,144.9 178.2,116.3"/>
+<polygon class="built2-l" points="229.9,100.1 247.5,108.9 247.5,117.9 229.9,109.1"/>
+<polygon class="built2-r" points="265.1,100.2 247.5,108.9 247.5,117.9 265.1,109.2"/>
+<polygon class="built2-t" points="247.5,91.3 265.1,100.2 247.5,108.9 229.9,100.1"/>
+<text class="sym-built" transform="translate(235.4 124.3) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Ui</text>
+<polygon class="next-l" points="277.2,139.8 334.4,168.4 334.4,219.4 277.2,190.8"/>
+<polygon class="next-r" points="391.6,139.8 334.4,168.4 334.4,219.4 391.6,190.8"/>
+<polygon class="next-t" points="334.4,111.2 391.6,139.8 334.4,168.4 277.2,139.8"/>
+<polygon class="next2-l" points="322.3,120.4 339.9,129.2 339.9,138.2 322.3,129.4"/>
+<polygon class="next2-r" points="357.5,120.4 339.9,129.2 339.9,138.2 357.5,129.4"/>
+<polygon class="next2-t" points="339.9,111.6 357.5,120.4 339.9,129.2 322.3,120.4"/>
+<text class="sym-next" transform="translate(334.4 147.8) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Sp</text>
+<polygon class="wire" points="376.2,215.3 433.4,243.9 433.4,268.9 376.2,240.3"/>
+<polygon class="wire" points="490.6,215.3 433.4,243.9 433.4,268.9 490.6,240.3"/>
+<polygon class="wire" points="433.4,186.7 490.6,215.3 433.4,243.9 376.2,215.3"/>
+<text class="sym-planned" transform="translate(433.4 215.3) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Rz</text>
+<text class="lane" transform="translate(-151.8 84.7) matrix(22 11 -22 11 0 0)" font-size="0.5" text-anchor="start" dominant-baseline="central">Line 2</text>
+<polygon class="belt-l" points="-52.8,138 433.4,381.1 433.4,386.1 -52.8,143"/>
+<polygon class="belt-r" points="451,372.3 433.4,381.1 433.4,386.1 451,377.3"/>
+<polygon class="belt-t" points="-35.2,129.2 451,372.3 433.4,381.1 -52.8,138"/>
+<line class="flow" x1="-44" y1="133.6" x2="132" y2="221.6"/>
+<line class="idle" x1="132" y1="221.6" x2="442.2" y2="376.7"/>
+<polygon class="built-l" points="-52.8,132.8 4.4,161.4 4.4,186.4 -52.8,157.8"/>
+<polygon class="built-r" points="61.6,132.8 4.4,161.4 4.4,186.4 61.6,157.8"/>
+<polygon class="built-t" points="4.4,104.2 61.6,132.8 4.4,161.4 -52.8,132.8"/>
+<polygon class="built2-l" points="-14.3,110.1 3.3,118.8 3.3,127.8 -14.3,119.1"/>
+<polygon class="built2-r" points="20.9,110.1 3.3,118.8 3.3,127.8 20.9,119.1"/>
+<polygon class="built2-t" points="3.3,101.3 20.9,110.1 3.3,118.8 -14.3,110.1"/>
+<text class="sym-built" transform="translate(4.4 140.8) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Tm</text>
+<polygon class="built-l" points="46.2,182.3 103.4,210.9 103.4,235.9 46.2,207.3"/>
+<polygon class="built-r" points="160.6,182.3 103.4,210.9 103.4,235.9 160.6,207.3"/>
+<polygon class="built-t" points="103.4,153.7 160.6,182.3 103.4,210.9 46.2,182.3"/>
+<polygon class="built2-l" points="97.9,166.1 115.5,174.9 115.5,183.9 97.9,175.1"/>
+<polygon class="built2-r" points="133.1,166.1 115.5,174.9 115.5,183.9 133.1,175.1"/>
+<polygon class="built2-t" points="115.5,157.3 133.1,166.1 115.5,174.9 97.9,166.1"/>
+<text class="sym-built" transform="translate(103.4 190.3) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Tg</text>
+<polygon class="wire" points="145.2,231.8 202.4,260.4 202.4,285.4 145.2,256.8"/>
+<polygon class="wire" points="259.6,231.8 202.4,260.4 202.4,285.4 259.6,256.8"/>
+<polygon class="wire" points="202.4,203.2 259.6,231.8 202.4,260.4 145.2,231.8"/>
+<text class="sym-planned" transform="translate(202.4 231.8) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Mg</text>
+<text class="lane" transform="translate(-283.8 150.7) matrix(22 11 -22 11 0 0)" font-size="0.5" text-anchor="start" dominant-baseline="central">Line 3</text>
+<polygon class="belt-l" points="-184.8,204 301.4,447.1 301.4,452.1 -184.8,209"/>
+<polygon class="belt-r" points="319,438.3 301.4,447.1 301.4,452.1 319,443.3"/>
+<polygon class="belt-t" points="-167.2,195.2 319,438.3 301.4,447.1 -184.8,204"/>
+<line class="flow" x1="-176" y1="199.6" x2="0" y2="287.6"/>
+<line class="idle" x1="0" y1="287.6" x2="310.2" y2="442.7"/>
+<polygon class="built-l" points="-184.8,198.8 -127.6,227.4 -127.6,252.4 -184.8,223.8"/>
+<polygon class="built-r" points="-70.4,198.8 -127.6,227.4 -127.6,252.4 -70.4,223.8"/>
+<polygon class="built-t" points="-127.6,170.2 -70.4,198.8 -127.6,227.4 -184.8,198.8"/>
+<polygon class="built2-l" points="-146.3,176.1 -128.7,184.9 -128.7,193.9 -146.3,185.1"/>
+<polygon class="built2-r" points="-111.1,176.1 -128.7,184.9 -128.7,193.9 -111.1,185.1"/>
+<polygon class="built2-t" points="-128.7,167.3 -111.1,176.1 -128.7,184.9 -146.3,176.1"/>
+<text class="sym-built" transform="translate(-127.6 206.8) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Tc</text>
+<polygon class="built-l" points="-85.8,248.3 -28.6,276.9 -28.6,301.9 -85.8,273.3"/>
+<polygon class="built-r" points="28.6,248.3 -28.6,276.9 -28.6,301.9 28.6,273.3"/>
+<polygon class="built-t" points="-28.6,219.7 28.6,248.3 -28.6,276.9 -85.8,248.3"/>
+<polygon class="built2-l" points="-34.1,232.1 -16.5,240.9 -16.5,249.9 -34.1,241.1"/>
+<polygon class="built2-r" points="1.1,232.1 -16.5,240.9 -16.5,249.9 1.1,241.1"/>
+<polygon class="built2-t" points="-16.5,223.4 1.1,232.1 -16.5,240.9 -34.1,232.1"/>
+<text class="sym-built" transform="translate(-28.6 256.3) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Pf</text>
+<polygon class="wire" points="13.2,297.8 70.4,326.4 70.4,351.4 13.2,322.8"/>
+<polygon class="wire" points="127.6,297.8 70.4,326.4 70.4,351.4 127.6,322.8"/>
+<polygon class="wire" points="70.4,269.2 127.6,297.8 70.4,326.4 13.2,297.8"/>
+<text class="sym-planned" transform="translate(70.4 297.8) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Px</text>
+<polygon class="wire" points="112.2,347.3 169.4,375.9 169.4,400.9 112.2,372.3"/>
+<polygon class="wire" points="226.6,347.3 169.4,375.9 169.4,400.9 226.6,372.3"/>
+<polygon class="wire" points="169.4,318.7 226.6,347.3 169.4,375.9 112.2,347.3"/>
+<text class="sym-planned" transform="translate(169.4 347.3) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Rc</text>
+<text class="lane" transform="translate(-415.8 216.7) matrix(22 11 -22 11 0 0)" font-size="0.5" text-anchor="start" dominant-baseline="central">Line 4</text>
+<polygon class="belt-l" points="-316.8,270 169.4,513.1 169.4,518.1 -316.8,275"/>
+<polygon class="belt-r" points="187,504.3 169.4,513.1 169.4,518.1 187,509.3"/>
+<polygon class="belt-t" points="-299.2,261.2 187,504.3 169.4,513.1 -316.8,270"/>
+<line class="flow" x1="-308" y1="265.6" x2="-33" y2="403.1"/>
+<line class="idle" x1="-33" y1="403.1" x2="178.2" y2="508.7"/>
+<polygon class="built-l" points="-316.8,264.8 -259.6,293.4 -259.6,318.4 -316.8,289.8"/>
+<polygon class="built-r" points="-202.4,264.8 -259.6,293.4 -259.6,318.4 -202.4,289.8"/>
+<polygon class="built-t" points="-259.6,236.2 -202.4,264.8 -259.6,293.4 -316.8,264.8"/>
+<polygon class="built2-l" points="-278.3,242.1 -260.7,250.9 -260.7,259.9 -278.3,251.1"/>
+<polygon class="built2-r" points="-243.1,242.1 -260.7,250.9 -260.7,259.9 -243.1,251.1"/>
+<polygon class="built2-t" points="-260.7,233.3 -243.1,242.1 -260.7,250.9 -278.3,242.1"/>
+<text class="sym-built" transform="translate(-259.6 272.8) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Ft</text>
+<polygon class="built-l" points="-217.8,314.3 -160.6,342.9 -160.6,367.9 -217.8,339.3"/>
+<polygon class="built-r" points="-103.4,314.3 -160.6,342.9 -160.6,367.9 -103.4,339.3"/>
+<polygon class="built-t" points="-160.6,285.7 -103.4,314.3 -160.6,342.9 -217.8,314.3"/>
+<polygon class="built2-l" points="-166.1,298.1 -148.5,307 -148.5,316 -166.1,307.1"/>
+<polygon class="built2-r" points="-130.9,298.1 -148.5,307 -148.5,316 -130.9,307.1"/>
+<polygon class="built2-t" points="-148.5,289.4 -130.9,298.1 -148.5,307 -166.1,298.1"/>
+<text class="sym-built" transform="translate(-160.6 322.3) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Ec</text>
+<polygon class="built-l" points="-118.8,363.8 -61.6,392.4 -61.6,417.4 -118.8,388.8"/>
+<polygon class="built-r" points="-4.4,363.8 -61.6,392.4 -61.6,417.4 -4.4,388.8"/>
+<polygon class="built-t" points="-61.6,335.2 -4.4,363.8 -61.6,392.4 -118.8,363.8"/>
+<polygon class="built2-l" points="-73.7,344.4 -56.1,353.2 -56.1,362.2 -73.7,353.4"/>
+<polygon class="built2-r" points="-38.5,344.4 -56.1,353.2 -56.1,362.2 -38.5,353.4"/>
+<polygon class="built2-t" points="-56.1,335.5 -38.5,344.4 -56.1,353.2 -73.7,344.4"/>
+<text class="sym-built" transform="translate(-61.6 371.8) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Ph</text>
+<polygon class="wire" points="-19.8,413.3 37.4,441.9 37.4,466.9 -19.8,438.3"/>
+<polygon class="wire" points="94.6,413.3 37.4,441.9 37.4,466.9 94.6,438.3"/>
+<polygon class="wire" points="37.4,384.7 94.6,413.3 37.4,441.9 -19.8,413.3"/>
+<text class="sym-planned" transform="translate(37.4 413.3) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Bt</text>
+<text class="lane" transform="translate(-547.8 282.7) matrix(22 11 -22 11 0 0)" font-size="0.5" text-anchor="start" dominant-baseline="central">Line 5</text>
+<polygon class="belt-l" points="-448.8,336 37.4,579.1 37.4,584.1 -448.8,341"/>
+<polygon class="belt-r" points="55,570.3 37.4,579.1 37.4,584.1 55,575.3"/>
+<polygon class="belt-t" points="-431.2,327.2 55,570.3 37.4,579.1 -448.8,336"/>
+<line class="flow" x1="-440" y1="331.6" x2="-165" y2="469.1"/>
+<line class="idle" x1="-165" y1="469.1" x2="46.2" y2="574.7"/>
+<polygon class="built-l" points="-448.8,330.8 -391.6,359.4 -391.6,384.4 -448.8,355.8"/>
+<polygon class="built-r" points="-334.4,330.8 -391.6,359.4 -391.6,384.4 -334.4,355.8"/>
+<polygon class="built-t" points="-391.6,302.2 -334.4,330.8 -391.6,359.4 -448.8,330.8"/>
+<polygon class="built2-l" points="-410.3,308.1 -392.7,316.9 -392.7,325.9 -410.3,317.1"/>
+<polygon class="built2-r" points="-375.1,308.1 -392.7,316.9 -392.7,325.9 -375.1,317.1"/>
+<polygon class="built2-t" points="-392.7,299.3 -375.1,308.1 -392.7,316.9 -410.3,308.1"/>
+<text class="sym-built" transform="translate(-391.6 338.8) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Pl</text>
+<polygon class="built-l" points="-349.8,380.3 -292.6,408.9 -292.6,433.9 -349.8,405.3"/>
+<polygon class="built-r" points="-235.4,380.3 -292.6,408.9 -292.6,433.9 -235.4,405.3"/>
+<polygon class="built-t" points="-292.6,351.7 -235.4,380.3 -292.6,408.9 -349.8,380.3"/>
+<polygon class="built2-l" points="-298.1,364.1 -280.5,373 -280.5,382 -298.1,373.1"/>
+<polygon class="built2-r" points="-262.9,364.1 -280.5,373 -280.5,382 -262.9,373.1"/>
+<polygon class="built2-t" points="-280.5,355.4 -262.9,364.1 -280.5,373 -298.1,364.1"/>
+<text class="sym-built" transform="translate(-292.6 388.3) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Ai</text>
+<polygon class="built-l" points="-250.8,429.8 -193.6,458.4 -193.6,483.4 -250.8,454.8"/>
+<polygon class="built-r" points="-136.4,429.8 -193.6,458.4 -193.6,483.4 -136.4,454.8"/>
+<polygon class="built-t" points="-193.6,401.2 -136.4,429.8 -193.6,458.4 -250.8,429.8"/>
+<polygon class="built2-l" points="-205.7,410.4 -188.1,419.2 -188.1,428.2 -205.7,419.4"/>
+<polygon class="built2-r" points="-170.5,410.4 -188.1,419.2 -188.1,428.2 -170.5,419.4"/>
+<polygon class="built2-t" points="-188.1,401.5 -170.5,410.4 -188.1,419.2 -205.7,410.4"/>
+<text class="sym-built" transform="translate(-193.6 437.8) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Au</text>
+<polygon class="wire" points="-151.8,479.3 -94.6,507.9 -94.6,532.9 -151.8,504.3"/>
+<polygon class="wire" points="-37.4,479.3 -94.6,507.9 -94.6,532.9 -37.4,504.3"/>
+<polygon class="wire" points="-94.6,450.7 -37.4,479.3 -94.6,507.9 -151.8,479.3"/>
+<text class="sym-planned" transform="translate(-94.6 479.3) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Ix</text>
+<polygon class="wire" points="-52.8,528.8 4.4,557.4 4.4,582.4 -52.8,553.8"/>
+<polygon class="wire" points="61.6,528.8 4.4,557.4 4.4,582.4 61.6,553.8"/>
+<polygon class="wire" points="4.4,500.2 61.6,528.8 4.4,557.4 -52.8,528.8"/>
+<text class="sym-planned" transform="translate(4.4 528.8) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Sa</text>
+<polygon class="belt-l" points="-8.8,602.2 13.2,613.2 13.2,618.2 -8.8,607.2"/>
+<polygon class="belt-r" points="605,317.3 13.2,613.2 13.2,618.2 605,322.3"/>
+<polygon class="belt-t" points="583,306.3 605,317.3 13.2,613.2 -8.8,602.2"/>
+<line class="idle" x1="594" y1="311.8" x2="2.2" y2="607.7"/>
+<polygon class="wire" points="-103.4,582.3 -33,617.5 -33,660.5 -103.4,625.3"/>
+<polygon class="wire" points="37.4,582.3 -33,617.5 -33,660.5 37.4,625.3"/>
+<polygon class="wire" points="-33,547.1 37.4,582.3 -33,617.5 -103.4,582.3"/>
+<text class="sym-planned" transform="translate(-33 582.3) matrix(22 11 -22 11 0 0)" font-size="0.9" text-anchor="middle" dominant-baseline="central">2.5D</text>
+</svg>
+<!-- factory-art:end -->
+    <figcaption>Solid machines are built. The dark one, the sprite renderer, is next. Outlined machines are planned, and the output block is a playable 2.5D game.</figcaption>
+  </figure>
+
+  <div class="stats" aria-live="polite">
+    <div class="stat built"><b id="n-built">12</b>built</div>
+    <div class="stat next"><b id="n-next">1</b>next</div>
+    <div class="stat planned"><b id="n-planned">7</b>planned</div>
+  </div>
+
+  <section class="lane" aria-labelledby="l-render">
+    <div class="lane-head"><span class="line-no">Line 1</span><h2 id="l-render">Rendering</h2><p>Gets pictures on screen.</p></div>
+    <ol class="line" style="--n:4">
+      <li class="st built" data-status="built"><i>01</i><b>Vk</b><h3>Vulkan core</h3><p>Window, swapchain, render pass and frame sync. Runs on MoltenVK too.</p><div class="state"><span>Built</span></div></li>
+      <li class="st built" data-status="built"><i>02</i><b>Ui</b><h3>2D UI renderer</h3><p>Batched rectangles and text, with Clay layouts and mouse input.</p><div class="state"><span>Built</span></div></li>
+      <li class="st next" data-status="next"><i>03</i><b>Sp</b><h3>Sprite renderer</h3><p>Textured quads, sprite sheets, depth sorting and a 2D or isometric camera. It will also draw tilemaps in-game; today the demo uses flat rectangles.</p><div class="state"><span>Next up · #1</span></div></li>
+      <li class="st planned" data-status="planned"><i>04</i><b>Rz</b><h3>Resize and depth</h3><p>Rebuild the swapchain when the window resizes, and add a depth buffer if the camera needs one.</p><div class="state"><span>Planned · #6</span></div></li>
+    </ol>
+  </section>
+
+  <section class="lane" aria-labelledby="l-map">
+    <div class="lane-head"><span class="line-no">Line 2</span><h2 id="l-map">Map</h2><p>Makes the world the game happens in.</p></div>
+    <ol class="line" style="--n:3">
+      <li class="st built" data-status="built"><i>05</i><b>Tm</b><h3>Tilemap</h3><p>Tiles with an id, a height and flags. JSON load and save.</p><div class="state"><span>Built</span></div></li>
+      <li class="st built" data-status="built"><i>06</i><b>Tg</b><h3>Terrain generator</h3><p>Seeded noise islands that come out the same on every platform.</p><div class="state"><span>Built</span></div></li>
+      <li class="st planned" data-status="planned"><i>07</i><b>Mg</b><h3>More generators</h3><p>Caves and rooms, rivers, and biome rules.</p><div class="state"><span>Planned · #4</span></div></li>
+    </ol>
+  </section>
+
+  <section class="lane" aria-labelledby="l-move">
+    <div class="lane-head"><span class="line-no">Line 3</span><h2 id="l-move">Movement</h2><p>Gets things across the map.</p></div>
+    <ol class="line" style="--n:4">
+      <li class="st built" data-status="built"><i>08</i><b>Tc</b><h3>Tile collision</h3><p>Box movement that slides along walls and respects step height.</p><div class="state"><span>Built</span></div></li>
+      <li class="st built" data-status="built"><i>09</i><b>Pf</b><h3>A* pathfinding</h3><p>Height limits, diagonals, and no cutting corners.</p><div class="state"><span>Built</span></div></li>
+      <li class="st planned" data-status="planned"><i>10</i><b>Px</b><h3>Pathfinding extras</h3><p>Path smoothing, a request queue, and jump-point search for large maps.</p><div class="state"><span>Planned · #3</span></div></li>
+      <li class="st planned" data-status="planned"><i>11</i><b>Rc</b><h3>Tile raycasts</h3><p>Line of sight across the grid.</p><div class="state"><span>Planned · #5</span></div></li>
+    </ol>
+  </section>
+
+  <section class="lane" aria-labelledby="l-sim">
+    <div class="lane-head"><span class="line-no">Line 4</span><h2 id="l-sim">Simulation</h2><p>Keeps the game running the same at any frame rate.</p></div>
+    <ol class="line" style="--n:4">
+      <li class="st built" data-status="built"><i>12</i><b>Ft</b><h3>Fixed timestep</h3><p>Frame-rate independent updates, with a fixed-update callback.</p><div class="state"><span>Built</span></div></li>
+      <li class="st built" data-status="built"><i>13</i><b>Ec</b><h3>ECS systems</h3><p>The engine runs your systems in the update and fixed-update phases.</p><div class="state"><span>Built</span></div></li>
+      <li class="st built" data-status="built"><i>14</i><b>Ph</b><h3>3D physics</h3><p>Box and sphere colliders with impulse response, plus the math library.</p><div class="state"><span>Built</span></div></li>
+      <li class="st planned" data-status="planned"><i>15</i><b>Bt</b><h3>Bodies on the tilemap</h3><p>Height-aware bodies that rest on the tile surface, and 2D shape colliders.</p><div class="state"><span>Planned · #5</span></div></li>
+    </ol>
+  </section>
+
+  <section class="lane" aria-labelledby="l-plumb">
+    <div class="lane-head"><span class="line-no">Line 5</span><h2 id="l-plumb">Plumbing</h2><p>Gets a game from files to a running window.</p></div>
+    <ol class="line" style="--n:5">
+      <li class="st built" data-status="built"><i>16</i><b>Pl</b><h3>Project layout</h3><p>Standard folders enforced at startup, plus <code>make project</code>.</p><div class="state"><span>Built</span></div></li>
+      <li class="st built" data-status="built"><i>17</i><b>Ai</b><h3>Action input</h3><p>Keyboard, mouse and gamepad buttons mapped by <code>controls.json</code>.</p><div class="state"><span>Built</span></div></li>
+      <li class="st built" data-status="built"><i>18</i><b>Au</b><h3>Audio</h3><p>miniaudio playback, streaming music and generated tones.</p><div class="state"><span>Built</span></div></li>
+      <li class="st planned" data-status="planned"><i>19</i><b>Ix</b><h3>Input extras</h3><p>Analog sticks and triggers, and rebinding at runtime.</p><div class="state"><span>Planned · #2</span></div></li>
+      <li class="st planned" data-status="planned"><i>20</i><b>Sa</b><h3>Scenes, assets, saves</h3><p>Scene loading from <code>scenes/</code>, asset loading from <code>assets/</code>, and save data.</p><div class="state"><span>Planned · #7</span></div></li>
+    </ol>
+  </section>
+
+  <div class="goal">
+    <h2>Output: a playable 2.5D game</h2>
+    <p>Every line feeds the same thing. The sprite renderer is the next piece because it turns the world data the engine already makes into something you can see in a game.</p>
+  </div>
+
+  <section class="stand" aria-labelledby="stand-h">
+    <h2 id="stand-h">Where things stand</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Feature</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>Collision</td><td>3D box and sphere with impulse response (<a href="index.html#physics">Physics</a>), and tile collision for characters on the grid (<a href="index.html#world">World</a>). No raycasts yet.</td></tr>
+        <tr><td>Pathfinding</td><td>A* on the tilemap with height limits and diagonals (<a href="index.html#world">World</a>).</td></tr>
+        <tr><td>Terrain and map creation</td><td>Seeded noise terrain, islands and JSON maps (<a href="index.html#world">World</a>). Not yet drawn in-game with sprites.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+</article></main>
+<footer>Opxium is MIT licensed. <a href="https://github.com/gbudjeakp/Opxium">Source on GitHub</a>.</footer>
+<script>
+// Totals are counted from the tiles above so they cannot drift from the page
+(function () {
+  var c = { built: 0, next: 0, planned: 0 };
+  document.querySelectorAll('.st[data-status]').forEach(function (s) { c[s.getAttribute('data-status')]++; });
+  ['built', 'next', 'planned'].forEach(function (k) { document.getElementById('n-' + k).textContent = c[k]; });
+})();
+</script>
+</body>
+</html>

@@ -66,11 +66,11 @@ Other commands: `make demo` (feature showcase), `make test`, `make release`, `ma
 
 ## Documentation
 
-The docs are a single hand-written static page, [`docs/index.html`](docs/index.html), published with GitHub Pages at https://gbudjeakp.github.io/Opxium/. There is no build step: edit the HTML directly, and `make docs` opens it locally. [docs/how-it-works.md](docs/how-it-works.md) is a plain-markdown copy of the "How Opxium works" section.
+The docs are hand-written static pages ([`docs/index.html`](docs/index.html) and [`docs/roadmap.html`](docs/roadmap.html), sharing `theme.css` and `theme.js`), published with GitHub Pages at https://gbudjeakp.github.io/Opxium/. There is no build step: edit the HTML directly, and `make docs` opens it locally. Fonts are self-hosted in `docs/fonts` (SIL OFL), the isometric island on the home page is generated from the engine's terrain generator with `make island-art`, and the roadmap's factory illustration comes from `make factory-art` (Node). [docs/how-it-works.md](docs/how-it-works.md) is a plain-markdown copy of the "How Opxium works" section.
 
 ## Roadmap
 
-The goal is a 2.5D game. Today there is a tilemap with heights, seeded terrain generation, tile collision, A* pathfinding and a fixed-timestep loop ([docs](https://gbudjeakp.github.io/Opxium/#world)). Next up is a sprite renderer to draw it in-game. See the [roadmap](https://gbudjeakp.github.io/Opxium/#roadmap).
+The goal is a 2.5D game. Today there is a tilemap with heights, seeded terrain generation, tile collision, A* pathfinding and a fixed-timestep loop ([docs](https://gbudjeakp.github.io/Opxium/#world)). Next up is a sprite renderer to draw it in-game. See the [roadmap](https://gbudjeakp.github.io/Opxium/roadmap.html).
 
 ## License
 

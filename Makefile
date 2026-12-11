@@ -133,6 +133,18 @@ test: $(LIB)
 project:
 	@./tools/new-project.sh "$(PROJECT_NAME)" "$(DIR)"
 
+# Regenerate the isometric island on the docs page from the engine's terrain generator
+.PHONY: island-art
+island-art: lib
+	@$(CC) $(CFLAGS) tools/terrain_svg.c $(LIB) -o $(BUILD_DIR)/bin/terrain_svg $(OPX_LDLIBS)
+	@./$(BUILD_DIR)/bin/terrain_svg 5 30 docs/images/island.svg
+	@echo "Wrote docs/images/island.svg"
+
+# Regenerate the roadmap's isometric factory (needs Node; writes into docs/roadmap.html)
+.PHONY: factory-art
+factory-art:
+	@node tools/factory_svg.js
+
 # Docs: docs/index.html is a single hand-written static page (no build step). Open it locally.
 .PHONY: docs
 docs:
@@ -184,6 +196,8 @@ help:
 	@echo "Other targets:"
 	@echo "  all / release - Build the engine library and shaders (debug / optimized)"
 	@echo "  lib           - Build only libopxium.a and shaders"
+	@echo "  island-art    - Regenerate docs/images/island.svg from the terrain generator"
+	@echo "  factory-art   - Regenerate the roadmap factory art in docs/roadmap.html (needs Node)"
 	@echo "  docs          - Open the docs (docs/index.html) in your browser"
 	@echo "  test          - Run unit tests"
 	@echo "  shaders       - Compile GLSL shaders to SPIR-V"
