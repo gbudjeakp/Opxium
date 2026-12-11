@@ -18,6 +18,8 @@
 #include "camera.h"
 #include "sprite_renderer.h"
 #include "tilemap_draw.h"
+#include "body25.h"
+#include "platformer.h"
 
 // Version info
 #define OPXIUM_VERSION_MAJOR 0

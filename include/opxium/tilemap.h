@@ -6,6 +6,7 @@
 
 // Tile flags
 #define OPX_TILE_BLOCKED   0x01  // impassable (water, walls)
+#define OPX_TILE_ONEWAY    0x02  // side-view platforms: solid from above, passable from below and the sides
 
 // Pass as maxStep to ignore height differences
 #define OPX_NO_STEP_LIMIT  1e9f
