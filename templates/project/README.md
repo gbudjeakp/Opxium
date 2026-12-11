@@ -14,10 +14,10 @@ The engine requires all of these (a missing one is reported at startup):
 
 | Folder | Put here |
 |--------|----------|
-| `assets/` | textures, sprites, fonts, tilemaps |
+| `assets/` | `sprites/` (characters, items), `tilesets/` (tile sheets), `tilemaps/` (map JSON), `fonts/` |
 | `audio/` | music and sound effects |
 | `input/` | `controls.json` action map |
-| `scenes/` | scene and level data |
+| `scenes/` | one `<name>.json` per level (tilemap, tileset, entities, music) |
 | `scripts/` | gameplay C code (compiled automatically) |
 | `ui/` | UI layout C code and themes (compiled automatically) |
 | `config/` | `game.json` (title, window size, validation) |

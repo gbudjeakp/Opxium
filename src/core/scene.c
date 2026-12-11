@@ -1,0 +1,279 @@
+#include "opxium/scene.h"
+#include "opxium/engine.h"
+#include "opxium/assets.h"
+#include "cJSON.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static void copy_string(char* dst, size_t capacity, const cJSON* item) {
+    snprintf(dst, capacity, "%s", cJSON_IsString(item) ? item->valuestring : "");
+}
+
+static float number_or(const cJSON* item, float fallback) {
+    return cJSON_IsNumber(item) ? (float)item->valuedouble : fallback;
+}
+
+// World positions need the map's tile size, which is only known once the map is loaded
+static void place_entities(OPXScene* scene, float tileSize, const OPXTilemap* map) {
+    for (int i = 0; i < scene->entityCount; i++) {
+        OPXSceneEntity* e = &scene->entities[i];
+        e->position.x = ((float)e->tileX + 0.5f) * tileSize;
+        e->position.y = ((float)e->tileY + 0.5f) * tileSize;
+        if (!e->hasZ) {
+            const OPXTile* t = map ? opx_tilemap_at(map, e->tileX, e->tileY) : NULL;
+            e->position.z = t ? (float)t->height : 0.0f;
+        }
+    }
+}
+
+bool opx_scene_parse(OPXScene* scene, const char* name, const char* json) {
+    memset(scene, 0, sizeof(*scene));
+    snprintf(scene->name, sizeof(scene->name), "%s", name ? name : "");
+    scene->zoom = 1.0f;
+    scene->heightScale = 8.0f;
+    scene->tileW = scene->tileH = 16;
+    scene->music.id = OPX_INVALID_SOUND.id;
+
+    cJSON* doc = cJSON_Parse(json);
+    if (!doc) {
+        fprintf(stderr, "[Opxium Scene] %s: not valid JSON\n", scene->name);
+        return false;
+    }
+    scene->document = doc;
+
+    const cJSON* mode = cJSON_GetObjectItemCaseSensitive(doc, "mode");
+    if (mode) {
+        if (cJSON_IsString(mode) && strcmp(mode->valuestring, "topdown25d") == 0) scene->mode = OPX_SCENE_TOPDOWN_25D;
+        else if (cJSON_IsString(mode) && strcmp(mode->valuestring, "sideview2d") == 0) scene->mode = OPX_SCENE_SIDEVIEW_2D;
+        else {
+            fprintf(stderr, "[Opxium Scene] %s: mode must be \"topdown25d\" or \"sideview2d\"\n", scene->name);
+            goto fail;
+        }
+    }
+
+    const cJSON* tilemap = cJSON_GetObjectItemCaseSensitive(doc, "tilemap");
+    if (!cJSON_IsString(tilemap) || !tilemap->valuestring[0]) {
+        fprintf(stderr, "[Opxium Scene] %s: needs a \"tilemap\" file name (under assets/)\n", scene->name);
+        goto fail;
+    }
+    copy_string(scene->tilemapFile, sizeof(scene->tilemapFile), tilemap);
+
+    const cJSON* tileset = cJSON_GetObjectItemCaseSensitive(doc, "tileset");
+    if (tileset) {
+        const cJSON* texture = cJSON_GetObjectItemCaseSensitive(tileset, "texture");
+        if (!cJSON_IsString(texture) || !texture->valuestring[0]) {
+            fprintf(stderr, "[Opxium Scene] %s: \"tileset\" needs a \"texture\" file name\n", scene->name);
+            goto fail;
+        }
+        copy_string(scene->tilesetFile, sizeof(scene->tilesetFile), texture);
+        scene->tileW       = (int)number_or(cJSON_GetObjectItemCaseSensitive(tileset, "tileW"), 16);
+        scene->tileH       = (int)number_or(cJSON_GetObjectItemCaseSensitive(tileset, "tileH"), 16);
+        scene->tileSpacing = (int)number_or(cJSON_GetObjectItemCaseSensitive(tileset, "spacing"), 0);
+        if (scene->tileW < 1 || scene->tileH < 1 || scene->tileSpacing < 0) {
+            fprintf(stderr, "[Opxium Scene] %s: tileset sizes must be positive\n", scene->name);
+            goto fail;
+        }
+    }
+
+    const cJSON* camera = cJSON_GetObjectItemCaseSensitive(doc, "camera");
+    if (camera) {
+        scene->zoom        = number_or(cJSON_GetObjectItemCaseSensitive(camera, "zoom"), 1.0f);
+        scene->heightScale = number_or(cJSON_GetObjectItemCaseSensitive(camera, "heightScale"), 8.0f);
+        if (scene->zoom <= 0.0f) { fprintf(stderr, "[Opxium Scene] %s: zoom must be positive\n", scene->name); goto fail; }
+    }
+
+    copy_string(scene->musicFile, sizeof(scene->musicFile), cJSON_GetObjectItemCaseSensitive(doc, "music"));
+
+    const cJSON* entities = cJSON_GetObjectItemCaseSensitive(doc, "entities");
+    int count = cJSON_IsArray(entities) ? cJSON_GetArraySize(entities) : 0;
+    if (entities && !cJSON_IsArray(entities)) {
+        fprintf(stderr, "[Opxium Scene] %s: \"entities\" must be a list\n", scene->name);
+        goto fail;
+    }
+    if (count > 0) {
+        scene->entities = calloc((size_t)count, sizeof(OPXSceneEntity));
+        if (!scene->entities) goto fail;
+    }
+    for (int i = 0; i < count; i++) {
+        const cJSON* item = cJSON_GetArrayItem(entities, i);
+        const cJSON* type = cJSON_GetObjectItemCaseSensitive(item, "type");
+        const cJSON* tile = cJSON_GetObjectItemCaseSensitive(item, "tile");
+        if (!cJSON_IsString(type) || !type->valuestring[0] || strlen(type->valuestring) >= OPX_SCENE_TYPE_MAX ||
+            !cJSON_IsArray(tile) || cJSON_GetArraySize(tile) != 2 ||
+            !cJSON_IsNumber(cJSON_GetArrayItem(tile, 0)) || !cJSON_IsNumber(cJSON_GetArrayItem(tile, 1))) {
+            fprintf(stderr, "[Opxium Scene] %s: entities[%d] needs a \"type\" and a \"tile\": [x, y]\n", scene->name, i);
+            goto fail;
+        }
+        OPXSceneEntity* e = &scene->entities[i];
+        copy_string(e->type, sizeof(e->type), type);
+        e->tileX = (int)cJSON_GetArrayItem(tile, 0)->valuedouble;
+        e->tileY = (int)cJSON_GetArrayItem(tile, 1)->valuedouble;
+        const cJSON* z = cJSON_GetObjectItemCaseSensitive(item, "z");
+        if (cJSON_IsNumber(z)) { e->hasZ = true; e->position.z = (float)z->valuedouble; }
+        const cJSON* props = cJSON_GetObjectItemCaseSensitive(item, "props");
+        e->props = cJSON_IsObject(props) ? (struct cJSON*)props : NULL;
+        scene->entityCount++;
+    }
+    place_entities(scene, 1.0f, NULL);
+    return true;
+
+fail:
+    opx_scene_free(scene, NULL);
+    return false;
+}
+
+double opx_entity_prop_number(const OPXSceneEntity* entity, const char* name, double fallback) {
+    if (!entity->props) return fallback;
+    const cJSON* item = cJSON_GetObjectItemCaseSensitive(entity->props, name);
+    return cJSON_IsNumber(item) ? item->valuedouble : fallback;
+}
+
+const char* opx_entity_prop_string(const OPXSceneEntity* entity, const char* name, const char* fallback) {
+    if (!entity->props) return fallback;
+    const cJSON* item = cJSON_GetObjectItemCaseSensitive(entity->props, name);
+    return cJSON_IsString(item) ? item->valuestring : fallback;
+}
+
+bool opx_spawn_register(OPXSpawnRegistry* registry, const char* type, OPXSpawnFn fn, void* userData) {
+    if (!type || !*type || strlen(type) >= OPX_SCENE_TYPE_MAX || !fn) return false;
+    for (int i = 0; i < registry->count; i++) {
+        if (strcmp(registry->entries[i].type, type) == 0) {
+            registry->entries[i].fn = fn;
+            registry->entries[i].userData = userData;
+            return true;
+        }
+    }
+    if (registry->count >= OPX_SCENE_MAX_TYPES) return false;
+    snprintf(registry->entries[registry->count].type, OPX_SCENE_TYPE_MAX, "%s", type);
+    registry->entries[registry->count].fn = fn;
+    registry->entries[registry->count].userData = userData;
+    registry->count++;
+    return true;
+}
+
+int opx_scene_spawn(OPXScene* scene, const OPXSpawnRegistry* registry, OpxiumEngine* engine, OPXWorld* world) {
+    int created = 0;
+    static bool before[OPX_MAX_ENTITIES]; // snapshot of which entities were alive; spawning is single-threaded
+
+    for (int i = 0; i < scene->entityCount; i++) {
+        const OPXSceneEntity* e = &scene->entities[i];
+        const OPXSpawnRegistry* reg = registry;
+        int found = -1;
+        for (int k = 0; reg && k < reg->count; k++)
+            if (strcmp(reg->entries[k].type, e->type) == 0) { found = k; break; }
+        if (found < 0) {
+            fprintf(stderr, "[Opxium Scene] %s: no spawner registered for \"%s\" (use opx_scene_register)\n",
+                    scene->name, e->type);
+            continue;
+        }
+
+        memcpy(before, world->alive, sizeof(before));
+        OPXSpawnContext ctx = {engine, world, scene, e, reg->entries[found].userData};
+        reg->entries[found].fn(&ctx);
+
+        // Remember whatever the spawner created so the scene can clean it up later
+        for (uint32_t id = 0; id < OPX_MAX_ENTITIES; id++) {
+            if (world->alive[id] && !before[id] && scene->spawnedCount < OPX_SCENE_MAX_SPAWNED)
+                scene->spawned[scene->spawnedCount++] = id;
+        }
+        created++;
+    }
+    return created;
+}
+
+void opx_scene_free(OPXScene* scene, OPXWorld* world) {
+    if (world) {
+        for (int i = 0; i < scene->spawnedCount; i++)
+            if (opx_entity_alive(world, scene->spawned[i])) opx_entity_destroy(world, scene->spawned[i]);
+    }
+    if (scene->hasMap) opx_tilemap_destroy(&scene->map);
+    free(scene->entities);
+    if (scene->document) cJSON_Delete(scene->document);
+    memset(scene, 0, sizeof(*scene));
+    scene->music.id = OPX_INVALID_SOUND.id;
+}
+
+// ── Engine integration ────────────────────────────────────────────────────────
+
+bool opx_scene_register(OpxiumEngine* engine, const char* type, OPXSpawnFn fn, void* userData) {
+    return opx_spawn_register(&engine->spawnTypes, type, fn, userData);
+}
+
+void opx_scene_change(OpxiumEngine* engine, const char* name) {
+    snprintf(engine->pendingScene, sizeof(engine->pendingScene), "%s", name ? name : "");
+}
+
+void opx_scene_draw(OpxiumEngine* engine) {
+    const OPXScene* scene = &engine->scene;
+    if (!engine->sceneLoaded || !scene->hasMap || !scene->hasTileset) return;
+    opx_tilemap_draw(&engine->sprites, &scene->map, &scene->tileset, &engine->camera, NULL);
+}
+
+static bool load_scene(OpxiumEngine* engine, const char* name) {
+    char file[OPX_SCENE_NAME_MAX + 8];
+    snprintf(file, sizeof(file), "%s.json", name);
+    char* text = opx_project_read_file(&engine->project, OPX_DIR_SCENES, file, NULL);
+    if (!text) {
+        fprintf(stderr, "[Opxium Scene] scenes/%s not found\n", file);
+        return false;
+    }
+
+    OPXScene* next = calloc(1, sizeof(OPXScene));
+    if (!next) { free(text); return false; }
+    bool ok = opx_scene_parse(next, name, text);
+    free(text);
+    if (!ok) { free(next); return false; }
+
+    if (!opx_tilemap_load(&next->map, &engine->project, next->tilemapFile)) {
+        opx_scene_free(next, NULL);
+        free(next);
+        return false;
+    }
+    next->hasMap = true;
+    if (next->tilesetFile[0] &&
+        opx_assets_tileset(engine, next->tilesetFile, next->tileW, next->tileH, next->tileSpacing, &next->tileset))
+        next->hasTileset = true;
+    place_entities(next, next->map.tileSize, &next->map);
+
+    // The old scene goes only now that the new one has loaded
+    if (engine->sceneLoaded) {
+        if (engine->audio && engine->scene.music.id != OPX_INVALID_SOUND.id)
+            opx_sound_stop(engine->audio, engine->scene.music);
+        opx_scene_free(&engine->scene, &engine->ecs);
+    }
+    engine->scene = *next;
+    free(next);
+    engine->sceneLoaded = true;
+    OPXScene* scene = &engine->scene;
+
+    OPXCamera* cam = &engine->camera;
+    cam->projection  = scene->mode == OPX_SCENE_TOPDOWN_25D ? OPX_PROJ_TOPDOWN_25D : OPX_PROJ_FLAT;
+    cam->zoom        = scene->zoom;
+    cam->heightScale = scene->heightScale;
+    cam->tileSize    = scene->map.tileSize;
+    cam->position    = vec2(scene->map.width * scene->map.tileSize * 0.5f,
+                            scene->map.height * scene->map.tileSize * 0.5f);
+
+    if (scene->musicFile[0] && engine->audio) {
+        scene->music = opx_assets_music(engine, scene->musicFile);
+        if (scene->music.id != OPX_INVALID_SOUND.id) {
+            opx_sound_set_looping(engine->audio, scene->music, true);
+            opx_sound_play(engine->audio, scene->music);
+        }
+    }
+
+    int spawned = opx_scene_spawn(scene, &engine->spawnTypes, engine, &engine->ecs);
+    printf("[Opxium Scene] Loaded %s (%s, %dx%d tiles, %d entities)\n", scene->name,
+           scene->mode == OPX_SCENE_TOPDOWN_25D ? "topdown25d" : "sideview2d",
+           scene->map.width, scene->map.height, spawned);
+    return true;
+}
+
+void opx_scene_apply_pending(OpxiumEngine* engine) {
+    if (!engine->pendingScene[0]) return;
+    char name[OPX_SCENE_NAME_MAX];
+    snprintf(name, sizeof(name), "%s", engine->pendingScene);
+    engine->pendingScene[0] = '\0';
+    load_scene(engine, name);
+}

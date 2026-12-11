@@ -95,7 +95,9 @@ static void update_sprites(OpxiumEngine* engine, uint32_t frame) {
     engine->camera.viewW = (float)winW;
     engine->camera.viewH = (float)winH;
     opx_sprites_begin(&engine->sprites, frame, (float)winW, (float)winH);
-    if (winW > 0 && winH > 0 && engine->drawFn)
+    if (winW <= 0 || winH <= 0) return;
+    opx_scene_draw(engine);
+    if (engine->drawFn)
         engine->drawFn(engine, engine->deltaTime, engine->drawUserData);
 }
 
@@ -380,6 +382,7 @@ void opxium_engine_run(OpxiumEngine* engine) {
 
     while (!opxium_window_should_close(&engine->window) && engine->isRunning) {
         opxium_window_poll_events();
+        opx_scene_apply_pending(engine);
         opx_input_update(&engine->input);
 
         double now = glfwGetTime();
@@ -453,6 +456,10 @@ void opxium_engine_shutdown(OpxiumEngine* engine) {
         opx_clay_ui_destroy(&engine->clayUi);
         opx_uirender_destroy(&engine->uiRenderer);
         engine->uiReady = false;
+    }
+    if (engine->sceneLoaded) {
+        opx_scene_free(&engine->scene, &engine->ecs);
+        engine->sceneLoaded = false;
     }
     if (engine->spritesReady) {
         opx_sprites_destroy(&engine->sprites);

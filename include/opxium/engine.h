@@ -13,6 +13,8 @@
 #include "clay_ui.h"
 #include "sprite_renderer.h"
 #include "camera.h"
+#include "assets.h"
+#include "scene.h"
 #include "project.h"
 #include "input.h"
 
@@ -66,6 +68,14 @@ struct OpxiumEngine {
     OPXSpriteRenderer sprites;
     OPXCamera         camera;
     bool              spritesReady;
+
+    // Loaded files (see assets.h) and the current scene (see scene.h)
+    OPXAssetMap       textureCache;
+    OPXAssetMap       soundCache;
+    OPXSpawnRegistry  spawnTypes;
+    OPXScene          scene;
+    bool              sceneLoaded;
+    char              pendingScene[OPX_SCENE_NAME_MAX];
 
     // Clay-driven UI + its Vulkan renderer
     OPXUIRenderer    uiRenderer;
