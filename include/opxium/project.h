@@ -6,10 +6,10 @@
 
 // Standard game project layout. Every folder below must exist in the project root.
 typedef enum {
-    OPX_DIR_ASSETS,   // textures, sprites, fonts, tilemaps
+    OPX_DIR_ASSETS,   // sprites/, tilesets/, tilemaps/, fonts/
     OPX_DIR_AUDIO,    // music and sfx
     OPX_DIR_INPUT,    // controls.json action map
-    OPX_DIR_SCENES,   // scene / level data
+    OPX_DIR_SCENES,   // one <name>.json per level
     OPX_DIR_SCRIPTS,  // gameplay C sources
     OPX_DIR_UI,       // UI layout C sources and themes
     OPX_DIR_CONFIG,   // game.json and other settings
