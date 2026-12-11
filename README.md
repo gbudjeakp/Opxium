@@ -62,15 +62,15 @@ make run               # now runs my-game
 
 `make run` runs the active project: the one you created last, or the built-in empty starter. Every project follows one standard layout (`assets/`, `audio/`, `input/`, `scenes/`, `scripts/`, `ui/`, `config/`) and the engine refuses to start without it.
 
-Other commands: `make demo` (feature showcase), `make test`, `make release`, `make clean`, `make help`. See [docs/getting-started.md](docs/getting-started.md) and [docs/project-structure.md](docs/project-structure.md).
+Other commands: `make demo` (feature showcase), `make test`, `make release`, `make clean`, `make help`. Start with [docs/how-it-works.md](docs/how-it-works.md) (how the pieces connect, plus a complete small game), then see the [docs site](https://gbudjeakp.github.io/Opxium/).
 
 ## Documentation
 
-Full docs (architecture, renderer, UI, audio, ECS, physics, roadmap) live in [`docs/`](docs) and are published with GitHub Pages at https://gbudjeakp.github.io/Opxium/.
+The docs are a single hand-written static page, [`docs/index.html`](docs/index.html), published with GitHub Pages at https://gbudjeakp.github.io/Opxium/. There is no build step: edit the HTML directly, and `make docs` opens it locally. [docs/how-it-works.md](docs/how-it-works.md) is a plain-markdown copy of the "How Opxium works" section.
 
 ## Roadmap
 
-The goal is a 2.5D game. Today there is a tilemap with heights, seeded terrain generation, tile collision, A* pathfinding and a fixed-timestep loop ([docs/world.md](docs/world.md)). Next up is a sprite renderer to draw it in-game. See [docs/roadmap.md](docs/roadmap.md).
+The goal is a 2.5D game. Today there is a tilemap with heights, seeded terrain generation, tile collision, A* pathfinding and a fixed-timestep loop ([docs](https://gbudjeakp.github.io/Opxium/#world)). Next up is a sprite renderer to draw it in-game. See the [roadmap](https://gbudjeakp.github.io/Opxium/#roadmap).
 
 ## License
 

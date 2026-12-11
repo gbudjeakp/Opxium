@@ -1,0 +1,1387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Opxium: a small engine for 2.5D games</title>
+<meta name="description" content="Opxium is a lightweight Vulkan game engine written in C, built for tile-based 2.5D games.">
+<style>
+:root { --bg:#0d0f17; --panel:#151927; --line:#262c42; --text:#e6e9f5; --muted:#9aa3c0;
+        --accent:#7aa2ff; --accent2:#b78cff; --side:268px; }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:72px; }
+body { margin:0; background:var(--bg); color:var(--text);
+       font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+code,pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+.skip { position:absolute; left:-999px; } .skip:focus { left:8px; top:8px; background:var(--panel); padding:8px; z-index:99; }
+
+.sidebar { position:fixed; inset:0 auto 0 0; width:var(--side); overflow-y:auto; padding:24px 18px;
+           background:#0a0c13; border-right:1px solid var(--line); z-index:20; }
+.brand { display:block; font-weight:800; font-size:21px; letter-spacing:.5px; color:var(--text); margin:0 8px 22px; }
+.brand span { color:var(--accent); } .brand:hover { text-decoration:none; }
+.sidebar a.nav { display:block; padding:6px 10px; margin:1px 0; border-radius:6px; color:var(--muted); font-size:14.5px; }
+.sidebar a.nav:hover { color:var(--text); background:var(--panel); text-decoration:none; }
+.sidebar a.nav.active { color:var(--text); background:var(--panel); box-shadow:inset 2px 0 var(--accent); }
+.sidebar .group { margin:18px 10px 6px; font-size:11.5px; letter-spacing:1.4px; text-transform:uppercase; color:#5d6685; }
+.sidebar .ext { margin-top:22px; padding-top:14px; border-top:1px solid var(--line); }
+
+.topbar { display:none; position:sticky; top:0; z-index:15; align-items:center; gap:12px; height:52px; padding:0 16px;
+          background:rgba(13,15,23,.92); backdrop-filter:blur(8px); border-bottom:1px solid var(--line); }
+.topbar button { background:none; border:1px solid var(--line); color:var(--text); border-radius:8px; padding:5px 10px; font-size:18px; cursor:pointer; }
+.overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:18; }
+
+main { margin-left:var(--side); }
+article { max-width:860px; margin:0 auto; padding:0 36px; }
+section.page { padding:64px 0 40px; border-bottom:1px solid var(--line); }
+section.page:first-child { padding-top:40px; }
+h1 { font-size:36px; line-height:1.15; margin:0 0 20px; letter-spacing:-.5px; }
+h2 { font-size:25px; margin:40px 0 12px; letter-spacing:-.2px; }
+h3 { font-size:19px; margin:28px 0 8px; }
+h1,h2,h3 { position:relative; }
+.anchor { margin-left:8px; opacity:0; color:var(--muted); font-weight:400; } h1:hover .anchor,h2:hover .anchor,h3:hover .anchor { opacity:1; }
+p,li { color:#cdd3ea; } ul,ol { padding-left:24px; } li { margin:4px 0; }
+code { background:var(--panel); border:1px solid var(--line); border-radius:5px; padding:1px 6px; font-size:.9em; color:#dfe4f7; }
+pre { position:relative; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px 18px; overflow-x:auto; line-height:1.6; font-size:13.5px; }
+pre code { background:none; border:0; padding:0; font-size:inherit; }
+button.copy { position:absolute; top:8px; right:8px; background:#0d0f17; border:1px solid var(--line); color:var(--muted); border-radius:6px; padding:2px 9px; font-size:12px; cursor:pointer; opacity:0; }
+pre:hover button.copy,button.copy:focus { opacity:1; }
+.table-wrap { overflow-x:auto; margin:16px 0; border:1px solid var(--line); border-radius:10px; }
+table { border-collapse:collapse; width:100%; font-size:14.5px; }
+th,td { text-align:left; padding:9px 14px; border-bottom:1px solid var(--line); vertical-align:top; } tr:last-child td { border-bottom:0; }
+th { background:var(--panel); color:var(--text); }
+.callout { border-left:3px solid var(--accent); background:var(--panel); border-radius:0 8px 8px 0; padding:2px 18px; margin:20px 0; }
+.callout.important { border-color:#ff7a90; }
+.callout.note::before,.callout.important::before { display:block; margin-top:10px; font-size:12px; font-weight:700; letter-spacing:1.2px; text-transform:uppercase; color:var(--accent); }
+.callout.note::before { content:"Note"; } .callout.important::before { content:"Important"; color:#ff7a90; }
+hr { border:0; border-top:1px solid var(--line); }
+
+/* Home */
+.hero { text-align:center; padding:56px 0 24px; }
+.tag { display:inline-block; padding:4px 14px; border:1px solid var(--line); border-radius:999px; color:var(--muted); font-size:13px; margin-bottom:22px; }
+.hero-title { font-size:clamp(38px,6vw,64px); line-height:1.05; letter-spacing:-1.5px; margin:0 0 18px; }
+.hero-title em { font-style:normal; background:linear-gradient(90deg,var(--accent),var(--accent2)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+.lead { max-width:620px; margin:0 auto 28px; color:var(--muted); font-size:18px; }
+.buttons { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
+.btn { padding:11px 24px; border-radius:10px; font-weight:600; border:1px solid var(--line); color:var(--text); } .btn:hover { border-color:var(--accent); text-decoration:none; }
+.btn.primary { background:linear-gradient(90deg,var(--accent),var(--accent2)); border:0; color:#0d0f17; }
+.terminal { max-width:520px; margin:40px auto 0; text-align:left; background:var(--panel); border:1px solid var(--line); border-radius:12px; overflow:hidden; box-shadow:0 30px 80px rgba(0,0,0,.45); }
+.terminal .bar { display:flex; gap:7px; padding:11px 14px; border-bottom:1px solid var(--line); } .terminal .bar i { width:11px; height:11px; border-radius:50%; background:#3a4160; }
+.terminal pre { border:0; border-radius:0; margin:0; line-height:1.8; background:none; }
+.c { color:#6c7596; } .p { color:var(--accent); }
+.home-h { margin-top:56px; } .sub { color:var(--muted); max-width:620px; }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; margin:20px 0; }
+.card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:18px 20px; color:var(--text); transition:border-color .15s,transform .15s; }
+a.card:hover { border-color:var(--accent); transform:translateY(-2px); text-decoration:none; }
+.card h3 { margin:0 0 6px; font-size:16.5px; } .card p { margin:0; color:var(--muted); font-size:14.5px; }
+.split { display:grid; grid-template-columns:1.2fr 1fr; gap:16px; align-items:start; } .split pre { margin:0; }
+
+@media (max-width:900px) {
+  .sidebar { transform:translateX(-100%); transition:transform .2s; }
+  body.nav-open .sidebar { transform:none; } body.nav-open .overlay { display:block; }
+  main { margin-left:0; } .topbar { display:flex; } article { padding:0 20px; } .split { grid-template-columns:1fr; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="topbar"><button id="menuBtn" aria-label="Open navigation" aria-expanded="false">☰</button><strong>Opxium</strong></div>
+<div class="overlay" id="overlay"></div>
+<nav class="sidebar" id="sidebar" aria-label="Documentation">
+  <a class="brand" href="#home">OP<span>X</span>IUM</a>
+  <a class="nav" href="#home">Home</a>
+  <a class="nav" href="#overview">Overview</a>
+  <a class="nav" href="#getting-started">Getting started</a>
+  <a class="nav" href="#how-it-works">How Opxium works</a>
+  <a class="nav" href="#project-structure">Project structure</a>
+  <a class="nav" href="#architecture">Architecture</a>
+  <a class="nav" href="#input">Input</a>
+  <a class="nav" href="#renderer">Renderer</a>
+  <a class="nav" href="#ui">UI (Clay)</a>
+  <a class="nav" href="#audio">Audio</a>
+  <a class="nav" href="#world">World (tilemap, terrain, pathfinding)</a>
+  <a class="nav" href="#ecs">ECS</a>
+  <a class="nav" href="#physics">Physics and collision</a>
+  <a class="nav" href="#math">Math</a>
+  <a class="nav" href="#roadmap">Roadmap (2.5D)</a>
+  <div class="ext">
+    <a class="nav" href="https://github.com/gbudjeakp/Opxium">GitHub ↗</a>
+  </div>
+</nav>
+<main id="content"><article>
+<section class="page" id="home">
+<div class="hero">
+  <div class="tag">Open source · C11 · Vulkan · MIT</div>
+  <h1 class="hero-title">A small engine for <em>2.5D games</em></h1>
+  <p class="lead">Opxium is a lightweight game engine written in C. One folder layout, one command to start,
+    and the pieces a tile-based 2.5D game needs: terrain, collision, pathfinding, ECS, UI and sound.</p>
+  <div class="buttons">
+    <a class="btn primary" href="#getting-started">Get started</a>
+    <a class="btn" href="https://github.com/gbudjeakp/Opxium">View on GitHub</a>
+  </div>
+  <div class="terminal">
+    <div class="bar"><i></i><i></i><i></i></div>
+<pre class="plain"><code><span class="c"># install dependencies once</span>
+<span class="p">$</span> make deps
+<span class="c"># run the empty starter project</span>
+<span class="p">$</span> make run
+<span class="c"># create your own game and run it</span>
+<span class="p">$</span> make project my-game
+<span class="p">$</span> make run</code></pre>
+  </div>
+</div>
+
+<h2 class="home-h" id="home-features">What's in the box</h2>
+<p class="sub">Small, readable modules with no hidden global state. Each one is documented and tested.</p>
+<div class="grid">
+  <a class="card" href="#renderer"><h3>Vulkan renderer</h3>
+    <p>Swapchain, render pass, frame sync and a batched 2D pipeline. Windows, Linux and macOS via MoltenVK.</p></a>
+  <a class="card" href="#ui"><h3>Clay UI</h3>
+    <p>Declarative layout with the Clay library, drawn through a font-atlas renderer. Your UI lives in <code>ui/</code>.</p></a>
+  <a class="card" href="#world"><h3>Tilemap &amp; terrain</h3>
+    <p>Tiles with height and flags, JSON maps, and seeded procedural islands that are identical on every platform.</p></a>
+  <a class="card" href="#world-pathfinding"><h3>Pathfinding &amp; collision</h3>
+    <p>A* with step height and corner-safe diagonals, plus sliding box collision that cannot tunnel through walls.</p></a>
+  <a class="card" href="#ecs"><h3>Entity component system</h3>
+    <p>Sparse-set storage. Register systems and the engine runs them every frame or at a fixed timestep.</p></a>
+  <a class="card" href="#input"><h3>Action-based input</h3>
+    <p>Map names like <code>jump</code> to keys, mouse and gamepad buttons in <code>input/controls.json</code>.</p></a>
+  <a class="card" href="#audio"><h3>Audio</h3>
+    <p>miniaudio playback for WAV, MP3, FLAC and OGG, streaming music, and generated tones.</p></a>
+  <a class="card" href="#physics"><h3>Physics</h3>
+    <p>3D rigid bodies with box and sphere colliders, triggers and impulse response.</p></a>
+  <a class="card" href="#project-structure"><h3>Standard project layout</h3>
+    <p>Every game has the same folders, enforced at startup, with a scaffold command.</p></a>
+</div>
+
+<h2 class="home-h" id="home-code">Your game is a few files</h2>
+<p class="sub">Write gameplay in <code>scripts/</code>, layouts in <code>ui/</code>, and controls in
+  <code>input/controls.json</code>. The engine calls your code each frame.</p>
+<div class="split">
+<pre><code class="language-c">void game_update(OpxiumEngine* engine, float dt, void* user) {
+    if (opx_action_pressed(&amp;engine-&gt;input, "jump"))
+        opx_sound_play(engine-&gt;audio, jump_sound);
+    if (opx_action_pressed(&amp;engine-&gt;input, "quit"))
+        opxium_engine_request_quit(engine);
+}
+
+// main.c
+opxium_engine_set_update_callback(&amp;engine, game_update, NULL);
+opxium_engine_set_ui_callback(&amp;engine, hud_draw, NULL);
+opxium_engine_run(&amp;engine);</code></pre>
+<pre class="plain"><code>my-game/
+├─ main.c
+├─ assets/   textures, sprites, fonts, tilemaps
+├─ audio/    music, sfx
+├─ input/    controls.json
+├─ scenes/   levels
+├─ scripts/  gameplay code
+├─ ui/       Clay layouts
+└─ config/   game.json</code></pre>
+</div>
+<p><a href="#project-structure">Project structure →</a></p>
+
+</section>
+<section class="page" id="overview-section">
+<h1 id="overview">Opxium</h1>
+<p>Opxium is a small game engine written in C11. It renders with Vulkan (through MoltenVK on macOS), opens windows with GLFW, draws its UI with <a href="https://github.com/nicbarker/clay">Clay</a> and plays sound with <a href="https://miniaud.io">miniaudio</a>. The long-term goal is a <strong>2.5D game</strong>: a 2D tile world with depth, sprites and height.</p>
+<h2 id="overview-what-exists-today">What exists today</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Area</th>
+<th>State</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#renderer">Renderer</a></td>
+<td>Vulkan instance/device/swapchain, render pass, per-frame sync, 2D batched UI pipeline</td>
+</tr>
+<tr>
+<td><a href="#ui">UI</a></td>
+<td>Clay layout rendered with a font atlas; game UI lives in the project's <code>ui/</code> folder</td>
+</tr>
+<tr>
+<td><a href="#input">Input</a></td>
+<td>Named actions mapped to keys, mouse and gamepad buttons by <code>input/controls.json</code></td>
+</tr>
+<tr>
+<td><a href="#project-structure">Project structure</a></td>
+<td>Standard game folder layout, enforced at startup, with <code>make project &lt;name&gt;</code> to scaffold one and <code>make run</code> to run it</td>
+</tr>
+<tr>
+<td><a href="#audio">Audio</a></td>
+<td>miniaudio engine, file playback, generated tones, master volume</td>
+</tr>
+<tr>
+<td><a href="#ecs">ECS</a></td>
+<td>Sparse-set entity component system; the engine runs registered systems each frame and at the fixed timestep</td>
+</tr>
+<tr>
+<td><a href="#world">World</a></td>
+<td>Tilemap with heights, seeded terrain generation, tile collision, A* pathfinding, fixed timestep</td>
+</tr>
+<tr>
+<td><a href="#physics">Physics</a></td>
+<td>3D AABB/sphere collision with impulse resolution (not yet fed any bodies)</td>
+</tr>
+<tr>
+<td><a href="#math">Math</a></td>
+<td>Header-only Vec2/3/4, Quat, Mat4</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="overview-what-does-not-exist-yet">What does not exist yet</h2>
+<p>Sprites and textures, a camera, in-game rendering of tilemaps, raycasts, text input, analog gamepad input, and scene/asset loading. See the <a href="#roadmap">roadmap</a> for how these are planned for 2.5D.</p>
+<h2 id="overview-where-to-start">Where to start</h2>
+<ol>
+<li><a href="#getting-started">Getting started</a>: install dependencies, build, run.</li>
+<li><a href="#project-structure">Project structure</a>: the folder layout every game follows, and how to create one.</li>
+<li><a href="#architecture">Architecture</a>: how init, the main loop and shutdown fit together.</li>
+<li>Subsystem pages in the sidebar.</li>
+</ol>
+</section>
+<section class="page" id="getting-started-section">
+<h1 id="getting-started">Getting started</h1>
+<h2 id="getting-started-requirements">Requirements</h2>
+<ul>
+<li>A C11 compiler (the Makefile uses <code>gcc</code>, which is Apple clang on macOS)</li>
+<li>Vulkan headers and loader, plus MoltenVK on macOS</li>
+<li>GLFW 3.3+</li>
+<li><code>pkg-config</code></li>
+<li><code>glslc</code> (from shaderc) to compile the GLSL shaders</li>
+</ul>
+<h2 id="getting-started-install-dependencies">Install dependencies</h2>
+<pre><code class="language-bash"># macOS or Debian/Ubuntu
+make deps
+</code></pre>
+<p>On macOS this runs <code>brew install glfw vulkan-headers vulkan-loader molten-vk shaderc</code>.</p>
+<h2 id="getting-started-quick-start">Quick start</h2>
+<pre><code class="language-bash">make deps              # once: installs the dependencies
+make run               # builds the engine and runs the empty starter project
+make project my-game   # creates projects/my-game and makes it the active project
+make run               # now runs my-game
+</code></pre>
+<p><code>make run</code> always runs the <strong>active project</strong>: the one you created last with <code>make project</code>, or the built-in empty starter if you have not made one. Edit <code>scripts/game.c</code> (game logic), <code>ui/hud.c</code> (UI), <code>input/controls.json</code> (controls) and <code>config/game.json</code> (window) in your project and run again.</p>
+<h2 id="getting-started-all-commands">All commands</h2>
+<pre><code class="language-bash">make run               # build and run the active project
+make project my-game   # new project in projects/my-game (also sets it active)
+make run PROJECT=path  # run a specific project once, without changing the active one
+make demo              # run the feature demo (terrain, pathfinding, ECS, UI, sound)
+make test              # unit tests
+make release           # optimized engine build
+make lib               # only libopxium.a and the shaders
+make clean
+make rebuild
+make help              # list everything
+</code></pre>
+<p><code>make project</code> takes the name as a plain argument. If the name matches a make target (for example <code>test</code>), write <code>make project NAME=test</code> instead. <code>make project NAME=my-game DIR=~/games</code> puts the project in another folder.</p>
+<p>The engine finds its shaders and default font through the directory it was built in; set <code>OPXIUM_ROOT</code> if you move the engine.</p>
+<div class="callout important">
+<p>A game folder missing any standard folder is rejected at startup with a message listing what is missing. If the UI shaders or default font cannot be found, the engine still starts but prints <code>UI disabled</code> and shows only the clear color.</p>
+</div>
+<h2 id="getting-started-what-a-games-mainc-looks-like">What a game's <code>main.c</code> looks like</h2>
+<pre><code class="language-c">#include &quot;opxium/opxium.h&quot;
+
+int main(void) {
+    OpxiumConfig config = opxium_default_config();   // title/size come from config/game.json
+    config.projectRoot = &quot;.&quot;;
+
+    OpxiumEngine engine;
+    if (opxium_engine_init(&amp;engine, &amp;config) != OPXIUM_SUCCESS) return 1;
+
+    opxium_engine_set_update_callback(&amp;engine, game_update, NULL); // scripts/
+    opxium_engine_set_ui_callback(&amp;engine, hud_draw, NULL);        // ui/
+
+    opxium_engine_run(&amp;engine);
+    opxium_engine_shutdown(&amp;engine);
+    return 0;
+}
+</code></pre>
+<h2 id="getting-started-engine-repository-layout">Engine repository layout</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>include/opxium/</code></td>
+<td>Public headers</td>
+</tr>
+<tr>
+<td><code>src/core/</code></td>
+<td>Engine init, main loop, shutdown, project layout (<code>engine.c</code>, <code>project.c</code>)</td>
+</tr>
+<tr>
+<td><code>src/platform/</code></td>
+<td>GLFW window</td>
+</tr>
+<tr>
+<td><code>src/renderer/</code></td>
+<td>Vulkan setup and the UI renderer</td>
+</tr>
+<tr>
+<td><code>src/input/</code></td>
+<td>Action-map input</td>
+</tr>
+<tr>
+<td><code>src/ui/</code></td>
+<td>Clay plumbing (<code>clay_ui.c</code>) and the older immediate-mode <code>ui.c</code> (unused)</td>
+</tr>
+<tr>
+<td><code>src/audio/</code>, <code>src/ecs/</code>, <code>src/physics/</code>, <code>src/world/</code></td>
+<td>Subsystems (<code>world</code> = tilemap, terrain, pathfinding)</td>
+</tr>
+<tr>
+<td><code>shaders/</code>, <code>resources/</code></td>
+<td>Engine GLSL and the default font</td>
+</tr>
+<tr>
+<td><code>mk/</code>, <code>templates/</code>, <code>tools/</code></td>
+<td>Build rules for games, the project scaffold, the generator script</td>
+</tr>
+<tr>
+<td><code>examples/demo/</code></td>
+<td>A complete game project</td>
+</tr>
+<tr>
+<td><code>vendor/</code></td>
+<td>Single-header third-party libraries: <code>clay.h</code>, <code>miniaudio.h</code>, <code>stb_truetype.h</code>, <code>cJSON</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="getting-started-troubleshooting">Troubleshooting</h2>
+<ul>
+<li><strong><code>VK_ERROR_INCOMPATIBLE_DRIVER</code> (-9)</strong> on macOS: MoltenVK could not reach Metal. This happens inside restricted sandboxes; run from a normal terminal.</li>
+<li><strong><code>glslc: No such file or directory</code></strong>: install <code>shaderc</code>.</li>
+<li><strong><code>Validation layers requested but not available</code></strong>: harmless; install the Vulkan validation layers to silence it.</li>
+</ul>
+</section>
+<section class="page" id="how-it-works-section">
+<h1 id="how-it-works">How Opxium works</h1>
+<p>This page explains how the pieces connect, then walks through a small game you can copy. Read it once and the other pages will make sense.</p>
+<h2 id="how-it-works-the-big-picture">The big picture</h2>
+<p>Your game is a normal C program. It creates <strong>one engine object</strong>, hands it a few of your functions (callbacks), and calls <code>opxium_engine_run</code>. From then on the engine owns the loop and calls you.</p>
+<pre><code>your main.c
+  opxium_engine_init(&amp;engine, &amp;config)     engine opens a window, GPU, audio, input
+  opxium_engine_set_..._callback(...)      you give it your functions
+  opxium_engine_run(&amp;engine)               loop runs until the window closes or you quit
+  opxium_engine_shutdown(&amp;engine)
+</code></pre>
+<p>Everything the engine owns is a field on the <code>OpxiumEngine</code> struct, and every callback receives a pointer to it. That is how your code reaches the engine:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What it is</th>
+<th>Page</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>engine-&gt;input</code></td>
+<td>Named actions from <code>input/controls.json</code></td>
+<td><a href="#input">Input</a></td>
+</tr>
+<tr>
+<td><code>engine-&gt;audio</code></td>
+<td>Sound playback</td>
+<td><a href="#audio">Audio</a></td>
+</tr>
+<tr>
+<td><code>engine-&gt;ecs</code></td>
+<td>Entities, components and systems</td>
+<td><a href="#ecs">ECS</a></td>
+</tr>
+<tr>
+<td><code>engine-&gt;physics</code></td>
+<td>3D rigid-body world</td>
+<td><a href="#physics">Physics</a></td>
+</tr>
+<tr>
+<td><code>engine-&gt;uiRenderer</code></td>
+<td>Draws rectangles and text</td>
+<td><a href="#renderer">Renderer</a></td>
+</tr>
+<tr>
+<td><code>engine-&gt;project</code></td>
+<td>Your project's folders and file lookup</td>
+<td><a href="#project-structure">Project structure</a></td>
+</tr>
+</tbody>
+</table></div>
+<p>The engine does <strong>not</strong> own your game data. A tilemap, a player, an inventory: you create them, keep them in your own struct, and give the engine a pointer to it (<code>userData</code>) when you register a callback.</p>
+<h2 id="how-it-works-what-happens-at-startup">What happens at startup</h2>
+<p><code>opxium_engine_init</code> does these in order and stops with an error if the first step fails:</p>
+<ol>
+<li><strong>Checks your project folders.</strong> All of <code>assets/ audio/ input/ scenes/ scripts/ ui/ config/</code> must exist, or you get a message naming what is missing.</li>
+<li><strong>Reads <code>config/game.json</code></strong> (title, window size). These override what you put in <code>OpxiumConfig</code>.</li>
+<li>Opens the window and sets up Vulkan.</li>
+<li>Starts audio, loads <code>input/controls.json</code>, and creates the UI renderer.</li>
+</ol>
+<h2 id="how-it-works-what-happens-every-frame">What happens every frame</h2>
+<pre><code>poll window events
+update input actions          so opx_action_pressed(...) is current
+your update callback          once per frame, dt = real frame time
+update-phase ECS systems      once per frame
+repeat 0 to 5 times, at a constant step (default 1/60 s):
+    your fixed-update callback
+    fixed-phase ECS systems
+    physics step
+draw:
+    your UI callback          you draw the world and the UI here
+    present
+</code></pre>
+<p>Two clocks, on purpose:</p>
+<ul>
+<li><strong>Update</strong> runs once per rendered frame and gets the real elapsed time. Use it for input handling, menus and animation.</li>
+<li><strong>Fixed update</strong> runs at a constant step no matter the frame rate. Use it for movement, AI and anything where speed must not change with FPS.</li>
+</ul>
+<h2 id="how-it-works-where-your-code-goes">Where your code goes</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>You want to...</th>
+<th>Put it in</th>
+<th>Hooked up with</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>React to buttons, run menus</td>
+<td><code>scripts/</code></td>
+<td><code>opxium_engine_set_update_callback</code></td>
+</tr>
+<tr>
+<td>Move things, run AI</td>
+<td><code>scripts/</code></td>
+<td><code>opxium_engine_set_fixed_update_callback</code>, or an ECS system</td>
+</tr>
+<tr>
+<td>Draw the world and the HUD</td>
+<td><code>ui/</code></td>
+<td><code>opxium_engine_set_ui_callback</code></td>
+</tr>
+<tr>
+<td>Change what a key does</td>
+<td><code>input/controls.json</code></td>
+<td>nothing, just edit it</td>
+</tr>
+<tr>
+<td>Change window title or size</td>
+<td><code>config/game.json</code></td>
+<td>nothing, just edit it</td>
+</tr>
+</tbody>
+</table></div>
+<p>Every <code>.c</code> file under <code>scripts/</code> and <code>ui/</code> is compiled automatically, along with <code>main.c</code>. You never edit a build file.</p>
+<h2 id="how-it-works-the-pieces-and-how-they-connect">The pieces and how they connect</h2>
+<p><strong>Input.</strong> <code>controls.json</code> maps an action name to keys and buttons. Your code only ever asks about the name, for example <code>opx_action_down(&amp;engine-&gt;input, "left")</code>. Remapping never touches code.</p>
+<p><strong>World data.</strong> <code>OPXTilemap</code> is a grid of tiles with an id, a height and flags. <code>opx_terrain_generate</code> fills one from a seed. <code>opx_tilemap_move_box</code> moves a character through it with collision, and <code>opx_path_find</code> finds a route across it. They are plain functions that take your map, so they work anywhere in your code.</p>
+<p><strong>ECS.</strong> Instead of one big struct, you can describe things as entities with components (<code>Position</code>, <code>Velocity</code>) and register a system that runs on every entity having certain components. The engine calls registered systems for you, in the update or fixed phase. Use it when you have many similar things (enemies, pickups). A single player is fine as plain data.</p>
+<p><strong>Drawing.</strong> There is no sprite or texture renderer yet. Today everything is drawn with <code>opx_uirender_rect</code> (a coloured rectangle) and Clay text, inside your UI callback. Things are drawn in the order you call them, so draw the world first and Clay UI after it, and the UI ends up on top. One frame holds up to about 8,000 rectangles and glyphs combined, which is plenty for a map of around 60 by 60 tiles. A sprite renderer is the next roadmap item.</p>
+<p><strong>Audio.</strong> <code>opx_sound_load</code> (a file in <code>audio/</code>) or <code>opx_sound_create_tone</code> (generated) gives you a handle. <code>opx_sound_play(engine-&gt;audio, handle)</code> plays it.</p>
+<p><strong>Project files.</strong> Use <code>opx_project_resolve(&amp;engine-&gt;project, OPX_DIR_AUDIO, "sfx/jump.wav", path, size)</code> to turn a name into a real path, rather than building paths by hand.</p>
+<h2 id="how-it-works-a-complete-small-game">A complete small game</h2>
+<p>A player walks around a generated island. Create it with <code>make project island</code>, then replace these files. This code is built and checked to compile.</p>
+<p><strong><code>input/controls.json</code></strong></p>
+<pre><code class="language-json">{
+  &quot;actions&quot;: {
+    &quot;left&quot;:  [&quot;A&quot;, &quot;Left&quot;],
+    &quot;right&quot;: [&quot;D&quot;, &quot;Right&quot;],
+    &quot;up&quot;:    [&quot;W&quot;, &quot;Up&quot;],
+    &quot;down&quot;:  [&quot;S&quot;, &quot;Down&quot;],
+    &quot;quit&quot;:  [&quot;Escape&quot;]
+  }
+}
+</code></pre>
+<p><strong><code>scripts/game.h</code></strong></p>
+<pre><code class="language-c">#ifndef GAME_H
+#define GAME_H
+
+#include &quot;opxium/opxium.h&quot;
+
+typedef struct {
+    OPXTilemap map;
+    Vec2       player; // world position, 1 unit = 1 tile
+} Game;
+
+bool game_init(Game* game);
+void game_shutdown(Game* game);
+void game_update(OpxiumEngine* engine, float dt, void* userData);       // once per frame
+void game_fixed_update(OpxiumEngine* engine, float dt, void* userData); // fixed timestep
+
+#endif
+</code></pre>
+<p><strong><code>scripts/game.c</code></strong></p>
+<pre><code class="language-c">#include &quot;scripts/game.h&quot;
+
+bool game_init(Game* game) {
+    if (!opx_tilemap_create(&amp;game-&gt;map, 48, 48, 1.0f)) return false;
+
+    OPXTerrainParams terrain = opx_terrain_default_params();
+    terrain.seed = 7;
+    opx_terrain_generate(&amp;game-&gt;map, &amp;terrain);
+
+    // Spawn on the land tile nearest the middle
+    int bestDist = -1;
+    for (int y = 0; y &lt; game-&gt;map.height; y++) {
+        for (int x = 0; x &lt; game-&gt;map.width; x++) {
+            if (opx_tilemap_is_blocked(&amp;game-&gt;map, x, y)) continue;
+            int dx = x - 24, dy = y - 24;
+            if (bestDist &lt; 0 || dx * dx + dy * dy &lt; bestDist) {
+                bestDist = dx * dx + dy * dy;
+                game-&gt;player = opx_tilemap_tile_center(&amp;game-&gt;map, (OPXTileCoord){x, y});
+            }
+        }
+    }
+    return true;
+}
+
+void game_shutdown(Game* game) {
+    opx_tilemap_destroy(&amp;game-&gt;map);
+}
+
+void game_update(OpxiumEngine* engine, float dt, void* userData) {
+    (void)dt; (void)userData;
+    if (opx_action_pressed(&amp;engine-&gt;input, &quot;quit&quot;))
+        opxium_engine_request_quit(engine);
+}
+
+void game_fixed_update(OpxiumEngine* engine, float dt, void* userData) {
+    Game* game = userData;
+    Vec2 dir = vec2((float)opx_action_down(&amp;engine-&gt;input, &quot;right&quot;) - (float)opx_action_down(&amp;engine-&gt;input, &quot;left&quot;),
+                    (float)opx_action_down(&amp;engine-&gt;input, &quot;down&quot;)  - (float)opx_action_down(&amp;engine-&gt;input, &quot;up&quot;));
+    if (vec2_len(dir) &gt; 0.0f) dir = vec2_norm(dir);
+
+    const float speed = 5.0f; // tiles per second
+    game-&gt;player = opx_tilemap_move_box(&amp;game-&gt;map, game-&gt;player, vec2(0.3f, 0.3f),
+                                        vec2_scale(dir, speed * dt), 0.0f, OPX_NO_STEP_LIMIT);
+}
+</code></pre>
+<p><strong><code>ui/hud.h</code></strong></p>
+<pre><code class="language-c">#ifndef HUD_H
+#define HUD_H
+
+#include &quot;opxium/opxium.h&quot;
+
+void hud_draw(OpxiumEngine* engine, const OPXUIInput* input, float dt, void* userData);
+
+#endif
+</code></pre>
+<p><strong><code>ui/hud.c</code></strong></p>
+<pre><code class="language-c">#include &quot;ui/hud.h&quot;
+#include &quot;scripts/game.h&quot;
+#include &lt;clay.h&gt;
+
+#define TILE_PX 12.0f
+
+void hud_draw(OpxiumEngine* engine, const OPXUIInput* input, float dt, void* userData) {
+    (void)input; (void)dt;
+    Game* game = userData;
+    OPXUIRenderer* r = &amp;engine-&gt;uiRenderer;
+
+    // The world: one coloured square per tile, drawn straight through the UI renderer
+    static const float colors[5][3] = {{40, 90, 170}, {222, 205, 140}, {88, 160, 80}, {128, 128, 134}, {240, 244, 250}};
+    for (int y = 0; y &lt; game-&gt;map.height; y++) {
+        for (int x = 0; x &lt; game-&gt;map.width; x++) {
+            const float* c = colors[opx_tilemap_at(&amp;game-&gt;map, x, y)-&gt;id % 5];
+            opx_uirender_rect(r, (float)x * TILE_PX, (float)y * TILE_PX, TILE_PX, TILE_PX, c[0], c[1], c[2], 255);
+        }
+    }
+    opx_uirender_rect(r, game-&gt;player.x * TILE_PX - 4, game-&gt;player.y * TILE_PX - 4, 8, 8, 230, 60, 60, 255);
+
+    // Clay UI on top
+    CLAY(CLAY_ID(&quot;Root&quot;), {.layout = {.sizing = {CLAY_SIZING_GROW(0), CLAY_SIZING_GROW(0)}, .padding = CLAY_PADDING_ALL(16)}}) {
+        CLAY_TEXT(CLAY_STRING(&quot;WASD / arrows to move, Esc to quit&quot;),
+                  CLAY_TEXT_CONFIG({.fontSize = 18, .textColor = {255, 255, 255, 255}}));
+    }
+}
+</code></pre>
+<p><strong><code>main.c</code></strong></p>
+<pre><code class="language-c">#include &quot;opxium/opxium.h&quot;
+#include &quot;scripts/game.h&quot;
+#include &quot;ui/hud.h&quot;
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+int main(void) {
+    OpxiumConfig config = opxium_default_config();
+    config.projectRoot = &quot;.&quot;;
+
+    OpxiumEngine engine;
+    if (opxium_engine_init(&amp;engine, &amp;config) != OPXIUM_SUCCESS) return EXIT_FAILURE;
+
+    Game game = {0};
+    if (!game_init(&amp;game)) { opxium_engine_shutdown(&amp;engine); return EXIT_FAILURE; }
+
+    opxium_engine_set_update_callback(&amp;engine, game_update, &amp;game);
+    opxium_engine_set_fixed_update_callback(&amp;engine, game_fixed_update, &amp;game);
+    opxium_engine_set_ui_callback(&amp;engine, hud_draw, &amp;game);
+
+    opxium_engine_run(&amp;engine);
+
+    game_shutdown(&amp;game);
+    opxium_engine_shutdown(&amp;engine);
+    return EXIT_SUCCESS;
+}
+</code></pre>
+<p>Run it with <code>make run</code>. The key idea is the <code>Game</code> struct: you create it in <code>main</code>, pass <code>&amp;game</code> as <code>userData</code> to each callback, and every callback gets it back. That is how your data and the engine's loop connect.</p>
+<h2 id="how-it-works-where-to-go-next">Where to go next</h2>
+<ul>
+<li>Add an enemy that chases the player: call <code>opx_path_find</code> from your fixed update, or make enemies ECS entities with a follow system. <code>examples/demo/scripts/demo.c</code> does this.</li>
+<li>Add sound: <code>opx_sound_create_tone</code> for a quick beep, or put a file in <code>audio/sfx/</code> and <code>opx_sound_load</code> it.</li>
+<li>Change the terrain: edit the <code>OPXTerrainParams</code> (seed, water level, height). See <a href="#world">World</a>.</li>
+<li>Read the demo: <code>make demo</code> runs it, and its source in <code>examples/demo</code> shows all of the above together.</li>
+</ul>
+</section>
+<section class="page" id="project-structure-section">
+<h1 id="project-structure">Project structure</h1>
+<p>Every Opxium game follows the same folder layout. The engine looks for things in fixed places, so any Opxium project is immediately familiar and tools can rely on it. If a standard folder is missing, <code>opxium_engine_init</code> stops with <code>OPXIUM_ERROR_PROJECT_INVALID</code> and lists what is absent:</p>
+<pre><code>[Opxium Project] Missing folder: input/
+[Opxium Project] '.' does not follow the Opxium project layout (1 folder(s) missing).
+                 Create them, or start a new project with `make project &lt;name&gt;`.
+</code></pre>
+<h2 id="project-structure-the-layout">The layout</h2>
+<pre><code>mygame/
+  Makefile            includes the engine's mk/game.mk
+  main.c              entry point
+  assets/             textures, sprites, fonts, tilemaps
+    textures/  sprites/  fonts/
+  audio/              music and sound effects
+    music/  sfx/
+  input/              controls.json action map
+  scenes/             scene and level data
+  scripts/            gameplay C code, compiled automatically
+  ui/                 UI layout C code and themes, compiled automatically
+  config/             game.json (title, window size, validation)
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Folder</th>
+<th>Kind</th>
+<th>Rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>assets/</code></td>
+<td>data</td>
+<td>Anything visual. Sub-folders by type.</td>
+</tr>
+<tr>
+<td><code>audio/</code></td>
+<td>data</td>
+<td><code>music/</code> for long streamed tracks, <code>sfx/</code> for short effects.</td>
+</tr>
+<tr>
+<td><code>input/</code></td>
+<td>data</td>
+<td><a href="#input"><code>controls.json</code></a> maps action names to keys, mouse buttons and gamepad buttons.</td>
+</tr>
+<tr>
+<td><code>scenes/</code></td>
+<td>data</td>
+<td>Reserved for scene and level files.</td>
+</tr>
+<tr>
+<td><code>scripts/</code></td>
+<td>code</td>
+<td>Every <code>*.c</code> under it is compiled and linked.</td>
+</tr>
+<tr>
+<td><code>ui/</code></td>
+<td>code</td>
+<td>Every <code>*.c</code> under it is compiled and linked. Declare Clay layouts here.</td>
+</tr>
+<tr>
+<td><code>config/</code></td>
+<td>data</td>
+<td><code>game.json</code>: <code>title</code>, <code>width</code>, <code>height</code>, <code>validation</code>. All optional.</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>main.c</code> is the only source file at the project root.</p>
+<h2 id="project-structure-create-a-project">Create a project</h2>
+<pre><code class="language-bash">make project my-game              # creates projects/my-game and makes it the active project
+make run                          # runs it
+</code></pre>
+<p>From the engine folder, <code>make run</code> runs the active project: the last one you created, or the built-in empty starter if you have not made one. Useful variations:</p>
+<pre><code class="language-bash">make project NAME=my-game DIR=~/games   # create it somewhere else
+make run PROJECT=~/games/my-game        # run a specific project once
+cd projects/my-game &amp;&amp; make run         # run from inside the project
+</code></pre>
+<p><code>projects/</code> and the active-project marker (<code>.opxium-project</code>) are git-ignored, so engine updates never touch your games. Give each game its own git repository (<code>git init</code> inside it), or move it out of <code>projects/</code> and pass <code>PROJECT=</code> / run it from its folder.</p>
+<p>The scaffold comes from <code>templates/project</code>, which also is the empty starter, so what you run first is exactly what <code>make project</code> copies. It has the full folder layout, a <code>main.c</code>, a quit action, and a small screen of hints. The generated <code>Makefile</code> has two lines. <code>OPXIUM_DIR</code> points at your engine checkout and can be overridden: <code>make OPXIUM_DIR=/other/Opxium</code>.</p>
+<pre><code class="language-make">OPXIUM_DIR ?= /path/to/Opxium
+include $(OPXIUM_DIR)/mk/game.mk
+</code></pre>
+<p><code>mk/game.mk</code> builds the engine library if needed, compiles <code>main.c</code>, <code>scripts/</code> and <code>ui/</code>, links everything and provides <code>make</code>, <code>make run</code> and <code>make clean</code>.</p>
+<h2 id="project-structure-finding-files-from-code">Finding files from code</h2>
+<p>Use the project API instead of building paths by hand (<a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/project.h">project.h</a>):</p>
+<pre><code class="language-c">char path[OPX_PATH_MAX];
+if (opx_project_resolve(&amp;engine-&gt;project, OPX_DIR_AUDIO, &quot;sfx/jump.wav&quot;, path, sizeof(path))) {
+    opx_sound_load(engine-&gt;audio, path, false);
+}
+</code></pre>
+<p><code>opx_project_resolve</code> joins <code>&lt;project&gt;/&lt;folder&gt;/&lt;relative&gt;</code> and rejects absolute paths, backslashes and <code>..</code> segments, so content cannot reach outside its folder. <code>opx_project_read_file</code> reads a file from a standard folder into a string.</p>
+<h2 id="project-structure-running">Running</h2>
+<p>The project root is <code>config.projectRoot</code> (default <code>"."</code>), so run the game from its own folder. <code>make run</code> does this. The window title and size come from <code>config/game.json</code> and override the values in <code>OpxiumConfig</code>.</p>
+<h2 id="project-structure-engine-resources-versus-game-assets">Engine resources versus game assets</h2>
+<p>The engine's own files (UI shaders, default font) stay in the engine repo under <code>build/shaders/</code> and <code>resources/</code>. They are found through <code>opx_engine_resource_path</code>, which uses <code>$OPXIUM_ROOT</code> when set and otherwise the directory the engine was built in. Game assets always live in the project.</p>
+<h2 id="project-structure-engine-repository-layout">Engine repository layout</h2>
+<pre><code>include/opxium/   public headers
+src/              engine source, one folder per module (core, platform, renderer, input, audio, ecs, physics, ui)
+shaders/          engine GLSL
+resources/        engine runtime files (default font)
+vendor/           single-header third-party libraries (clay, miniaudio, stb_truetype, cJSON)
+mk/               shared make rules (platform.mk, game.mk)
+templates/project the empty starter that `make run` runs first and `make project` copies
+examples/demo     a feature showcase project (`make demo`)
+tools/            new-project.sh (behind `make project`)
+projects/         your games (git-ignored, created by `make project`)
+tests/            unit tests (`make test`)
+docs/             the docs site: one hand-written static page, index.html
+</code></pre>
+</section>
+<section class="page" id="architecture-section">
+<h1 id="architecture">Architecture</h1>
+<p>All engine state lives in one <code>OpxiumEngine</code> struct (<a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/engine.h">engine.h</a>). Subsystems are plain C modules with <code>init</code>/<code>destroy</code> pairs and no global state, except Clay, which keeps its own context.</p>
+<h2 id="architecture-initialization-order">Initialization order</h2>
+<p><code>opxium_engine_init</code> creates things in this order and tears them down in reverse:</p>
+<ol>
+<li>Project layout check (<code>opx_project_open</code>) and <code>config/game.json</code> overrides. Fails before anything else if a standard folder is missing.</li>
+<li>GLFW window</li>
+<li>Vulkan instance (adds the portability extension on macOS)</li>
+<li>Window surface</li>
+<li>Physical device pick, then logical device and queues</li>
+<li>Swapchain</li>
+<li>Renderer: render pass, framebuffers, command pool</li>
+<li>Command buffers (one per frame in flight) and sync objects (semaphores and fences)</li>
+<li>ECS world, physics world, audio engine, input action map (<code>input/controls.json</code>)</li>
+<li>UI renderer and Clay (non-fatal: on failure the engine runs without UI)</li>
+</ol>
+<p>Failures in steps 0 to 7 clean up what was created and return an <code>OpxiumResult</code> error.</p>
+<h2 id="architecture-main-loop">Main loop</h2>
+<p><code>opxium_engine_run</code> repeats until the window closes or <code>opxium_engine_request_quit</code> is called:</p>
+<pre><code>poll window events
+update input actions
+update callback          (your scripts/ code, optional)
+update-phase ECS systems
+fixed steps (0..5)       for each: fixed update callback, fixed-phase ECS systems, physics step
+draw_frame:
+    wait for this frame's fence
+    update UI   (mouse input, Clay begin, ui callback, Clay end, queue draw commands)
+    acquire swapchain image
+    record command buffer (clear, then UI draw)
+    submit, present
+</code></pre>
+<p><code>MAX_FRAMES_IN_FLIGHT</code> is 2, so CPU work for frame N+1 overlaps GPU work for frame N. Per-frame resources (command buffer, semaphores, fence, UI vertex buffer) are indexed by <code>currentFrame</code>.</p>
+<div class="callout note">
+<p>Simulation runs on a fixed timestep (<code>config.fixedTimestep</code>, default <code>1/60</code>): an accumulator turns the real frame time into 0 to 5 whole steps per frame, so game speed does not depend on frame rate. See <a href="#world-fixed-timestep">World</a>.</p>
+</div>
+<h2 id="architecture-coordinates-and-hidpi">Coordinates and HiDPI</h2>
+<p>UI layout uses logical window units (what GLFW reports for the window and cursor). The swapchain is in physical pixels, which is larger on Retina displays. The UI vertex shader converts logical units to clip space with a push constant, so layout and mouse input stay in the same space regardless of DPI.</p>
+<h2 id="architecture-known-gaps">Known gaps</h2>
+<ul>
+<li>The swapchain is not recreated on resize (<code>TODO</code> in <code>draw_frame</code>).</li>
+<li>Present and submit results are not checked.</li>
+</ul>
+</section>
+<section class="page" id="input-section">
+<h1 id="input">Input</h1>
+<p>Games read <strong>actions</strong>, not keys. An action is a name such as <code>jump</code> that you map to one or more physical inputs in <code>input/controls.json</code>. Code asks about the action, so remapping never touches gameplay code.</p>
+<h2 id="input-controlsjson">controls.json</h2>
+<pre><code class="language-json">{
+  &quot;actions&quot;: {
+    &quot;jump&quot;:  [&quot;Space&quot;, &quot;Gamepad:A&quot;],
+    &quot;move_left&quot;:  [&quot;A&quot;, &quot;Left&quot;, &quot;Gamepad:DpadLeft&quot;],
+    &quot;fire&quot;:  &quot;Mouse:Left&quot;,
+    &quot;quit&quot;:  [&quot;Escape&quot;, &quot;Gamepad:Start&quot;]
+  }
+}
+</code></pre>
+<p>Each action is a binding string or an array of them; the action is active when any binding is active. Names are case-insensitive.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Names</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Letters and digits</td>
+<td><code>A</code> to <code>Z</code>, <code>0</code> to <code>9</code></td>
+</tr>
+<tr>
+<td>Function keys</td>
+<td><code>F1</code> to <code>F12</code></td>
+</tr>
+<tr>
+<td>Named keys</td>
+<td><code>Space</code>, <code>Enter</code>, <code>Escape</code>, <code>Tab</code>, <code>Backspace</code>, <code>Left</code>, <code>Right</code>, <code>Up</code>, <code>Down</code>, <code>LeftShift</code>, <code>RightShift</code>, <code>LeftControl</code>, <code>RightControl</code>, <code>LeftAlt</code>, <code>RightAlt</code></td>
+</tr>
+<tr>
+<td>Mouse</td>
+<td><code>Mouse:Left</code>, <code>Mouse:Right</code>, <code>Mouse:Middle</code></td>
+</tr>
+<tr>
+<td>Gamepad</td>
+<td><code>Gamepad:A</code>, <code>B</code>, <code>X</code>, <code>Y</code>, <code>LeftBumper</code>, <code>RightBumper</code>, <code>Back</code>, <code>Start</code>, <code>DpadUp</code>, <code>DpadRight</code>, <code>DpadDown</code>, <code>DpadLeft</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Limits: 64 actions, 8 bindings per action, 31-character action names. Unknown binding names print a warning and are skipped. Gamepad buttons use the first connected gamepad.</p>
+<h2 id="input-using-actions">Using actions</h2>
+<pre><code class="language-c">void game_update(OpxiumEngine* engine, float dt, void* userData) {
+    if (opx_action_pressed(&amp;engine-&gt;input, &quot;jump&quot;))  { /* went down this frame */ }
+    if (opx_action_down(&amp;engine-&gt;input, &quot;move_left&quot;)) { /* held */ }
+    if (opx_action_released(&amp;engine-&gt;input, &quot;fire&quot;))  { /* went up this frame */ }
+}
+</code></pre>
+<p>The engine loads <code>input/controls.json</code> at startup and updates action state once per frame, before your update callback runs. If the file is missing the engine prints a notice and no actions are bound, so every query returns <code>false</code>.</p>
+<p>Register your callback once after init:</p>
+<pre><code class="language-c">opxium_engine_set_update_callback(&amp;engine, game_update, &amp;myState);
+</code></pre>
+<h2 id="input-not-yet-supported">Not yet supported</h2>
+<p>Analog sticks and triggers, text input, mouse position as an action, runtime rebinding and saving a player's remapped controls. Mouse position is available to UI code through <code>OPXUIInput</code>.</p>
+</section>
+<section class="page" id="renderer-section">
+<h1 id="renderer">Renderer</h1>
+<h2 id="renderer-vulkan-core">Vulkan core</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>File</th>
+<th>Responsibility</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>src/renderer/instance.c</code></td>
+<td>Instance, optional validation layers, macOS portability enumeration</td>
+</tr>
+<tr>
+<td><code>src/renderer/surface.c</code></td>
+<td>GLFW surface</td>
+</tr>
+<tr>
+<td><code>src/renderer/device.c</code></td>
+<td>Physical device selection (graphics + present queue, swapchain support), logical device, <code>VK_KHR_portability_subset</code> when exposed</td>
+</tr>
+<tr>
+<td><code>src/renderer/swapchain.c</code></td>
+<td>Surface format (prefers <code>B8G8R8A8_SRGB</code>), present mode (prefers mailbox, falls back to FIFO), image views</td>
+</tr>
+<tr>
+<td><code>src/renderer/renderer.c</code></td>
+<td>Single color render pass, one framebuffer per swapchain image, command pool</td>
+</tr>
+</tbody>
+</table></div>
+<p>Each frame clears to a dark blue and then draws the UI inside the same render pass.</p>
+<h2 id="renderer-ui-renderer">UI renderer</h2>
+<p><code>OPXUIRenderer</code> (<a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/ui_renderer.h">ui_renderer.h</a>) is a batched 2D renderer used for rectangles and text.</p>
+<ul>
+<li><strong>Pipeline:</strong> one graphics pipeline with alpha blending, dynamic viewport and scissor, and no depth test.</li>
+<li><strong>Shaders:</strong> <code>shaders/ui.vert</code> maps logical coordinates to clip space using a <code>vec2</code> push constant. <code>shaders/ui.frag</code> multiplies the vertex color alpha by an R8 atlas sample.</li>
+<li><strong>Atlas:</strong> a 512x512 <code>R8_UNORM</code> texture. ASCII 32 to 126 are baked from the engine's default font (<code>resources/fonts/default.ttf</code>) at 48 px with <code>stb_truetype</code>. A 4x4 white block in the corner lets solid rectangles use the same shader.</li>
+<li><strong>Vertices:</strong> up to 49,152 per frame (8,192 quads) in a host-visible buffer, one buffer per frame in flight.</li>
+<li><strong>Color:</strong> colors are given as sRGB 0 to 255. When the swapchain is an sRGB format they are converted to linear before upload so they look as authored.</li>
+</ul>
+<h3 id="renderer-api">API</h3>
+<pre><code class="language-c">opx_uirender_begin(r, frameIndex, logicalW, logicalH);
+opx_uirender_rect(r, x, y, w, h, red, green, blue, alpha);
+opx_uirender_text(r, x, y, fontSize, &quot;text&quot;, len, red, green, blue, alpha);
+opx_uirender_record(r, commandBuffer, swapchainExtent); // inside a render pass
+</code></pre>
+<h2 id="renderer-limits">Limits</h2>
+<p>No textures other than the font, no rounded corners, no clipping (Clay scissor commands are ignored), no depth buffer. The 2.5D renderer will add sprites, a camera and depth; see the <a href="#roadmap">roadmap</a>.</p>
+</section>
+<section class="page" id="ui-section">
+<h1 id="ui">UI</h1>
+<p>The UI is built with <a href="https://github.com/nicbarker/clay">Clay</a>, a single-header layout library. Clay computes positions and sizes and emits render commands; Opxium draws them through the <a href="#renderer-ui-renderer">UI renderer</a>.</p>
+<p><strong>Game UI lives in the project's <code>ui/</code> folder.</strong> The engine only provides the plumbing and calls your function every frame.</p>
+<h2 id="ui-files">Files</h2>
+<ul>
+<li><code>vendor/clay.h</code>: Clay. <code>CLAY_IMPLEMENTATION</code> is defined in exactly one engine file, <code>src/ui/clay_ui.c</code>. Game code just <code>#include &lt;clay.h&gt;</code>.</li>
+<li><code>src/ui/clay_ui.c</code> and <code>include/opxium/clay_ui.h</code>: engine plumbing (memory, text measurement, drawing).</li>
+<li><code>&lt;project&gt;/ui/*.c</code>: your layouts. See <code>examples/demo/ui/hud.c</code>.</li>
+<li><code>src/ui/ui.c</code>: an older custom immediate-mode UI. It is compiled but no longer used by the engine.</li>
+</ul>
+<h2 id="ui-per-frame-flow">Per-frame flow</h2>
+<p>Register one UI callback after init:</p>
+<pre><code class="language-c">opxium_engine_set_ui_callback(&amp;engine, hud_draw, &amp;myState);
+</code></pre>
+<p>Each frame the engine does:</p>
+<ol>
+<li>Sets Clay's layout size and pointer state and calls <code>Clay_BeginLayout</code>.</li>
+<li>Calls <code>hud_draw(engine, input, dt, userData)</code>. Declare elements with <code>CLAY(...)</code> and <code>CLAY_TEXT(...)</code> here.</li>
+<li>Calls <code>Clay_EndLayout</code> and draws the returned commands: rectangle, border (four rectangles) and text. Other command types are ignored.</li>
+</ol>
+<p>Inside the callback, handle interaction using <strong>last frame's layout</strong> (<code>Clay_PointerOver</code>, <code>Clay_GetElementData</code>) before declaring elements. <code>input-&gt;mouseClicked</code> is true on the frame the left button goes down.</p>
+<h2 id="ui-text-measurement">Text measurement</h2>
+<p>Clay needs text sizes before drawing. <code>measure_text</code> in <code>clay_ui.c</code> uses the baked glyph advances from the renderer, so measured and drawn widths agree. Line height is <code>fontSize * 1.25</code>. Only the engine's default font is available for now; fonts in <code>assets/fonts/</code> are not loaded yet.</p>
+<h2 id="ui-writing-a-layout">Writing a layout</h2>
+<pre><code class="language-c">void hud_draw(OpxiumEngine* engine, const OPXUIInput* input, float dt, void* userData) {
+    CLAY(CLAY_ID(&quot;Panel&quot;), {
+        .layout = {
+            .sizing = {CLAY_SIZING_FIXED(300), CLAY_SIZING_FIT(0)},
+            .padding = CLAY_PADDING_ALL(20),
+            .childGap = 14,
+            .layoutDirection = CLAY_TOP_TO_BOTTOM,
+        },
+        .backgroundColor = {30, 30, 46, 235},
+    }) {
+        CLAY_TEXT(CLAY_STRING(&quot;Hello&quot;),
+                  CLAY_TEXT_CONFIG({.fontSize = 18, .textColor = {205, 214, 244, 255}}));
+    }
+}
+</code></pre>
+<p>Colors are 0 to 255 per channel. Dynamic text must live in memory that survives until the frame is drawn (use a <code>static</code> buffer or state that outlives the call).</p>
+<h2 id="ui-pointer-input">Pointer input</h2>
+<p>The engine reads the cursor and left mouse button from GLFW each frame and passes <code>OPXUIInput</code> (position, down, clicked, released) to your callback. For keyboard and gamepad use <a href="#input">input actions</a>.</p>
+<h2 id="ui-demo-panel">Demo panel</h2>
+<p><code>examples/demo/ui/hud.c</code> shows the title, FPS, a <strong>Play Sound</strong> button and a <strong>Volume</strong> slider. It exists to prove the pipeline end to end.</p>
+</section>
+<section class="page" id="audio-section">
+<h1 id="audio">Audio</h1>
+<p>Audio uses <a href="https://miniaud.io">miniaudio</a> (<code>vendor/miniaudio.h</code>, implemented once in <code>src/audio/audio.c</code>). The API is in <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/audio.h">audio.h</a>.</p>
+<h2 id="audio-handles">Handles</h2>
+<p>Sounds are referenced by <code>OPXSoundHandle</code>, an index into a fixed table of <code>OPX_MAX_SOUNDS</code> (256). <code>OPX_INVALID_SOUND</code> is returned on failure, and every call is a no-op on an invalid handle.</p>
+<h2 id="audio-lifecycle">Lifecycle</h2>
+<pre><code class="language-c">OPXAudio* audio;
+if (!opx_audio_init(&amp;audio)) { /* continue without sound */ }
+...
+opx_audio_destroy(audio);   // also unloads remaining sounds
+</code></pre>
+<p>The engine owns one <code>OPXAudio*</code> (<code>engine-&gt;audio</code>). If audio init fails it is set to <code>NULL</code> and the engine continues.</p>
+<h2 id="audio-loading-and-playing">Loading and playing</h2>
+<pre><code class="language-c">OPXSoundHandle music = opx_sound_load(audio, &quot;assets/music.ogg&quot;, true);  // stream
+OPXSoundHandle beep  = opx_sound_create_tone(audio, 660.0f, 0.18f);       // generated
+
+opx_sound_play(audio, beep);
+opx_sound_set_volume(audio, music, 0.5f);
+opx_sound_set_looping(audio, music, true);
+opx_audio_set_master_volume(audio, 0.7f);
+</code></pre>
+<ul>
+<li>Formats: WAV, MP3, FLAC, OGG. Pass <code>streaming = true</code> for long music.</li>
+<li><code>opx_sound_create_tone</code> makes a mono sine with a linear decay and keeps its own PCM copy.</li>
+<li><code>opx_sound_play</code> rewinds a sound that has finished, so one-shots can be replayed.</li>
+<li>Also available: stop, pause, resume, <code>is_playing</code>, pitch, and 3D position.</li>
+</ul>
+<div class="callout note">
+<p><code>opx_sound_set_position</code> sets a 3D position but there is no listener update yet, so spatialization is not meaningful until a camera drives the listener.</p>
+</div>
+</section>
+<section class="page" id="world-section">
+<h1 id="world">World</h1>
+<p>Everything a 2.5D level needs on the CPU side: a tile grid with heights, procedural terrain, tile collision and A* pathfinding. None of it depends on rendering, so it can be unit-tested and used for servers or tools. Headers: <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/tilemap.h">tilemap.h</a>, <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/terrain.h">terrain.h</a>, <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/pathfinding.h">pathfinding.h</a>.</p>
+<h2 id="world-tilemap">Tilemap</h2>
+<p>A row-major grid of <code>OPXTile</code>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>id</code></td>
+<td>Game-defined: which sprite or material this tile uses</td>
+</tr>
+<tr>
+<td><code>height</code></td>
+<td>Elevation in whole levels. This is the "2.5D" dimension</td>
+</tr>
+<tr>
+<td><code>flags</code></td>
+<td>Bit flags. <code>OPX_TILE_BLOCKED</code> makes the tile impassable</td>
+</tr>
+</tbody>
+</table></div>
+<pre><code class="language-c">OPXTilemap map;
+opx_tilemap_create(&amp;map, 64, 64, 1.0f);      // width, height, world units per tile
+OPXTile* t = opx_tilemap_at(&amp;map, 10, 4);    // NULL when out of bounds
+t-&gt;height = 2;
+
+OPXTileCoord tile = opx_tilemap_world_to_tile(&amp;map, vec2(10.4f, 4.9f));
+Vec2 centre = opx_tilemap_tile_center(&amp;map, tile);
+opx_tilemap_destroy(&amp;map);
+</code></pre>
+<p>World space has x to the right and y down, matching screen space, with tile (0, 0) at the origin.</p>
+<h3 id="world-saving-and-loading">Saving and loading</h3>
+<p>Maps are JSON and live in <code>assets/</code> (by convention <code>assets/tilemaps/</code>):</p>
+<pre><code class="language-json">{ &quot;width&quot;: 2, &quot;height&quot;: 2, &quot;tileSize&quot;: 1.0,
+  &quot;ids&quot;: [1, 2, 3, 4], &quot;heights&quot;: [0, 1, 2, 3], &quot;flags&quot;: [0, 1, 0, 0] }
+</code></pre>
+<pre><code class="language-c">opx_tilemap_load(&amp;map, &amp;engine-&gt;project, &quot;tilemaps/level1.json&quot;);
+opx_tilemap_save(&amp;map, &amp;engine-&gt;project, &quot;tilemaps/level1.json&quot;); // folder must exist
+</code></pre>
+<h2 id="world-terrain-generation">Terrain generation</h2>
+<pre><code class="language-c">OPXTerrainParams p = opx_terrain_default_params();
+p.seed = 1234;
+opx_terrain_generate(&amp;map, &amp;p);
+</code></pre>
+<p>The generator layers value noise (fractal, <code>octaves</code> of it), optionally pulls the edges down to form an island, and sorts each tile into a band. The same parameters always give the same map on every platform.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>seed</code></td>
+<td>Different seed, different map</td>
+</tr>
+<tr>
+<td><code>scale</code></td>
+<td>Feature size in tiles; larger is smoother</td>
+</tr>
+<tr>
+<td><code>octaves</code>, <code>persistence</code></td>
+<td>Amount and weight of fine detail</td>
+</tr>
+<tr>
+<td><code>waterLevel</code></td>
+<td>0 to 1; elevations below it become water</td>
+</tr>
+<tr>
+<td><code>edgeFalloff</code></td>
+<td>0 to 1; how strongly edges sink, making islands</td>
+</tr>
+<tr>
+<td><code>maxHeight</code></td>
+<td>Tallest land height in levels</td>
+</tr>
+</tbody>
+</table></div>
+<p>Output ids: <code>OPX_TERRAIN_WATER</code>, <code>SAND</code>, <code>GRASS</code>, <code>ROCK</code>, <code>SNOW</code>. Water has height 0 and is <code>OPX_TILE_BLOCKED</code>. Land height rises with elevation up to <code>maxHeight</code>. You can edit the result afterwards, for example to place buildings or carve paths.</p>
+<h2 id="world-tile-collision">Tile collision</h2>
+<pre><code class="language-c">// Can an agent walk from one tile to the next? (blocked, bounds and height difference)
+bool ok = opx_tilemap_can_step(&amp;map, from, to, 1.0f);
+
+// Move a box through the map, sliding along walls and ledges
+Vec2 pos = opx_tilemap_move_box(&amp;map, pos, vec2(0.3f, 0.3f), velocity * dt,
+                                groundHeight, 1.0f);
+</code></pre>
+<p><code>opx_tilemap_move_box</code> resolves X and Y separately so a character slides along walls instead of sticking. A tile stops the box if it is blocked, outside the map, or higher than <code>groundHeight + maxStep</code>; pass <code>OPX_NO_STEP_LIMIT</code> to ignore heights. Large moves are sub-stepped so fast boxes cannot tunnel through thin walls.</p>
+<p>This is separate from the 3D <a href="#physics">physics</a> world, which suits dynamic objects. Use tile collision for characters on the grid.</p>
+<h2 id="world-pathfinding">Pathfinding</h2>
+<pre><code class="language-c">OPXTileCoord path[256];
+int n = opx_path_find(&amp;map, start, goal, NULL, path, 256);
+// n &gt; 0: tiles from start to goal inclusive;  0: no route;  -1: route longer than capacity
+</code></pre>
+<p>A* with a binary heap. Pass <code>OPXPathOptions</code> to change behaviour:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>allowDiagonal</code></td>
+<td><code>true</code></td>
+<td>8-way movement. Diagonals never cut through the corner of a blocked tile</td>
+</tr>
+<tr>
+<td><code>maxStep</code></td>
+<td><code>1</code></td>
+<td>Largest height difference allowed between adjacent tiles</td>
+</tr>
+<tr>
+<td><code>heightCost</code></td>
+<td><code>0.5</code></td>
+<td>Extra cost per level climbed or descended, so routes prefer flat ground</td>
+</tr>
+</tbody>
+</table></div>
+<p>Steps use the same rule as <code>opx_tilemap_can_step</code>, so a path is always walkable by a character using the same <code>maxStep</code>. Straight steps cost 1 and diagonals cost about 1.41. A call allocates working memory proportional to the map size, so cache long-lived routes instead of recomputing every frame.</p>
+<h2 id="world-fixed-timestep">Fixed timestep</h2>
+<p>Movement and AI should not depend on frame rate. Register a fixed update callback:</p>
+<pre><code class="language-c">opxium_engine_set_fixed_update_callback(&amp;engine, game_fixed_update, &amp;state);
+</code></pre>
+<p>It runs zero or more times per frame with a constant <code>dt</code> (<code>config.fixedTimestep</code>, default <code>1/60</code>), right before the physics step, which now uses the same step. If a frame takes so long that more than 5 steps are owed, the backlog is dropped rather than letting the game spiral. The per-frame update callback still runs once per frame with the real frame time.</p>
+<h2 id="world-demo">Demo</h2>
+<p><code>examples/demo</code> generates an island, draws it as a minimap, and walks a marker to wherever you click using <code>opx_path_find</code> and a fixed-update callback. Press <code>R</code> for a new island.</p>
+</section>
+<section class="page" id="ecs-section">
+<h1 id="ecs">Entity Component System</h1>
+<p><a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/ecs.h">ecs.h</a> provides a sparse-set ECS. The world is <code>engine-&gt;ecs</code>. The engine creates it and <strong>runs your registered systems every frame</strong>: once per frame in the update phase, and at the fixed timestep in the fixed-update phase.</p>
+<h2 id="ecs-model">Model</h2>
+<ul>
+<li><strong>Entity:</strong> a <code>uint32_t</code> index. <code>OPX_MAX_ENTITIES</code> is 4096; freed indices are reused.</li>
+<li><strong>Component:</strong> any plain struct. Register its size once to get an <code>OPXComponentID</code> (up to 64 types).</li>
+<li><strong>System:</strong> a function the engine calls for every entity that has a given set of components.</li>
+<li><strong>Storage:</strong> one packed array per component type plus sparse and dense index tables, so add, get and remove are O(1) and iteration over a type is cache friendly.</li>
+<li><strong>Mask:</strong> each entity has a 64-bit mask of the components it owns.</li>
+</ul>
+<h2 id="ecs-usage">Usage</h2>
+<pre><code class="language-c">typedef struct { float x, y; } Position;
+typedef struct { float dx, dy; } Velocity;
+
+static OPXComponentID POS, VEL;
+
+// Runs once for each entity that has both Position and Velocity
+static void move_system(OPXWorld* w, OPXEntity e, float dt, void* user) {
+    Position* p = opx_component_get(w, e, POS);
+    Velocity* v = opx_component_get(w, e, VEL);
+    p-&gt;x += v-&gt;dx * dt;
+    p-&gt;y += v-&gt;dy * dt;
+}
+
+void game_setup(OpxiumEngine* engine) {
+    POS = opx_component_register(&amp;engine-&gt;ecs, sizeof(Position));
+    VEL = opx_component_register(&amp;engine-&gt;ecs, sizeof(Velocity));
+
+    opx_system_add(&amp;engine-&gt;ecs, OPX_PHASE_FIXED_UPDATE,
+                   opx_mask(POS, VEL, -1, -1, -1, -1, -1, -1), move_system, NULL);
+
+    OPXEntity e = opx_entity_create(&amp;engine-&gt;ecs);
+    Position* p = opx_component_add(&amp;engine-&gt;ecs, e, POS);   // zero-initialized
+    p-&gt;x = 10;
+    Velocity* v = opx_component_add(&amp;engine-&gt;ecs, e, VEL);
+    v-&gt;dx = 3;
+}
+</code></pre>
+<p>That is all the wiring needed; <code>opxium_engine_run</code> calls the system. <code>examples/demo/scripts/demo.c</code> does exactly this for a character that follows an A* path.</p>
+<h2 id="ecs-systems">Systems</h2>
+<pre><code class="language-c">int  opx_system_add(world, phase, componentMask, fn, userData);  // returns id, -1 if full
+void opx_system_set_enabled(world, id, enabled);
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Phase</th>
+<th>When it runs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>OPX_PHASE_UPDATE</code></td>
+<td>Once per frame with the real frame time, after the update callback</td>
+</tr>
+<tr>
+<td><code>OPX_PHASE_FIXED_UPDATE</code></td>
+<td>Zero or more times per frame at <code>config.fixedTimestep</code>, after the fixed-update callback and before physics</td>
+</tr>
+</tbody>
+</table></div>
+<p>Use the fixed phase for movement, AI and anything that must not depend on frame rate; use the update phase for animation and presentation. Systems in the same phase run in registration order, up to <code>OPX_MAX_SYSTEMS</code> (64). A mask of <code>0</code> matches every alive entity.</p>
+<p>Per frame the loop is: input, update callback, update-phase systems, then for each fixed step: fixed-update callback, fixed-phase systems, physics. Then drawing.</p>
+<p>Systems may create components, remove components and destroy entities while running. Each entity is re-checked as iteration reaches it, so a destroyed entity is skipped.</p>
+<h2 id="ecs-iterating-by-hand">Iterating by hand</h2>
+<p>For one-off queries outside the frame loop, <code>opx_world_each</code> visits matching entities and can stop early:</p>
+<pre><code class="language-c">static bool count(OPXWorld* w, OPXEntity e, void* user) { (*(int*)user)++; return true; }
+int n = 0;
+opx_world_each(&amp;engine-&gt;ecs, opx_mask(POS, -1, -1, -1, -1, -1, -1, -1), count, &amp;n);
+</code></pre>
+<h2 id="ecs-cautions">Cautions</h2>
+<ul>
+<li>Component pointers are invalidated when another component of the same type is removed (the last element is swapped in).</li>
+<li><code>opx_component_get</code> returns <code>NULL</code> when the entity lacks the component.</li>
+<li>Systems and <code>opx_world_each</code> scan all 4096 entity slots; fine for now, not for large worlds.</li>
+<li>Pools allocate <code>4096 * componentSize</code> bytes per registered type, so keep components small.</li>
+<li>Components must be registered before use; register order is your component id.</li>
+</ul>
+</section>
+<section class="page" id="physics-section">
+<h1 id="physics">Physics and collision</h1>
+<p><a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/physics.h">physics.h</a> implements a small 3D rigid-body world. It is stepped from the main loop (<code>opx_physics_step</code>) but the engine does not create any bodies yet, so nothing moves until game code adds some.</p>
+<h2 id="physics-bodies">Bodies</h2>
+<p><code>opx_body_create(world, position, mass)</code> returns a body id. A mass of <code>0</code> makes a static body. Dynamic bodies get gravity (<code>OPX_GRAVITY</code>, -9.81 on Y), restitution 0.3 and light linear damping. Limits: <code>OPX_MAX_BODIES</code> = 1024.</p>
+<p>Use <code>opx_body_apply_force</code> (accumulated per step) and <code>opx_body_apply_impulse</code> (instant velocity change).</p>
+<h2 id="physics-colliders">Colliders</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Shape</th>
+<th>Add with</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Axis-aligned box</td>
+<td><code>opx_collider_add_aabb(world, body, halfExtents)</code></td>
+</tr>
+<tr>
+<td>Sphere</td>
+<td><code>opx_collider_add_sphere(world, body, radius)</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Set <code>isTrigger</code> on a collider to get collision callbacks without any physical response. Register <code>world-&gt;onCollision</code> to receive an <code>OPXContact</code> (bodies, normal from A to B, penetration depth, contact point).</p>
+<h2 id="physics-step">Step</h2>
+<ol>
+<li>Integrate forces into velocity and velocity into position (semi-implicit Euler).</li>
+<li>Test every collider pair (O(n²) broadphase), AABB/AABB, sphere/sphere and AABB/sphere.</li>
+<li>For hits: call the callback, then unless either side is a trigger apply positional correction (with a small slop) and an impulse using the lower restitution of the pair.</li>
+</ol>
+<p>The test functions <code>opx_aabb_vs_aabb</code>, <code>opx_sphere_vs_sphere</code> and <code>opx_aabb_vs_sphere</code> are public and usable on their own, for example for queries.</p>
+<h2 id="physics-known-limitations">Known limitations</h2>
+<ul>
+<li>The collider-to-body link is stored in <code>collider.offset.x</code>, so collider <code>offset</code> cannot be used as a local offset.</li>
+<li>No rotation response (angular velocity is stored but not integrated), no friction, no raycasts.</li>
+<li>Broadphase is quadratic, so it suits a few hundred colliders.</li>
+<li>Shapes are 3D. For a 2.5D game, characters on the grid should use <a href="#world-tile-collision">tile collision</a> instead, and keep this world for dynamic objects.</li>
+</ul>
+<h2 id="physics-using-it-for-25d">Using it for 2.5D</h2>
+<p>Short answer: use <a href="#world-tile-collision">tile collision</a> for anything that walks on the grid, and treat this world as a general 3D toolbox, not the 2.5D solution. It does not understand tilemaps yet.</p>
+<ul>
+<li><strong>Axes do not line up.</strong> Gravity is <code>-9.81</code> on Y (Y is up here), but the tilemap uses X and Y as the ground plane with Y pointing down the screen, and height is a separate per-tile value. If you use both, pick a mapping yourself, for example physics X to tile X, physics Z to tile Y, and physics Y to height, and set <code>world-&gt;gravity</code> accordingly.</li>
+<li><strong>No terrain contact.</strong> Bodies do not collide with tile heights or blocked tiles. A falling body would pass through the ground unless you add static colliders for it.</li>
+<li><strong>Good fits today:</strong> trigger volumes (pickups, damage zones), sphere projectiles and simple dynamic props, where you supply the ground yourself.</li>
+<li><strong>Planned:</strong> height-aware dynamic bodies that rest on the tilemap surface and stop at blocked tiles. Until then, characters and AI should use <code>opx_tilemap_move_box</code>.</li>
+</ul>
+</section>
+<section class="page" id="math-section">
+<h1 id="math">Math</h1>
+<p><a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/math.h">math.h</a> is header-only with <code>static inline</code> functions.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Functions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Vec2</code></td>
+<td><code>vec2</code>, <code>add</code>, <code>sub</code>, <code>scale</code>, <code>dot</code>, <code>len</code>, <code>norm</code></td>
+</tr>
+<tr>
+<td><code>Vec3</code></td>
+<td><code>vec3</code>, <code>vec3_zero</code>, <code>add</code>, <code>sub</code>, <code>scale</code>, <code>neg</code>, <code>dot</code>, <code>len</code>, <code>norm</code>, <code>cross</code>, <code>lerp</code></td>
+</tr>
+<tr>
+<td><code>Vec4</code></td>
+<td><code>vec4</code>, <code>vec4_from_vec3</code></td>
+</tr>
+<tr>
+<td><code>Quat</code></td>
+<td><code>quat_identity</code>, <code>quat_axis_angle</code>, <code>quat_mul</code>, <code>quat_rotate</code></td>
+</tr>
+<tr>
+<td><code>Mat4</code></td>
+<td><code>mat4_identity</code>, <code>translate</code>, <code>scale</code>, <code>from_quat</code>, <code>mul</code>, <code>perspective</code>, <code>look_at</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Macros: <code>OPX_PI</code>, <code>OPX_DEG2RAD</code>, <code>OPX_RAD2DEG</code>, <code>OPX_CLAMP</code>, <code>OPX_MAX</code>, <code>OPX_MIN</code>.</p>
+<p>Vectors are unions, so you can use <code>v.x</code> or <code>v.v[0]</code>. Matrices are <code>m[4][4]</code>.</p>
+</section>
+<section class="page" id="roadmap-section">
+<h1 id="roadmap">Roadmap</h1>
+<p>Target: a <strong>2.5D game</strong>, meaning a 2D tile world drawn with depth cues (layered sprites, height, perspective or isometric camera) rather than full 3D meshes.</p>
+<h2 id="roadmap-done">Done</h2>
+<ul>
+<li>Vulkan window, swapchain, render pass, frame sync</li>
+<li>Batched 2D UI rendering with text</li>
+<li>Clay layout and mouse input</li>
+<li>Audio playback and generated tones</li>
+<li>Standard project layout, enforced at startup, with a project scaffold</li>
+<li>Action-based input (keyboard, mouse, gamepad buttons) from <code>input/controls.json</code></li>
+<li>Tilemap with heights, JSON load/save (<a href="#world">world</a>)</li>
+<li>Seeded procedural terrain generation</li>
+<li>Tile collision (box movement with step height) and A* pathfinding</li>
+<li>Fixed-timestep simulation loop with a fixed-update callback</li>
+<li>ECS with engine-run systems (update and fixed-update phases), 3D AABB/sphere collision, math library</li>
+</ul>
+<h2 id="roadmap-planned-in-rough-order">Planned, in rough order</h2>
+<ol>
+<li><strong>Sprite renderer:</strong> textured quads, texture loading, sprite sheets, depth sorting, a 2D/iso camera. Extends the UI pipeline with an image atlas and a camera uniform. This is also what will draw tilemaps in-game; today the demo draws a flat minimap with rectangles.</li>
+<li><strong>Input extras:</strong> analog sticks and triggers, runtime rebinding.</li>
+<li><strong>Pathfinding extras:</strong> path smoothing, a request queue, and jump-point search for large maps.</li>
+<li><strong>More generators:</strong> caves and rooms, rivers, biome rules.</li>
+<li><strong>Tile raycasts</strong> (line of sight), 2D shape colliders, and height-aware dynamic bodies that rest on the tilemap surface.</li>
+<li><strong>Swapchain recreation</strong> on resize, and a depth buffer if the camera needs it.</li>
+<li><strong>Scene loading</strong> from <code>scenes/</code>, asset loading from <code>assets/</code>, and save data.</li>
+</ol>
+<h2 id="roadmap-where-things-stand">Where things stand</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Collision</td>
+<td>3D AABB and sphere with impulse response (<a href="#physics">physics</a>); tile collision for grid characters (<a href="#world">world</a>). No raycasts yet.</td>
+</tr>
+<tr>
+<td>Pathfinding</td>
+<td>A* on the tilemap with height limits and diagonals (<a href="#world">world</a>).</td>
+</tr>
+<tr>
+<td>Terrain / map creation</td>
+<td>Seeded noise terrain, islands, JSON maps (<a href="#world">world</a>). Not yet drawn in 3D or with sprites.</td>
+</tr>
+</tbody>
+</table></div>
+</section>
+</article></main>
+<script>
+(function () {
+  var body = document.body, btn = document.getElementById('menuBtn');
+  function setNav(open) {
+    body.classList.toggle('nav-open', open);
+    btn.setAttribute('aria-expanded', String(open));
+    btn.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
+  }
+  btn.addEventListener('click', function () { setNav(!body.classList.contains('nav-open')); });
+  document.getElementById('overlay').addEventListener('click', function () { setNav(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setNav(false); });
+  document.querySelectorAll('.sidebar a').forEach(function (a) { a.addEventListener('click', function () { setNav(false); }); });
+
+  document.querySelectorAll('section.page h1[id], section.page h2[id], section.page h3[id]').forEach(function (h) {
+    var a = document.createElement('a');
+    a.className = 'anchor'; a.href = '#' + h.id; a.setAttribute('aria-label', 'Link to this section'); a.textContent = '#';
+    h.appendChild(a);
+  });
+
+  document.querySelectorAll('pre:not(.plain)').forEach(function (pre) {
+    var b = document.createElement('button');
+    b.className = 'copy'; b.type = 'button'; b.textContent = 'Copy';
+    b.addEventListener('click', function () {
+      var code = pre.querySelector('code');
+      navigator.clipboard.writeText(code ? code.textContent : pre.textContent).then(function () {
+        b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1500);
+      });
+    });
+    pre.appendChild(b);
+  });
+
+  var links = {};
+  document.querySelectorAll('.sidebar a.nav').forEach(function (a) { links[a.getAttribute('href')] = a; });
+  var current = null;
+  function activate(id) {
+    var link = links['#' + id]; if (!link || link === current) return;
+    if (current) current.classList.remove('active');
+    link.classList.add('active'); current = link;
+  }
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) { if (e.isIntersecting) activate(e.target.id.replace(/-section$/, '')); });
+    }, { rootMargin: '-10% 0px -80% 0px' });
+    document.querySelectorAll('section.page').forEach(function (s) { io.observe(s); });
+  }
+  activate('home');
+})();
+</script>
+</body>
+</html>
