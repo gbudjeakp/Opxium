@@ -14,6 +14,10 @@
 #include "tilemap.h"
 #include "terrain.h"
 #include "pathfinding.h"
+#include "sprite.h"
+#include "camera.h"
+#include "sprite_renderer.h"
+#include "tilemap_draw.h"
 
 // Version info
 #define OPXIUM_VERSION_MAJOR 0

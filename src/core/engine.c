@@ -9,11 +9,24 @@
 #include "opxium/ui.h"
 #include "opxium/project.h"
 #include "opxium/input.h"
+#include "../renderer/screenshot.h"
+#include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdint.h>
 
 #define OPX_MAX_FIXED_STEPS 5
+
+// OPXIUM_SCREENSHOT=<file.png> saves frame number OPXIUM_SCREENSHOT_FRAME (default 30) and then
+// quits. Used for smoke tests and for the images in the docs.
+static OPXScreenshot screenshot;
+static const char*    screenshotPath;
+static int            screenshotFrame = 30;
+static int            framesDrawn;
+
+static bool capturing_this_frame(void) {
+    return screenshotPath && screenshot.buffer && framesDrawn == screenshotFrame;
+}
 
 static OpxiumResult create_command_buffers(OpxiumEngine* engine) {
     VkCommandBufferAllocateInfo allocInfo = {0};
@@ -69,9 +82,21 @@ static void record_command_buffer(OpxiumEngine* engine, VkCommandBuffer cmd, uin
     rpInfo.pClearValues      = &clearColor;
 
     vkCmdBeginRenderPass(cmd, &rpInfo, VK_SUBPASS_CONTENTS_INLINE);
+    if (engine->spritesReady) opx_sprites_record(&engine->sprites, cmd, engine->swapchain.extent);
     if (engine->uiReady) opx_uirender_record(&engine->uiRenderer, cmd, engine->swapchain.extent);
     vkCmdEndRenderPass(cmd);
+    if (capturing_this_frame()) opx_screenshot_record(&screenshot, cmd, engine->swapchain.images[imageIndex]);
     vkEndCommandBuffer(cmd);
+}
+
+static void update_sprites(OpxiumEngine* engine, uint32_t frame) {
+    int winW, winH;
+    glfwGetWindowSize(engine->window.handle, &winW, &winH);
+    engine->camera.viewW = (float)winW;
+    engine->camera.viewH = (float)winH;
+    opx_sprites_begin(&engine->sprites, frame, (float)winW, (float)winH);
+    if (winW > 0 && winH > 0 && engine->drawFn)
+        engine->drawFn(engine, engine->deltaTime, engine->drawUserData);
 }
 
 static void update_ui(OpxiumEngine* engine, uint32_t frame) {
@@ -105,6 +130,7 @@ static void draw_frame(OpxiumEngine* engine) {
     uint32_t frame = engine->currentFrame;
 
     vkWaitForFences(engine->device, 1, &engine->inFlightFences[frame], VK_TRUE, UINT64_MAX);
+    if (engine->spritesReady) update_sprites(engine, frame);
     if (engine->uiReady) update_ui(engine, frame);
 
     uint32_t imageIndex;
@@ -146,6 +172,15 @@ static void draw_frame(OpxiumEngine* engine) {
     presentInfo.pImageIndices      = &imageIndex;
 
     vkQueuePresentKHR(engine->presentQueue, &presentInfo);
+    if (capturing_this_frame()) {
+        vkDeviceWaitIdle(engine->device);
+        if (opx_screenshot_save(&screenshot, engine->device, screenshotPath))
+            printf("[Opxium] Saved screenshot %s\n", screenshotPath);
+        else
+            fprintf(stderr, "[Opxium] Could not save screenshot %s\n", screenshotPath);
+        engine->isRunning = false;
+    }
+    framesDrawn++;
     engine->currentFrame = (frame + 1) % MAX_FRAMES_IN_FLIGHT;
 }
 
@@ -280,6 +315,21 @@ OpxiumResult opxium_engine_init(OpxiumEngine* engine, const OpxiumConfig* reques
     opx_input_init(&engine->input, engine->window.handle);
     opx_input_load_map(&engine->input, &engine->project, "controls.json");
 
+    // Sprites are non-fatal too: without them the window still shows the UI
+    engine->camera = opx_camera_default();
+    {
+        char spriteVert[OPX_PATH_MAX], spriteFrag[OPX_PATH_MAX];
+        if (opx_engine_resource_path("build/shaders/sprite.vert.spv", spriteVert, sizeof(spriteVert)) &&
+            opx_engine_resource_path("build/shaders/sprite.frag.spv", spriteFrag, sizeof(spriteFrag)) &&
+            opx_sprites_create(&engine->sprites, engine->device, engine->physicalDevice,
+                               engine->graphicsQueue, engine->renderer.commandPool,
+                               engine->renderer.renderPass, engine->swapchain.imageFormat,
+                               spriteVert, spriteFrag) == OPXIUM_SUCCESS)
+            engine->spritesReady = true;
+        else
+            fprintf(stderr, "[Opxium] Sprites disabled (is the engine built? set OPXIUM_ROOT if it moved)\n");
+    }
+
     // GUI is non-fatal: without it the window just shows the clear color
     char vertPath[OPX_PATH_MAX], fragPath[OPX_PATH_MAX], fontPath[OPX_PATH_MAX];
     if (opx_engine_resource_path("build/shaders/ui.vert.spv", vertPath, sizeof(vertPath)) &&
@@ -300,6 +350,18 @@ OpxiumResult opxium_engine_init(OpxiumEngine* engine, const OpxiumConfig* reques
     }
     if (!engine->uiReady) fprintf(stderr, "[Opxium] UI disabled (is the engine built? set OPXIUM_ROOT if it moved)\n");
     engine->lastFrameTime = glfwGetTime();
+
+    screenshotPath = getenv("OPXIUM_SCREENSHOT");
+    if (screenshotPath && *screenshotPath) {
+        const char* frame = getenv("OPXIUM_SCREENSHOT_FRAME");
+        if (frame && atoi(frame) > 0) screenshotFrame = atoi(frame);
+        framesDrawn = 0;
+        if (!opx_screenshot_create(&screenshot, engine->device, engine->physicalDevice,
+                                   engine->swapchain.imageFormat, engine->swapchain.extent))
+            fprintf(stderr, "[Opxium] Screenshots unavailable on this device\n");
+    } else {
+        screenshotPath = NULL;
+    }
 
     engine->isInitialized = true;
     engine->isRunning = true;
@@ -366,6 +428,11 @@ int opxium_fixed_steps(float* accumulator, float frameDt, float step, int maxSte
     return steps;
 }
 
+void opxium_engine_set_draw_callback(OpxiumEngine* engine, OpxiumDrawFn fn, void* userData) {
+    engine->drawFn = fn;
+    engine->drawUserData = userData;
+}
+
 void opxium_engine_set_ui_callback(OpxiumEngine* engine, OpxiumUIFn fn, void* userData) {
     engine->uiFn = fn;
     engine->uiUserData = userData;
@@ -387,6 +454,11 @@ void opxium_engine_shutdown(OpxiumEngine* engine) {
         opx_uirender_destroy(&engine->uiRenderer);
         engine->uiReady = false;
     }
+    if (engine->spritesReady) {
+        opx_sprites_destroy(&engine->sprites);
+        engine->spritesReady = false;
+    }
+    opx_screenshot_destroy(&screenshot, engine->device);
     opx_audio_destroy(engine->audio);
     opx_world_destroy(&engine->ecs);
     opx_physics_destroy(&engine->physics);

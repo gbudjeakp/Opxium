@@ -124,6 +124,9 @@ OpxiumResult opxium_swapchain_create(
     createInfo.imageExtent = extent;
     createInfo.imageArrayLayers = 1;
     createInfo.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+    // Lets OPXIUM_SCREENSHOT copy the finished frame out
+    if (support.capabilities.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_SRC_BIT)
+        createInfo.imageUsage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
 
     // Handle queue families
     QueueFamilyIndices indices = opxium_find_queue_families(physicalDevice, surface);
