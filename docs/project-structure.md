@@ -10,7 +10,7 @@ Every Opxium game follows the same folder layout. The engine looks for things in
 ```
 [Opxium Project] Missing folder: input/
 [Opxium Project] '.' does not follow the Opxium project layout (1 folder(s) missing).
-                 Create them, or start from `make new-project NAME=<name>`.
+                 Create them, or start a new project with `make project <name>`.
 ```
 
 ## The layout
@@ -45,15 +45,21 @@ mygame/
 ## Create a project
 
 ```bash
-make new-project NAME=mygame            # created next to the engine directory
-make new-project NAME=mygame DIR=~/games
-# or: tools/new-project.sh mygame [parent-dir]
-
-cd ../mygame
-make run
+make project my-game              # creates projects/my-game and makes it the active project
+make run                          # runs it
 ```
 
-The generated `Makefile` has two lines. `OPXIUM_DIR` points at your engine checkout and can be overridden: `make OPXIUM_DIR=/other/Opxium`.
+From the engine folder, `make run` runs the active project: the last one you created, or the built-in empty starter if you have not made one. Useful variations:
+
+```bash
+make project NAME=my-game DIR=~/games   # create it somewhere else
+make run PROJECT=~/games/my-game        # run a specific project once
+cd projects/my-game && make run         # run from inside the project
+```
+
+`projects/` and the active-project marker (`.opxium-project`) are git-ignored, so engine updates never touch your games. Give each game its own git repository (`git init` inside it), or move it out of `projects/` and pass `PROJECT=` / run it from its folder.
+
+The scaffold comes from `templates/project`, which also is the empty starter, so what you run first is exactly what `make project` copies. It has the full folder layout, a `main.c`, a quit action, and a small screen of hints. The generated `Makefile` has two lines. `OPXIUM_DIR` points at your engine checkout and can be overridden: `make OPXIUM_DIR=/other/Opxium`.
 
 ```make
 OPXIUM_DIR ?= /path/to/Opxium
@@ -92,9 +98,10 @@ shaders/          engine GLSL
 resources/        engine runtime files (default font)
 vendor/           single-header third-party libraries (clay, miniaudio, stb_truetype, cJSON)
 mk/               shared make rules (platform.mk, game.mk)
-templates/project the scaffold copied by `make new-project`
-examples/demo     a complete project that follows the layout
-tools/            new-project.sh
+templates/project the empty starter that `make run` runs first and `make project` copies
+examples/demo     a feature showcase project (`make demo`)
+tools/            new-project.sh (behind `make project`)
+projects/         your games (git-ignored, created by `make project`)
 tests/            unit tests (`make test`)
 docs/             this site
 ```

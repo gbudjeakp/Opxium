@@ -52,7 +52,7 @@ OpxiumResult opx_project_open(OPXProject* project, const char* root) {
     if (missing) {
         fprintf(stderr,
                 "[Opxium Project] '%s' does not follow the Opxium project layout (%d folder(s) missing).\n"
-                "                 Create them, or start from `make new-project NAME=<name>`.\n",
+                "                 Create them, or start a new project with `make project <name>`.\n",
                 project->root, missing);
         return OPXIUM_ERROR_PROJECT_INVALID;
     }

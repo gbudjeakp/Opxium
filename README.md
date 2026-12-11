@@ -51,27 +51,18 @@ sudo pacman -S glfw-x11 vulkan-devel glslang
 sudo dnf install glfw-devel vulkan-devel glslc
 ```
 
-## Building
+## Quick start
 
 ```bash
-make          # engine library, shaders and the demo project
-make demo     # build and run the demo (examples/demo); `make run` does the same
-make release  # optimized build
-make test     # unit tests
-make clean
+make deps              # once: installs the dependencies
+make run               # builds the engine and runs the empty starter project
+make project my-game   # creates projects/my-game and makes it the active project
+make run               # now runs my-game
 ```
 
-## Making a game
+`make run` runs the active project: the one you created last, or the built-in empty starter. Every project follows one standard layout (`assets/`, `audio/`, `input/`, `scenes/`, `scripts/`, `ui/`, `config/`) and the engine refuses to start without it.
 
-Every game follows one standard layout (`assets/`, `audio/`, `input/`, `scenes/`, `scripts/`, `ui/`, `config/`), and the engine refuses to start without it.
-
-```bash
-make new-project NAME=mygame
-cd ../mygame
-make run
-```
-
-See [docs/project-structure.md](docs/project-structure.md) and the working example in [examples/demo](examples/demo). Run a game from its own folder; the engine finds its shaders and default font through the directory it was built in (override with `OPXIUM_ROOT`).
+Other commands: `make demo` (feature showcase), `make test`, `make release`, `make clean`, `make help`. See [docs/getting-started.md](docs/getting-started.md) and [docs/project-structure.md](docs/project-structure.md).
 
 ## Documentation
 
