@@ -65,15 +65,17 @@ make run               # now runs my-game
 
 `make run` runs the active project: the one you created last, or the built-in empty starter. Every project follows one standard layout (`assets/`, `audio/`, `input/`, `scenes/`, `scripts/`, `ui/`, `config/`) and the engine refuses to start without it.
 
-Other commands: `make demo` (feature showcase), `make test`, `make release`, `make clean`, `make help`. Start with [docs/how-it-works.md](docs/how-it-works.md) (how the pieces connect, plus a complete small game), then see the [docs site](https://gbudjeakp.github.io/Opxium/).
+New to game programming? Build a small game step by step in the [tutorial](https://gbudjeakp.github.io/Opxium/tutorial.html); it also teaches the C you need. `make tutorial` runs the finished game (a 2.5D island and a 2D platformer tower).
+
+Other commands: `make demo` (feature showcase), `make tutorial`, `make test`, `make release`, `make clean`, `make help`. Start with [docs/how-it-works.md](docs/how-it-works.md) (how the pieces connect, plus a complete small game), then see the [docs site](https://gbudjeakp.github.io/Opxium/).
 
 ## Documentation
 
-The docs are hand-written static pages ([`docs/index.html`](docs/index.html) and [`docs/roadmap.html`](docs/roadmap.html), sharing `theme.css` and `theme.js`), published with GitHub Pages at https://gbudjeakp.github.io/Opxium/. There is no build step: edit the HTML directly, and `make docs` opens it locally. Fonts are self-hosted in `docs/fonts` (SIL OFL), the isometric island on the home page is generated from the engine's terrain generator with `make island-art`, and the roadmap's factory illustration comes from `make factory-art` (Node). [docs/how-it-works.md](docs/how-it-works.md) is a plain-markdown copy of the "How Opxium works" section.
+The docs are hand-written static pages ([`docs/index.html`](docs/index.html), [`docs/tutorial.html`](docs/tutorial.html) and [`docs/roadmap.html`](docs/roadmap.html), sharing `theme.css`, `prose.css` and `theme.js`), published with GitHub Pages at https://gbudjeakp.github.io/Opxium/. There is no build step: edit the HTML directly, and `make docs` opens it locally. Fonts are self-hosted in `docs/fonts` (SIL OFL), the isometric island on the home page is generated from the engine's terrain generator with `make island-art`, and the roadmap's factory illustration and station tiles are generated from one table in `tools/factory_svg.js` with `make factory-art` (Node). Tutorial screenshots come from `OPXIUM_SCREENSHOT=out.png` on any game. [docs/how-it-works.md](docs/how-it-works.md) is a plain-markdown copy of the "How Opxium works" section.
 
 ## Roadmap
 
-The goal is a 2.5D game. Today there is a tilemap with heights, seeded terrain generation, tile collision, A* pathfinding and a fixed-timestep loop ([docs](https://gbudjeakp.github.io/Opxium/#world)). Next up is a sprite renderer to draw it in-game. See the [roadmap](https://gbudjeakp.github.io/Opxium/roadmap.html).
+Opxium targets 2D and 2.5D games. Built so far: sprites, animation and cameras; tilemaps with heights and seeded terrain; scenes and an asset manager; gravity for top-down 2.5D and side-view platformers; tile collision; A* pathfinding; an ECS; UI; sound. Next up are tile raycasts. See the [roadmap](https://gbudjeakp.github.io/Opxium/roadmap.html). Art in the example game is by [Kenney](https://kenney.nl) (CC0); see [CREDITS.md](CREDITS.md).
 
 ## License
 

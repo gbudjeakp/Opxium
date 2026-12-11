@@ -15,6 +15,7 @@
 //     "tileset": { "texture": "tilesets/town.png", "tileW": 16, "tileH": 16, "spacing": 1 },
 //     "camera":  { "zoom": 4, "heightScale": 8 },   // optional
 //     "music": "music/island.ogg",                  // optional, under audio/
+//     "background": [135, 206, 235],                // optional sky colour, RGB 0-255
 //     "entities": [
 //       { "type": "coin",   "tile": [5, 7], "props": { "value": 10 } },
 //       { "type": "player", "tile": [2, 2], "z": 1 }
@@ -50,6 +51,8 @@ typedef struct OPXScene {
     char         tilesetFile[128];
     int          tileW, tileH, tileSpacing;
     char         musicFile[128];
+    bool         hasBackground;
+    uint8_t      background[3];
     float        zoom;
     float        heightScale;
 

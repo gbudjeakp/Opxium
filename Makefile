@@ -133,6 +133,25 @@ test: $(LIB)
 project:
 	@./tools/new-project.sh "$(PROJECT_NAME)" "$(DIR)"
 
+# The tutorial game (examples/coin-quest). `make tutorial` runs it.
+TUTORIAL_DIR := examples/coin-quest
+
+.PHONY: tutorial
+tutorial: lib
+	@echo "[RUN] $(TUTORIAL_DIR)"
+	@$(MAKE) --no-print-directory -C $(TUTORIAL_DIR) OPXIUM_DIR="$(CURDIR)" run
+
+# Builds the tutorial game without running it, so the code shown in the tutorial cannot rot
+.PHONY: tutorial-check
+tutorial-check: lib
+	@$(MAKE) --no-print-directory -C $(TUTORIAL_DIR) OPXIUM_DIR="$(CURDIR)" all
+
+# Rebuild the tutorial game's maps and scenes from tools/coin_quest_maps.c
+.PHONY: tutorial-maps
+tutorial-maps: lib
+	@$(CC) $(CFLAGS) tools/coin_quest_maps.c $(LIB) -o $(BUILD_DIR)/bin/coin_quest_maps $(OPX_LDLIBS)
+	@./$(BUILD_DIR)/bin/coin_quest_maps
+
 # Regenerate the isometric island on the docs page from the engine's terrain generator
 .PHONY: island-art
 island-art: lib
@@ -154,7 +173,7 @@ docs:
 .PHONY: clean
 clean:
 	@echo "[CLEAN] Removing build directories"
-	@rm -rf $(BUILD_DIR) $(DEMO_DIR)/build $(STARTER_DIR)/build
+	@rm -rf $(BUILD_DIR) $(DEMO_DIR)/build $(STARTER_DIR)/build $(TUTORIAL_DIR)/build
 
 # Rebuild from scratch
 .PHONY: rebuild
@@ -196,6 +215,8 @@ help:
 	@echo "Other targets:"
 	@echo "  all / release - Build the engine library and shaders (debug / optimized)"
 	@echo "  lib           - Build only libopxium.a and shaders"
+	@echo "  tutorial      - Run the tutorial game (examples/coin-quest)"
+	@echo "  tutorial-maps - Rebuild the tutorial game's maps from tools/coin_quest_maps.c"
 	@echo "  island-art    - Regenerate docs/images/island.svg from the terrain generator"
 	@echo "  factory-art   - Regenerate the roadmap factory art in docs/roadmap.html (needs Node)"
 	@echo "  docs          - Open the docs (docs/index.html) in your browser"

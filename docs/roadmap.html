@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Roadmap | Opxium</title>
-<meta name="description" content="What Opxium has built and what is planned next on the way to a 2.5D game, shown as an isometric production line.">
+<meta name="description" content="What Opxium has built and what is planned next for 2D and 2.5D games, shown as an isometric production line.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2330d5c3'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='Arial Black,Arial' font-weight='900' font-size='24' fill='%2310201e'%3EOpx%3C/text%3E%3C/svg%3E">
 <link rel="preload" href="fonts/black-ops-one.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
@@ -100,22 +100,22 @@ code { background:var(--tile); box-shadow:inset 0 0 0 1px var(--rule); border-ra
 <script src="theme.js"></script>
 <main id="content"><article>
   <h1>Roadmap</h1>
-  <p class="lead">The target is a 2.5D game: a 2D tile world drawn with depth cues, such as layered sprites, height and an isometric or perspective camera, instead of full 3D meshes. Below, the engine is a factory with five production lines. Each machine is one piece of the engine.</p>
+  <p class="lead">Opxium is built for 2D and 2.5D games: side-view platformers and top-down worlds with height, drawn with sprites and tilemaps instead of 3D meshes. Below, the engine is a factory with five production lines. Each machine is one piece of the engine. You can see the lines working together in the <a href="tutorial.html">tutorial</a> game.</p>
 
   <figure class="factory">
 <!-- factory-art:start -->
-<svg class="factory-svg" viewBox="-760 -105 1493 831" role="img" aria-labelledby="factory-title factory-desc">
+<svg class="factory-svg" viewBox="-760 -105 1592 881" role="img" aria-labelledby="factory-title factory-desc">
 <title id="factory-title">The Opxium production line</title>
-<desc id="factory-desc">An isometric factory with five conveyor lanes: rendering, map, movement, simulation and game plumbing. Solid machines are built, the tall dark one (the sprite renderer) is next, and outlined machines are planned. All lanes feed an outlined output block marked 2.5D.</desc>
-<polygon class="plate-l" points="-743.6,345.4 -35.2,699.6 -35.2,710.6 -743.6,356.4"/>
-<polygon class="plate-r" points="717.2,323.4 -35.2,699.6 -35.2,710.6 717.2,334.4"/>
-<polygon class="plate-t" points="8.8,-30.8 717.2,323.4 -35.2,699.6 -743.6,345.4"/>
+<desc id="factory-desc">An isometric factory with five conveyor lanes: rendering, map, movement, simulation and game plumbing. Solid machines are built, the tall dark one (tile raycasts) is next, and outlined machines are planned. All lanes feed an outlined output block marked Game.</desc>
+<polygon class="plate-l" points="-743.6,345.4 63.8,749.1 63.8,760.1 -743.6,356.4"/>
+<polygon class="plate-r" points="816.2,372.9 63.8,749.1 63.8,760.1 816.2,383.9"/>
+<polygon class="plate-t" points="8.8,-30.8 816.2,372.9 63.8,749.1 -743.6,345.4"/>
 <text class="lane" transform="translate(-19.8 18.7) matrix(22 11 -22 11 0 0)" font-size="0.5" text-anchor="start" dominant-baseline="central">Line 1</text>
-<polygon class="belt-l" points="79.2,72 565.4,315.1 565.4,320.1 79.2,77"/>
-<polygon class="belt-r" points="583,306.3 565.4,315.1 565.4,320.1 583,311.3"/>
-<polygon class="belt-t" points="96.8,63.2 583,306.3 565.4,315.1 79.2,72"/>
-<line class="flow" x1="88" y1="67.6" x2="264" y2="155.6"/>
-<line class="idle" x1="264" y1="155.6" x2="574.2" y2="310.7"/>
+<polygon class="belt-l" points="79.2,72 664.4,364.6 664.4,369.6 79.2,77"/>
+<polygon class="belt-r" points="682,355.8 664.4,364.6 664.4,369.6 682,360.8"/>
+<polygon class="belt-t" points="96.8,63.2 682,355.8 664.4,364.6 79.2,72"/>
+<line class="flow" x1="88" y1="67.6" x2="363" y2="205.1"/>
+<line class="idle" x1="363" y1="205.1" x2="673.2" y2="360.2"/>
 <polygon class="built-l" points="79.2,66.8 136.4,95.4 136.4,120.4 79.2,91.8"/>
 <polygon class="built-r" points="193.6,66.8 136.4,95.4 136.4,120.4 193.6,91.8"/>
 <polygon class="built-t" points="136.4,38.2 193.6,66.8 136.4,95.4 79.2,66.8"/>
@@ -130,23 +130,23 @@ code { background:var(--tile); box-shadow:inset 0 0 0 1px var(--rule); border-ra
 <polygon class="built2-r" points="265.1,100.2 247.5,108.9 247.5,117.9 265.1,109.2"/>
 <polygon class="built2-t" points="247.5,91.3 265.1,100.2 247.5,108.9 229.9,100.1"/>
 <text class="sym-built" transform="translate(235.4 124.3) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Ui</text>
-<polygon class="next-l" points="277.2,139.8 334.4,168.4 334.4,219.4 277.2,190.8"/>
-<polygon class="next-r" points="391.6,139.8 334.4,168.4 334.4,219.4 391.6,190.8"/>
-<polygon class="next-t" points="334.4,111.2 391.6,139.8 334.4,168.4 277.2,139.8"/>
-<polygon class="next2-l" points="322.3,120.4 339.9,129.2 339.9,138.2 322.3,129.4"/>
-<polygon class="next2-r" points="357.5,120.4 339.9,129.2 339.9,138.2 357.5,129.4"/>
-<polygon class="next2-t" points="339.9,111.6 357.5,120.4 339.9,129.2 322.3,120.4"/>
-<text class="sym-next" transform="translate(334.4 147.8) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Sp</text>
+<polygon class="built-l" points="277.2,165.8 334.4,194.4 334.4,219.4 277.2,190.8"/>
+<polygon class="built-r" points="391.6,165.8 334.4,194.4 334.4,219.4 391.6,190.8"/>
+<polygon class="built-t" points="334.4,137.2 391.6,165.8 334.4,194.4 277.2,165.8"/>
+<polygon class="built2-l" points="322.3,146.4 339.9,155.2 339.9,164.2 322.3,155.4"/>
+<polygon class="built2-r" points="357.5,146.4 339.9,155.2 339.9,164.2 357.5,155.4"/>
+<polygon class="built2-t" points="339.9,137.6 357.5,146.4 339.9,155.2 322.3,146.4"/>
+<text class="sym-built" transform="translate(334.4 173.8) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Sp</text>
 <polygon class="wire" points="376.2,215.3 433.4,243.9 433.4,268.9 376.2,240.3"/>
 <polygon class="wire" points="490.6,215.3 433.4,243.9 433.4,268.9 490.6,240.3"/>
 <polygon class="wire" points="433.4,186.7 490.6,215.3 433.4,243.9 376.2,215.3"/>
 <text class="sym-planned" transform="translate(433.4 215.3) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Rz</text>
 <text class="lane" transform="translate(-151.8 84.7) matrix(22 11 -22 11 0 0)" font-size="0.5" text-anchor="start" dominant-baseline="central">Line 2</text>
-<polygon class="belt-l" points="-52.8,138 433.4,381.1 433.4,386.1 -52.8,143"/>
-<polygon class="belt-r" points="451,372.3 433.4,381.1 433.4,386.1 451,377.3"/>
-<polygon class="belt-t" points="-35.2,129.2 451,372.3 433.4,381.1 -52.8,138"/>
+<polygon class="belt-l" points="-52.8,138 532.4,430.6 532.4,435.6 -52.8,143"/>
+<polygon class="belt-r" points="550,421.8 532.4,430.6 532.4,435.6 550,426.8"/>
+<polygon class="belt-t" points="-35.2,129.2 550,421.8 532.4,430.6 -52.8,138"/>
 <line class="flow" x1="-44" y1="133.6" x2="132" y2="221.6"/>
-<line class="idle" x1="132" y1="221.6" x2="442.2" y2="376.7"/>
+<line class="idle" x1="132" y1="221.6" x2="541.2" y2="426.2"/>
 <polygon class="built-l" points="-52.8,132.8 4.4,161.4 4.4,186.4 -52.8,157.8"/>
 <polygon class="built-r" points="61.6,132.8 4.4,161.4 4.4,186.4 61.6,157.8"/>
 <polygon class="built-t" points="4.4,104.2 61.6,132.8 4.4,161.4 -52.8,132.8"/>
@@ -166,11 +166,11 @@ code { background:var(--tile); box-shadow:inset 0 0 0 1px var(--rule); border-ra
 <polygon class="wire" points="202.4,203.2 259.6,231.8 202.4,260.4 145.2,231.8"/>
 <text class="sym-planned" transform="translate(202.4 231.8) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Mg</text>
 <text class="lane" transform="translate(-283.8 150.7) matrix(22 11 -22 11 0 0)" font-size="0.5" text-anchor="start" dominant-baseline="central">Line 3</text>
-<polygon class="belt-l" points="-184.8,204 301.4,447.1 301.4,452.1 -184.8,209"/>
-<polygon class="belt-r" points="319,438.3 301.4,447.1 301.4,452.1 319,443.3"/>
-<polygon class="belt-t" points="-167.2,195.2 319,438.3 301.4,447.1 -184.8,204"/>
+<polygon class="belt-l" points="-184.8,204 400.4,496.6 400.4,501.6 -184.8,209"/>
+<polygon class="belt-r" points="418,487.8 400.4,496.6 400.4,501.6 418,492.8"/>
+<polygon class="belt-t" points="-167.2,195.2 418,487.8 400.4,496.6 -184.8,204"/>
 <line class="flow" x1="-176" y1="199.6" x2="0" y2="287.6"/>
-<line class="idle" x1="0" y1="287.6" x2="310.2" y2="442.7"/>
+<line class="idle" x1="0" y1="287.6" x2="409.2" y2="492.2"/>
 <polygon class="built-l" points="-184.8,198.8 -127.6,227.4 -127.6,252.4 -184.8,223.8"/>
 <polygon class="built-r" points="-70.4,198.8 -127.6,227.4 -127.6,252.4 -70.4,223.8"/>
 <polygon class="built-t" points="-127.6,170.2 -70.4,198.8 -127.6,227.4 -184.8,198.8"/>
@@ -189,16 +189,19 @@ code { background:var(--tile); box-shadow:inset 0 0 0 1px var(--rule); border-ra
 <polygon class="wire" points="127.6,297.8 70.4,326.4 70.4,351.4 127.6,322.8"/>
 <polygon class="wire" points="70.4,269.2 127.6,297.8 70.4,326.4 13.2,297.8"/>
 <text class="sym-planned" transform="translate(70.4 297.8) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Px</text>
-<polygon class="wire" points="112.2,347.3 169.4,375.9 169.4,400.9 112.2,372.3"/>
-<polygon class="wire" points="226.6,347.3 169.4,375.9 169.4,400.9 226.6,372.3"/>
-<polygon class="wire" points="169.4,318.7 226.6,347.3 169.4,375.9 112.2,347.3"/>
-<text class="sym-planned" transform="translate(169.4 347.3) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Rc</text>
+<polygon class="next-l" points="112.2,321.3 169.4,349.9 169.4,400.9 112.2,372.3"/>
+<polygon class="next-r" points="226.6,321.3 169.4,349.9 169.4,400.9 226.6,372.3"/>
+<polygon class="next-t" points="169.4,292.7 226.6,321.3 169.4,349.9 112.2,321.3"/>
+<polygon class="next2-l" points="150.7,298.5 168.3,307.4 168.3,316.4 150.7,307.5"/>
+<polygon class="next2-r" points="185.9,298.5 168.3,307.4 168.3,316.4 185.9,307.5"/>
+<polygon class="next2-t" points="168.3,289.8 185.9,298.5 168.3,307.4 150.7,298.5"/>
+<text class="sym-next" transform="translate(169.4 329.3) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Rc</text>
 <text class="lane" transform="translate(-415.8 216.7) matrix(22 11 -22 11 0 0)" font-size="0.5" text-anchor="start" dominant-baseline="central">Line 4</text>
-<polygon class="belt-l" points="-316.8,270 169.4,513.1 169.4,518.1 -316.8,275"/>
-<polygon class="belt-r" points="187,504.3 169.4,513.1 169.4,518.1 187,509.3"/>
-<polygon class="belt-t" points="-299.2,261.2 187,504.3 169.4,513.1 -316.8,270"/>
-<line class="flow" x1="-308" y1="265.6" x2="-33" y2="403.1"/>
-<line class="idle" x1="-33" y1="403.1" x2="178.2" y2="508.7"/>
+<polygon class="belt-l" points="-316.8,270 268.4,562.6 268.4,567.6 -316.8,275"/>
+<polygon class="belt-r" points="286,553.8 268.4,562.6 268.4,567.6 286,558.8"/>
+<polygon class="belt-t" points="-299.2,261.2 286,553.8 268.4,562.6 -316.8,270"/>
+<line class="flow" x1="-308" y1="265.6" x2="66" y2="452.6"/>
+<line class="idle" x1="66" y1="452.6" x2="277.2" y2="558.2"/>
 <polygon class="built-l" points="-316.8,264.8 -259.6,293.4 -259.6,318.4 -316.8,289.8"/>
 <polygon class="built-r" points="-202.4,264.8 -259.6,293.4 -259.6,318.4 -202.4,289.8"/>
 <polygon class="built-t" points="-259.6,236.2 -202.4,264.8 -259.6,293.4 -316.8,264.8"/>
@@ -220,16 +223,23 @@ code { background:var(--tile); box-shadow:inset 0 0 0 1px var(--rule); border-ra
 <polygon class="built2-r" points="-38.5,344.4 -56.1,353.2 -56.1,362.2 -38.5,353.4"/>
 <polygon class="built2-t" points="-56.1,335.5 -38.5,344.4 -56.1,353.2 -73.7,344.4"/>
 <text class="sym-built" transform="translate(-61.6 371.8) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Ph</text>
-<polygon class="wire" points="-19.8,413.3 37.4,441.9 37.4,466.9 -19.8,438.3"/>
-<polygon class="wire" points="94.6,413.3 37.4,441.9 37.4,466.9 94.6,438.3"/>
-<polygon class="wire" points="37.4,384.7 94.6,413.3 37.4,441.9 -19.8,413.3"/>
-<text class="sym-planned" transform="translate(37.4 413.3) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Bt</text>
+<polygon class="built-l" points="-19.8,413.3 37.4,441.9 37.4,466.9 -19.8,438.3"/>
+<polygon class="built-r" points="94.6,413.3 37.4,441.9 37.4,466.9 94.6,438.3"/>
+<polygon class="built-t" points="37.4,384.7 94.6,413.3 37.4,441.9 -19.8,413.3"/>
+<polygon class="built2-l" points="18.7,390.5 36.3,399.4 36.3,408.4 18.7,399.5"/>
+<polygon class="built2-r" points="53.9,390.5 36.3,399.4 36.3,408.4 53.9,399.5"/>
+<polygon class="built2-t" points="36.3,381.8 53.9,390.5 36.3,399.4 18.7,390.5"/>
+<text class="sym-built" transform="translate(37.4 421.3) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Gb</text>
+<polygon class="wire" points="79.2,462.8 136.4,491.4 136.4,516.4 79.2,487.8"/>
+<polygon class="wire" points="193.6,462.8 136.4,491.4 136.4,516.4 193.6,487.8"/>
+<polygon class="wire" points="136.4,434.2 193.6,462.8 136.4,491.4 79.2,462.8"/>
+<text class="sym-planned" transform="translate(136.4 462.8) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Sl</text>
 <text class="lane" transform="translate(-547.8 282.7) matrix(22 11 -22 11 0 0)" font-size="0.5" text-anchor="start" dominant-baseline="central">Line 5</text>
-<polygon class="belt-l" points="-448.8,336 37.4,579.1 37.4,584.1 -448.8,341"/>
-<polygon class="belt-r" points="55,570.3 37.4,579.1 37.4,584.1 55,575.3"/>
-<polygon class="belt-t" points="-431.2,327.2 55,570.3 37.4,579.1 -448.8,336"/>
-<line class="flow" x1="-440" y1="331.6" x2="-165" y2="469.1"/>
-<line class="idle" x1="-165" y1="469.1" x2="46.2" y2="574.7"/>
+<polygon class="belt-l" points="-448.8,336 136.4,628.6 136.4,633.6 -448.8,341"/>
+<polygon class="belt-r" points="154,619.8 136.4,628.6 136.4,633.6 154,624.8"/>
+<polygon class="belt-t" points="-431.2,327.2 154,619.8 136.4,628.6 -448.8,336"/>
+<line class="flow" x1="-440" y1="331.6" x2="-66" y2="518.6"/>
+<line class="idle" x1="-66" y1="518.6" x2="145.2" y2="624.2"/>
 <polygon class="built-l" points="-448.8,330.8 -391.6,359.4 -391.6,384.4 -448.8,355.8"/>
 <polygon class="built-r" points="-334.4,330.8 -391.6,359.4 -391.6,384.4 -334.4,355.8"/>
 <polygon class="built-t" points="-391.6,302.2 -334.4,330.8 -391.6,359.4 -448.8,330.8"/>
@@ -251,39 +261,47 @@ code { background:var(--tile); box-shadow:inset 0 0 0 1px var(--rule); border-ra
 <polygon class="built2-r" points="-170.5,410.4 -188.1,419.2 -188.1,428.2 -170.5,419.4"/>
 <polygon class="built2-t" points="-188.1,401.5 -170.5,410.4 -188.1,419.2 -205.7,410.4"/>
 <text class="sym-built" transform="translate(-193.6 437.8) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Au</text>
-<polygon class="wire" points="-151.8,479.3 -94.6,507.9 -94.6,532.9 -151.8,504.3"/>
-<polygon class="wire" points="-37.4,479.3 -94.6,507.9 -94.6,532.9 -37.4,504.3"/>
-<polygon class="wire" points="-94.6,450.7 -37.4,479.3 -94.6,507.9 -151.8,479.3"/>
-<text class="sym-planned" transform="translate(-94.6 479.3) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Ix</text>
+<polygon class="built-l" points="-151.8,479.3 -94.6,507.9 -94.6,532.9 -151.8,504.3"/>
+<polygon class="built-r" points="-37.4,479.3 -94.6,507.9 -94.6,532.9 -37.4,504.3"/>
+<polygon class="built-t" points="-94.6,450.7 -37.4,479.3 -94.6,507.9 -151.8,479.3"/>
+<polygon class="built2-l" points="-113.3,456.5 -95.7,465.4 -95.7,474.4 -113.3,465.5"/>
+<polygon class="built2-r" points="-78.1,456.5 -95.7,465.4 -95.7,474.4 -78.1,465.5"/>
+<polygon class="built2-t" points="-95.7,447.8 -78.1,456.5 -95.7,465.4 -113.3,456.5"/>
+<text class="sym-built" transform="translate(-94.6 487.3) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">As</text>
 <polygon class="wire" points="-52.8,528.8 4.4,557.4 4.4,582.4 -52.8,553.8"/>
 <polygon class="wire" points="61.6,528.8 4.4,557.4 4.4,582.4 61.6,553.8"/>
 <polygon class="wire" points="4.4,500.2 61.6,528.8 4.4,557.4 -52.8,528.8"/>
-<text class="sym-planned" transform="translate(4.4 528.8) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Sa</text>
-<polygon class="belt-l" points="-8.8,602.2 13.2,613.2 13.2,618.2 -8.8,607.2"/>
-<polygon class="belt-r" points="605,317.3 13.2,613.2 13.2,618.2 605,322.3"/>
-<polygon class="belt-t" points="583,306.3 605,317.3 13.2,613.2 -8.8,602.2"/>
-<line class="idle" x1="594" y1="311.8" x2="2.2" y2="607.7"/>
-<polygon class="wire" points="-103.4,582.3 -33,617.5 -33,660.5 -103.4,625.3"/>
-<polygon class="wire" points="37.4,582.3 -33,617.5 -33,660.5 37.4,625.3"/>
-<polygon class="wire" points="-33,547.1 37.4,582.3 -33,617.5 -103.4,582.3"/>
-<text class="sym-planned" transform="translate(-33 582.3) matrix(22 11 -22 11 0 0)" font-size="0.9" text-anchor="middle" dominant-baseline="central">2.5D</text>
+<text class="sym-planned" transform="translate(4.4 528.8) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Ix</text>
+<polygon class="wire" points="46.2,578.3 103.4,606.9 103.4,631.9 46.2,603.3"/>
+<polygon class="wire" points="160.6,578.3 103.4,606.9 103.4,631.9 160.6,603.3"/>
+<polygon class="wire" points="103.4,549.7 160.6,578.3 103.4,606.9 46.2,578.3"/>
+<text class="sym-planned" transform="translate(103.4 578.3) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Sv</text>
+<polygon class="belt-l" points="90.2,651.7 112.2,662.7 112.2,667.7 90.2,656.7"/>
+<polygon class="belt-r" points="704,366.8 112.2,662.7 112.2,667.7 704,371.8"/>
+<polygon class="belt-t" points="682,355.8 704,366.8 112.2,662.7 90.2,651.7"/>
+<line class="idle" x1="693" y1="361.3" x2="101.2" y2="657.2"/>
+<polygon class="wire" points="-4.4,631.8 66,667 66,710 -4.4,674.8"/>
+<polygon class="wire" points="136.4,631.8 66,667 66,710 136.4,674.8"/>
+<polygon class="wire" points="66,596.6 136.4,631.8 66,667 -4.4,631.8"/>
+<text class="sym-planned" transform="translate(66 631.8) matrix(22 11 -22 11 0 0)" font-size="0.8" text-anchor="middle" dominant-baseline="central">Game</text>
 </svg>
 <!-- factory-art:end -->
-    <figcaption>Solid machines are built. The dark one, the sprite renderer, is next. Outlined machines are planned, and the output block is a playable 2.5D game.</figcaption>
+    <figcaption>Solid machines are built. The dark one, tile raycasts, is next. Outlined machines are planned, and the output block is a finished game.</figcaption>
   </figure>
 
   <div class="stats" aria-live="polite">
-    <div class="stat built"><b id="n-built">12</b>built</div>
+    <div class="stat built"><b id="n-built">15</b>built</div>
     <div class="stat next"><b id="n-next">1</b>next</div>
-    <div class="stat planned"><b id="n-planned">7</b>planned</div>
+    <div class="stat planned"><b id="n-planned">6</b>planned</div>
   </div>
 
+  <!-- lanes:start -->
   <section class="lane" aria-labelledby="l-render">
     <div class="lane-head"><span class="line-no">Line 1</span><h2 id="l-render">Rendering</h2><p>Gets pictures on screen.</p></div>
     <ol class="line" style="--n:4">
       <li class="st built" data-status="built"><i>01</i><b>Vk</b><h3>Vulkan core</h3><p>Window, swapchain, render pass and frame sync. Runs on MoltenVK too.</p><div class="state"><span>Built</span></div></li>
       <li class="st built" data-status="built"><i>02</i><b>Ui</b><h3>2D UI renderer</h3><p>Batched rectangles and text, with Clay layouts and mouse input.</p><div class="state"><span>Built</span></div></li>
-      <li class="st next" data-status="next"><i>03</i><b>Sp</b><h3>Sprite renderer</h3><p>Textured quads, sprite sheets, depth sorting and a 2D or isometric camera. It will also draw tilemaps in-game; today the demo uses flat rectangles.</p><div class="state"><span>Next up · #1</span></div></li>
+      <li class="st built" data-status="built"><i>03</i><b>Sp</b><h3>Sprite renderer</h3><p>PNG sprites, sprite sheets, animation, layer and depth sorting, and a flat, top-down 2.5D or isometric camera. Draws tilemaps with cliff faces.</p><div class="state"><span>Built</span></div></li>
       <li class="st planned" data-status="planned"><i>04</i><b>Rz</b><h3>Resize and depth</h3><p>Rebuild the swapchain when the window resizes, and add a depth buffer if the camera needs one.</p><div class="state"><span>Planned · #6</span></div></li>
     </ol>
   </section>
@@ -291,7 +309,7 @@ code { background:var(--tile); box-shadow:inset 0 0 0 1px var(--rule); border-ra
   <section class="lane" aria-labelledby="l-map">
     <div class="lane-head"><span class="line-no">Line 2</span><h2 id="l-map">Map</h2><p>Makes the world the game happens in.</p></div>
     <ol class="line" style="--n:3">
-      <li class="st built" data-status="built"><i>05</i><b>Tm</b><h3>Tilemap</h3><p>Tiles with an id, a height and flags. JSON load and save.</p><div class="state"><span>Built</span></div></li>
+      <li class="st built" data-status="built"><i>05</i><b>Tm</b><h3>Tilemap</h3><p>Tiles with an id, a height and flags (blocked, one-way, hazard). JSON load and save.</p><div class="state"><span>Built</span></div></li>
       <li class="st built" data-status="built"><i>06</i><b>Tg</b><h3>Terrain generator</h3><p>Seeded noise islands that come out the same on every platform.</p><div class="state"><span>Built</span></div></li>
       <li class="st planned" data-status="planned"><i>07</i><b>Mg</b><h3>More generators</h3><p>Caves and rooms, rivers, and biome rules.</p><div class="state"><span>Planned · #4</span></div></li>
     </ol>
@@ -303,34 +321,37 @@ code { background:var(--tile); box-shadow:inset 0 0 0 1px var(--rule); border-ra
       <li class="st built" data-status="built"><i>08</i><b>Tc</b><h3>Tile collision</h3><p>Box movement that slides along walls and respects step height.</p><div class="state"><span>Built</span></div></li>
       <li class="st built" data-status="built"><i>09</i><b>Pf</b><h3>A* pathfinding</h3><p>Height limits, diagonals, and no cutting corners.</p><div class="state"><span>Built</span></div></li>
       <li class="st planned" data-status="planned"><i>10</i><b>Px</b><h3>Pathfinding extras</h3><p>Path smoothing, a request queue, and jump-point search for large maps.</p><div class="state"><span>Planned · #3</span></div></li>
-      <li class="st planned" data-status="planned"><i>11</i><b>Rc</b><h3>Tile raycasts</h3><p>Line of sight across the grid.</p><div class="state"><span>Planned · #5</span></div></li>
+      <li class="st next" data-status="next"><i>11</i><b>Rc</b><h3>Tile raycasts</h3><p>Line of sight and picking across the grid, in both top-down and side view.</p><div class="state"><span>Next up · #1</span></div></li>
     </ol>
   </section>
 
   <section class="lane" aria-labelledby="l-sim">
     <div class="lane-head"><span class="line-no">Line 4</span><h2 id="l-sim">Simulation</h2><p>Keeps the game running the same at any frame rate.</p></div>
-    <ol class="line" style="--n:4">
+    <ol class="line" style="--n:5">
       <li class="st built" data-status="built"><i>12</i><b>Ft</b><h3>Fixed timestep</h3><p>Frame-rate independent updates, with a fixed-update callback.</p><div class="state"><span>Built</span></div></li>
       <li class="st built" data-status="built"><i>13</i><b>Ec</b><h3>ECS systems</h3><p>The engine runs your systems in the update and fixed-update phases.</p><div class="state"><span>Built</span></div></li>
       <li class="st built" data-status="built"><i>14</i><b>Ph</b><h3>3D physics</h3><p>Box and sphere colliders with impulse response, plus the math library.</p><div class="state"><span>Built</span></div></li>
-      <li class="st planned" data-status="planned"><i>15</i><b>Bt</b><h3>Bodies on the tilemap</h3><p>Height-aware bodies that rest on the tile surface, and 2D shape colliders.</p><div class="state"><span>Planned · #5</span></div></li>
+      <li class="st built" data-status="built"><i>15</i><b>Gb</b><h3>Gravity bodies</h3><p>2.5D bodies that jump and fall off ledges, and side-view platformer bodies with one-way platforms, coyote time and jump buffering.</p><div class="state"><span>Built</span></div></li>
+      <li class="st planned" data-status="planned"><i>16</i><b>Sl</b><h3>Slopes and moving platforms</h3><p>Slopes, moving platforms, ladders, and 2D shape colliders for bodies.</p><div class="state"><span>Planned · #5</span></div></li>
     </ol>
   </section>
 
   <section class="lane" aria-labelledby="l-plumb">
     <div class="lane-head"><span class="line-no">Line 5</span><h2 id="l-plumb">Plumbing</h2><p>Gets a game from files to a running window.</p></div>
-    <ol class="line" style="--n:5">
-      <li class="st built" data-status="built"><i>16</i><b>Pl</b><h3>Project layout</h3><p>Standard folders enforced at startup, plus <code>make project</code>.</p><div class="state"><span>Built</span></div></li>
-      <li class="st built" data-status="built"><i>17</i><b>Ai</b><h3>Action input</h3><p>Keyboard, mouse and gamepad buttons mapped by <code>controls.json</code>.</p><div class="state"><span>Built</span></div></li>
-      <li class="st built" data-status="built"><i>18</i><b>Au</b><h3>Audio</h3><p>miniaudio playback, streaming music and generated tones.</p><div class="state"><span>Built</span></div></li>
-      <li class="st planned" data-status="planned"><i>19</i><b>Ix</b><h3>Input extras</h3><p>Analog sticks and triggers, and rebinding at runtime.</p><div class="state"><span>Planned · #2</span></div></li>
-      <li class="st planned" data-status="planned"><i>20</i><b>Sa</b><h3>Scenes, assets, saves</h3><p>Scene loading from <code>scenes/</code>, asset loading from <code>assets/</code>, and save data.</p><div class="state"><span>Planned · #7</span></div></li>
+    <ol class="line" style="--n:6">
+      <li class="st built" data-status="built"><i>17</i><b>Pl</b><h3>Project layout</h3><p>Standard folders enforced at startup, plus <code>make project</code>.</p><div class="state"><span>Built</span></div></li>
+      <li class="st built" data-status="built"><i>18</i><b>Ai</b><h3>Action input</h3><p>Keyboard, mouse and gamepad buttons mapped by <code>controls.json</code>.</p><div class="state"><span>Built</span></div></li>
+      <li class="st built" data-status="built"><i>19</i><b>Au</b><h3>Audio</h3><p>miniaudio playback of WAV, MP3, FLAC and OGG, streaming music and generated tones.</p><div class="state"><span>Built</span></div></li>
+      <li class="st built" data-status="built"><i>20</i><b>As</b><h3>Assets and scenes</h3><p>Cached loading from <code>assets/</code> and <code>audio/</code>, and <code>scenes/*.json</code> with entity spawners and scene switching.</p><div class="state"><span>Built</span></div></li>
+      <li class="st planned" data-status="planned"><i>21</i><b>Ix</b><h3>Input extras</h3><p>Analog sticks and triggers, and rebinding at runtime.</p><div class="state"><span>Planned · #2</span></div></li>
+      <li class="st planned" data-status="planned"><i>22</i><b>Sv</b><h3>Save data</h3><p>Saving and loading game state to disk.</p><div class="state"><span>Planned · #7</span></div></li>
     </ol>
   </section>
+  <!-- lanes:end -->
 
   <div class="goal">
-    <h2>Output: a playable 2.5D game</h2>
-    <p>Every line feeds the same thing. The sprite renderer is the next piece because it turns the world data the engine already makes into something you can see in a game.</p>
+    <h2>Output: a playable game</h2>
+    <p>Every line feeds the same thing. Coin Quest, the game in the <a href="tutorial.html">tutorial</a>, runs on the built machines: a 2.5D island and a 2D platformer tower, with sprites, animation, sound, scenes, gravity and a HUD. The output stays outlined until the engine can also ship a game people did not write alongside it: saves, input rebinding and a resizable window.</p>
   </div>
 
   <section class="stand" aria-labelledby="stand-h">
@@ -338,9 +359,13 @@ code { background:var(--tile); box-shadow:inset 0 0 0 1px var(--rule); border-ra
     <div class="table-wrap"><table>
       <thead><tr><th>Feature</th><th>Status</th></tr></thead>
       <tbody>
-        <tr><td>Collision</td><td>3D box and sphere with impulse response (<a href="index.html#physics">Physics</a>), and tile collision for characters on the grid (<a href="index.html#world">World</a>). No raycasts yet.</td></tr>
+        <tr><td>Sprites and camera</td><td>PNG sprites, sheets, animation, flat, top-down 2.5D and isometric cameras, and tilemap drawing (<a href="index.html#sprites">Sprites and camera</a>). Isometric tile drawing expects art with the diamond at the bottom; it is not exercised by the tutorial.</td></tr>
+        <tr><td>Assets and scenes</td><td>Cached asset loading and scene files with spawners (<a href="index.html#scenes">Assets and scenes</a>). No save data yet.</td></tr>
+        <tr><td>Gravity</td><td>2.5D bodies and platformer bodies on a tilemap (<a href="index.html#gravity">Gravity modes</a>). No slopes, moving platforms or ladders.</td></tr>
+        <tr><td>Collision</td><td>3D box and sphere with impulse response (<a href="index.html#physics">Physics</a>), tile collision and tile flags for characters on the grid (<a href="index.html#world">World</a>). No raycasts yet.</td></tr>
         <tr><td>Pathfinding</td><td>A* on the tilemap with height limits and diagonals (<a href="index.html#world">World</a>).</td></tr>
-        <tr><td>Terrain and map creation</td><td>Seeded noise terrain, islands and JSON maps (<a href="index.html#world">World</a>). Not yet drawn in-game with sprites.</td></tr>
+        <tr><td>Terrain and map creation</td><td>Seeded noise terrain, islands and JSON maps (<a href="index.html#world">World</a>). The tutorial's island is one, drawn in-game.</td></tr>
+        <tr><td>Window</td><td>The swapchain is not rebuilt when the window is resized yet.</td></tr>
       </tbody>
     </table></div>
   </section>

@@ -1,0 +1,57 @@
+{
+	"mode":	"topdown25d",
+	"tilemap":	"tilemaps/island.json",
+	"tileset":	{
+		"texture":	"tilesets/tiles.png",
+		"tileW":	18,
+		"tileH":	18
+	},
+	"camera":	{
+		"zoom":	3,
+		"heightScale":	9
+	},
+	"background":	[35, 56, 84],
+	"entities":	[{
+			"type":	"player",
+			"tile":	[18, 14]
+		}, {
+			"type":	"flag",
+			"tile":	[29, 4]
+		}, {
+			"type":	"coin",
+			"tile":	[11, 13]
+		}, {
+			"type":	"coin",
+			"tile":	[11, 18]
+		}, {
+			"type":	"coin",
+			"tile":	[18, 19]
+		}, {
+			"type":	"coin",
+			"tile":	[9, 8]
+		}, {
+			"type":	"coin",
+			"tile":	[26, 13]
+		}, {
+			"type":	"coin",
+			"tile":	[26, 6]
+		}, {
+			"type":	"coin",
+			"tile":	[28, 10]
+		}, {
+			"type":	"coin",
+			"tile":	[29, 14]
+		}, {
+			"type":	"coin",
+			"tile":	[24, 8]
+		}, {
+			"type":	"coin",
+			"tile":	[19, 9]
+		}, {
+			"type":	"coin",
+			"tile":	[16, 13]
+		}, {
+			"type":	"coin",
+			"tile":	[21, 11]
+		}]
+}

@@ -14,6 +14,8 @@ typedef struct {
 typedef struct {
     int     skipId;     // tile id that is not drawn (for example an "empty" tile); -1 draws all
     uint8_t sideShade;  // brightness 0..255 of cliff faces under raised tiles (default 150)
+    uint8_t heightShade; // how much darker each level below the highest ground gets (default 14), so
+                         // higher ground reads as nearer; 0 turns it off
     int     layer;      // sprite layer, OPX_LAYER_GROUND by default
 } OPXTileDrawOptions;
 

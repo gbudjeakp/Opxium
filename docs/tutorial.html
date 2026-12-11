@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Tutorial: build a game with Opxium</title>
+<meta name="description" content="Build a small game with Opxium, step by step: sprites, animation, input, sound, maps, a 2.5D island and a 2D platformer. Written for beginners, and teaches the C you need along the way.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2330d5c3'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='Arial Black,Arial' font-weight='900' font-size='24' fill='%2310201e'%3EOpx%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="fonts/black-ops-one.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+// Runs before first paint: one chapter at a time, and a saved theme
+(function () {
+  document.documentElement.classList.add('js');
+  try { var t = localStorage.getItem('opx-theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
+})();
+</script>
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="prose.css">
+<style>
+.lead { font-size:19px; line-height:1.55; color:var(--muted); max-width:38em; margin:0 0 22px; }
+.chbar { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0 0 26px; padding:0; list-style:none; }
+.chbar a { display:grid; place-items:center; min-width:34px; height:34px; padding:0 8px; border-radius:10px; background:var(--tile); box-shadow:inset 0 0 0 1px var(--rule); color:var(--ink); font:700 14px var(--display); text-decoration:none; transition:background .15s, box-shadow .15s; }
+.chbar a:hover { background:var(--tint2); box-shadow:inset 0 0 0 1px var(--hi); text-decoration:none; }
+.chbar a[aria-current="page"] { background:var(--ink); color:var(--paper); box-shadow:none; }
+.chbar .all { padding:0 12px; }
+.chbar .sep { width:8px; }
+.goal { font:italic 17px/1.5 var(--text); color:var(--muted); margin:-6px 0 18px; }
+figure.shot { margin:22px 0; }
+figure.shot img { display:block; width:100%; height:auto; border-radius:12px; box-shadow:inset 0 0 0 1px var(--rule); image-rendering:pixelated; background:var(--tile); }
+figure.shot figcaption { margin-top:8px; font:italic 15px/1.45 var(--text); color:var(--muted); }
+figure.shot.small { max-width:520px; }
+.callout.c, .callout.try, .callout.adv { border-left-width:4px; }
+.callout.c { border-left-color:var(--ink); background:var(--tile); }
+.callout.try { border-left-color:var(--hi); }
+.callout.adv { border-left-color:var(--muted); }
+.callout.c::before, .callout.try::before, .callout.adv::before { display:block; margin-top:12px; font:700 14px var(--display); color:var(--muted); }
+.callout.c::before { content:"C corner"; } .callout.try::before { content:"Try it"; } .callout.adv::before { content:"Advanced"; }
+.callout.c > :first-child, .callout.try > :first-child, .callout.adv > :first-child { margin-top:6px; }
+.callout pre { margin:12px 0; }
+.file { display:inline-block; margin:0 0 -8px; padding:3px 10px; border-radius:8px 8px 0 0; background:var(--tint); box-shadow:inset 0 0 0 1px var(--rule); font:600 13px var(--mono); }
+.file + pre { margin-top:0; border-top-left-radius:0; }
+.table .el b { font-size:30px; }
+</style>
+</head>
+<body data-page="tutorial">
+<a class="skip" href="#content">Skip to content</a>
+<script src="theme.js"></script>
+
+<main id="content"><article>
+
+<section class="page" id="contents-section">
+<h1 id="contents">Tutorial: build a game</h1>
+<p class="lead">In twelve short chapters you will build <strong>Coin Quest</strong>: a hero who runs around a 2.5D island collecting coins, then climbs a 2D platformer tower. Along the way you learn how to use Opxium and, if you have never written C before, enough C to follow what you are doing.</p>
+
+<figure class="shot"><img src="images/coin-quest-island.png" width="1280" height="720" alt="Coin Quest's island level: a pixel-art hero on a green island with coins, sand and water, and a score panel"><figcaption>The island: a top-down map with height. Walk, jump up ledges, collect coins.</figcaption></figure>
+<figure class="shot"><img src="images/coin-quest-tower.png" width="1280" height="720" alt="Coin Quest's tower level: the hero standing on a wooden platform with coins around, grass ground below"><figcaption>The tower: a side-view platformer with gravity and one-way platforms.</figcaption></figure>
+
+<h2 id="contents-who">Who this is for</h2>
+<p>You do not need to know C, or any programming. You need a Mac or Linux computer, a terminal and a text editor (VS Code is fine). If you can follow a recipe, you can follow this. Three kinds of box show up:</p>
+<div class="callout c"><p>A <strong>C corner</strong> explains one idea from the C language right where the code first needs it. Skip it if you already know C.</p></div>
+<div class="callout try"><p>A <strong>Try it</strong> box is a small change to make so you can see what the code does. Do them: running your own variation is how this sticks.</p></div>
+<div class="callout adv"><p><strong>Advanced</strong> boxes, and all of chapter 12, are for when you want to change the engine itself. You can ignore them until you do.</p></div>
+<p>Every piece of code here comes from the finished game in <code>examples/coin-quest</code> (run it any time with <code>make tutorial</code>), so you can compare your version with a working one.</p>
+
+<h2 id="contents-chapters">The chapters</h2>
+<div class="table" id="chapter-tiles"></div>
+</section>
+
+<!-- 1 -->
+<section class="page narrow" id="set-up-section">
+<h1 id="set-up">1. Set up and run</h1>
+<p class="goal">Goal: a window on screen from a project that is yours.</p>
+<p>Open a terminal. Follow <a href="index.html#getting-started">Getting started</a> to install the tools (<code>make deps</code> does it), then, in the Opxium folder:</p>
+<pre><code class="language-bash">make project coin-quest   # creates projects/coin-quest and makes it the active project
+make run                  # builds the engine and your game, then runs it
+</code></pre>
+<p>A window opens with a short message. Press <kbd>Esc</kbd> to close it. You made a game project; it already does nothing, correctly.</p>
+<div class="callout c">
+<p><strong>What is a compiler?</strong> You write C as text. A <em>compiler</em> turns that text into a program the computer can run. <code>make</code> is a helper that knows which files to compile and in what order; it reads a <code>Makefile</code>. When you type <code>make run</code> it compiles whatever changed, links the pieces together into one program, and starts it. If you made a typo the compiler stops with a message that names the file and line. Read it from the top: the first error is usually the real one.</p>
+</div>
+<div class="callout try"><p>Open <code>projects/coin-quest/config/game.json</code>, change <code>"title"</code> to something else, save, and run <code>make run</code> again. The window title changes. Nothing was compiled for that, because the title is data, not code.</p></div>
+</section>
+
+<!-- 2 -->
+<section class="page narrow" id="anatomy-section">
+<h1 id="anatomy">2. Anatomy of a project</h1>
+<p class="goal">Goal: know what every file and folder in a project is for.</p>
+<p>Every Opxium game has the same folders, so you always know where things go. The engine refuses to start if one is missing.</p>
+<pre><code>coin-quest/
+  main.c        the entry point: starts the engine
+  assets/       pictures: sprites/  tilesets/  tilemaps/  fonts/
+  audio/        sounds: sfx/  music/
+  input/        controls.json: which key does what
+  scenes/       one JSON file per level
+  scripts/      your game's C code
+  ui/           your UI's C code
+  config/       game.json: window title and size
+</code></pre>
+<p>Open <code>main.c</code>. This is the whole starter, trimmed slightly:</p>
+<pre><code class="language-c">#include "opxium/opxium.h"
+#include "scripts/game.h"
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+int main(void) {
+    OpxiumConfig config = opxium_default_config();
+    config.projectRoot = ".";
+
+    OpxiumEngine engine;
+    if (opxium_engine_init(&amp;engine, &amp;config) != OPXIUM_SUCCESS) {
+        fprintf(stderr, "Could not start the engine\n");
+        return EXIT_FAILURE;
+    }
+
+    opxium_engine_set_update_callback(&amp;engine, game_update, NULL);
+
+    opxium_engine_run(&amp;engine);
+    opxium_engine_shutdown(&amp;engine);
+    return EXIT_SUCCESS;
+}
+</code></pre>
+<p>Read it as a story. Make a settings object. Start the engine with it. Tell the engine about our update function. Let the engine run the game until the window closes. Shut down.</p>
+<div class="callout c">
+<p><strong>Files, <code>#include</code> and <code>main</code>.</strong> A C program is made of <code>.c</code> files (code) and <code>.h</code> files (<em>headers</em>: a list of what a <code>.c</code> file offers). <code>#include "opxium/opxium.h"</code> pastes in the engine's header so your file knows the engine's names. Angle brackets, as in <code>&lt;stdio.h&gt;</code>, mean "from C itself". Every program starts running at <code>int main(void)</code>, and the number it returns tells the system whether it worked: <code>EXIT_SUCCESS</code> or <code>EXIT_FAILURE</code>.</p>
+<p><strong>Structs and the <code>&amp;</code> sign.</strong> <code>OpxiumEngine engine;</code> makes a variable that holds many fields at once (a <em>struct</em>). Functions that need to change it, like <code>opxium_engine_init</code>, are given its <em>address</em> with <code>&amp;engine</code>, which is how you hand over the real thing rather than a copy. Inside the engine you will see <code>engine-&gt;input</code>: the arrow means "the <code>input</code> field of the struct at this address".</p>
+</div>
+<p>Your game code lives in <code>scripts/game.c</code>. The engine calls it, you do not call the engine's loop. That idea, <strong>callbacks</strong>, is the next chapter.</p>
+<p>For a deeper map of how engine and game connect, see <a href="index.html#how-it-works">How it works</a>.</p>
+</section>
+
+<!-- 3 -->
+<section class="page narrow" id="input-section">
+<h1 id="input">3. Input</h1>
+<p class="goal">Goal: react to the keyboard and gamepad without hard-coding keys.</p>
+<p>Opxium games ask about <em>actions</em> ("jump"), not keys ("Space"). Which keys do which action is in <code>input/controls.json</code>. Replace the file's contents:</p>
+<span class="file">input/controls.json</span>
+<pre><code class="language-json">{
+  "actions": {
+    "left":  ["A", "Left", "Gamepad:DpadLeft"],
+    "right": ["D", "Right", "Gamepad:DpadRight"],
+    "up":    ["W", "Up", "Gamepad:DpadUp"],
+    "down":  ["S", "Down", "Gamepad:DpadDown"],
+    "jump":  ["Space", "Gamepad:A"],
+    "quit":  ["Escape", "Gamepad:Start"]
+  }
+}
+</code></pre>
+<p>Each action can have several bindings, so keyboard and gamepad work together. Now open <code>scripts/game.c</code> and use them:</p>
+<span class="file">scripts/game.c</span>
+<pre><code class="language-c">#include "scripts/game.h"
+#include &lt;stdio.h&gt;
+
+void game_update(OpxiumEngine* engine, float dt, void* userData) {
+    (void)dt;
+    (void)userData;
+
+    if (opx_action_pressed(&amp;engine-&gt;input, "quit")) opxium_engine_request_quit(engine);
+    if (opx_action_pressed(&amp;engine-&gt;input, "jump")) printf("Jump!\n");
+}
+</code></pre>
+<p>Three questions you can ask about an action: <code>opx_action_down</code> (is it held right now?), <code>opx_action_pressed</code> (did it go down this frame?) and <code>opx_action_released</code> (did it come up this frame?). Use <em>down</em> for walking and <em>pressed</em> for jumping.</p>
+<div class="callout c">
+<p><strong>Functions and callbacks.</strong> <code>game_update</code> is a function: a named block of code that takes inputs (its <em>parameters</em>: the engine, the time since the last frame <code>dt</code>, and one more) and may return a value. This one returns <code>void</code>, meaning nothing. You never call it yourself. In <code>main.c</code> you wrote <code>opxium_engine_set_update_callback(&amp;engine, game_update, NULL)</code>, which hands the engine the function's <em>name</em>, and the engine calls it once every frame. A function passed around like that is a <strong>callback</strong>.</p>
+<p><code>(void)dt;</code> is a way of telling the compiler "I know this parameter is unused", which keeps it quiet. <code>if</code> runs the next statement only when the condition is true. <code>printf</code> prints text to the terminal; <code>\n</code> ends the line.</p>
+</div>
+<div class="callout try"><p>Add <code>"Enter"</code> to the jump action in <code>controls.json</code> and press it. No rebuild needed, the file is read at startup. Then add <code>if (opx_action_down(&amp;engine-&gt;input, "right")) printf("running\n");</code> and notice how many lines it prints when you hold the key compared to <code>pressed</code>.</p></div>
+</section>
+
+<!-- 4 -->
+<section class="page narrow" id="sprites-section">
+<h1 id="sprites">4. Sprites</h1>
+<p class="goal">Goal: a picture of the hero on screen.</p>
+<p>A <strong>sprite</strong> is a small picture drawn on the screen. Games usually keep many sprites in one image called a <strong>sprite sheet</strong>, cut into equal squares called frames. We use free art from <a href="https://kenney.nl">Kenney</a> (public domain, see <a href="https://github.com/gbudjeakp/Opxium/blob/main/CREDITS.md">credits</a>).</p>
+<p>Copy <code>examples/coin-quest/assets/sprites/characters.png</code> into your project's <code>assets/sprites/</code>. Here it is with every frame numbered:</p>
+<figure class="shot small"><img src="images/sheet-characters.png" width="864" height="288" alt="The character sheet: 27 small characters in a 9 by 3 grid, each with its frame number. Frames 9 and 10 are the hero."><figcaption>characters.png: 24 px frames. Frames 9 and 10 are our hero.</figcaption></figure>
+<p>First, somewhere to keep the game's data. This is <code>scripts/game.h</code>, the header for <code>game.c</code>:</p>
+<span class="file">scripts/game.h</span>
+<pre><code class="language-c">#ifndef GAME_H
+#define GAME_H
+
+#include "opxium/opxium.h"
+
+typedef struct {
+    OPXTextureHandle characters;   // the picture
+    OPXSpriteSheet   sheet;        // how the picture is cut into frames
+} Game;
+
+bool game_init(Game* game, OpxiumEngine* engine);
+void game_update(OpxiumEngine* engine, float dt, void* userData);
+void game_draw(OpxiumEngine* engine, float dt, void* userData);
+
+#endif
+</code></pre>
+<p>Then load the picture once at startup, and draw it every frame:</p>
+<span class="file">scripts/game.c</span>
+<pre><code class="language-c">#include "scripts/game.h"
+
+bool game_init(Game* game, OpxiumEngine* engine) {
+    game-&gt;characters = opx_assets_texture(engine, "sprites/characters.png");
+
+    int w, h;
+    if (!opx_texture_size(&amp;engine-&gt;sprites, game-&gt;characters, &amp;w, &amp;h)) return false;
+    game-&gt;sheet = opx_sheet_make(w, h, 24, 24, 0);   // 24 x 24 pixel frames, no gaps
+    return true;
+}
+
+void game_update(OpxiumEngine* engine, float dt, void* userData) {
+    (void)dt;
+    (void)userData;
+    if (opx_action_pressed(&amp;engine-&gt;input, "quit")) opxium_engine_request_quit(engine);
+}
+
+void game_draw(OpxiumEngine* engine, float dt, void* userData) {
+    (void)dt;
+    Game* game = userData;
+
+    // Frame 9 of the sheet, in the middle of the window, four times its size
+    OPXSpriteDraw hero = opx_sprite_frame(game-&gt;characters, &amp;game-&gt;sheet, 9, 640, 360, 4.0f);
+    opx_sprite_draw(&amp;engine-&gt;sprites, &amp;hero);
+}
+</code></pre>
+<p>And in <code>main.c</code>, create the <code>Game</code>, load it, and give the engine both callbacks, passing <code>&amp;game</code> so the engine hands it back to them:</p>
+<span class="file">main.c</span>
+<pre><code class="language-c">    Game game = {0};
+    if (!game_init(&amp;game, &amp;engine)) {
+        fprintf(stderr, "Could not load the game's files\n");
+        opxium_engine_shutdown(&amp;engine);
+        return EXIT_FAILURE;
+    }
+
+    opxium_engine_set_update_callback(&amp;engine, game_update, &amp;game);
+    opxium_engine_set_draw_callback(&amp;engine, game_draw, &amp;game);
+</code></pre>
+<p>Run it. The hero stands in the middle of the window.</p>
+<figure class="shot small"><img src="images/tutorial-hero.png" width="960" height="540" alt="A grey window with the pixel-art hero in the middle"><figcaption>Your first sprite.</figcaption></figure>
+<div class="callout c">
+<p><strong>Types and variables.</strong> C wants to know what kind of thing each variable holds. <code>int</code> is a whole number, <code>float</code> a number with a decimal point, <code>bool</code> true or false. <code>int w, h;</code> makes two whole-number variables. Opxium has its own types too, like <code>OPXSpriteSheet</code>, that are <code>struct</code>s: bundles of named fields. <code>typedef struct { ... } Game;</code> defines a bundle called <code>Game</code>; you read a field with a dot: <code>hero.flipX</code>.</p>
+<p><strong>Pointers.</strong> <code>Game* game</code> means "the address of a <code>Game</code>". The engine remembers the <code>&amp;game</code> you gave it as a generic <code>void* userData</code> (a <code>void*</code> can point at anything) and passes it back; the line <code>Game* game = userData;</code> turns it back into something useful. <code>game-&gt;characters</code> is the <code>characters</code> field of the <code>Game</code> that <code>game</code> points at. Returning <code>false</code> from <code>game_init</code> is how the function says "something went wrong".</p>
+<p><strong>Headers.</strong> The <code>#ifndef GAME_H</code> lines (an <em>include guard</em>) stop a header from being pasted twice. <code>game.h</code> promises that these functions exist; <code>game.c</code> contains them; <code>main.c</code> includes the header so it can call them.</p>
+</div>
+<div class="callout try"><p>Change <code>9</code> to <code>0</code>, <code>3</code>, <code>6</code> (other characters), change <code>4.0f</code> to <code>8.0f</code>, change the position <code>640, 360</code> to <code>200, 200</code>. The window's top-left corner is (0, 0) and y grows downward. (<code>4.0f</code>: the <code>f</code> says "this is a <code>float</code>".)</p></div>
+<p>More about sprites, tints, flipping and draw order: <a href="index.html#sprites">Sprites and camera</a>.</p>
+</section>
+
+<!-- 5 -->
+<section class="page narrow" id="moving-section">
+<h1 id="moving">5. Moving the hero</h1>
+<p class="goal">Goal: walk around with the keyboard.</p>
+<p>The hero needs a position that changes. Add it to the struct, and move it in the update function. Set the starting position in <code>game_init</code>:</p>
+<span class="file">scripts/game.h</span>
+<pre><code class="language-c">typedef struct {
+    OPXTextureHandle characters;
+    OPXSpriteSheet   sheet;
+
+    float x, y;                    // where the hero is on screen, in pixels
+} Game;
+</code></pre>
+<span class="file">scripts/game.c</span>
+<pre><code class="language-c">#define SPEED 240.0f   // pixels per second
+
+// in game_init:  game-&gt;x = 640;  game-&gt;y = 360;
+
+void game_update(OpxiumEngine* engine, float dt, void* userData) {
+    Game* game = userData;
+    const OPXInput* in = &amp;engine-&gt;input;
+
+    if (opx_action_pressed(in, "quit")) opxium_engine_request_quit(engine);
+
+    // -1 for left, +1 for right, 0 for neither (or both)
+    float dx = (opx_action_down(in, "right") ? 1.0f : 0.0f) - (opx_action_down(in, "left") ? 1.0f : 0.0f);
+    float dy = (opx_action_down(in, "down") ? 1.0f : 0.0f) - (opx_action_down(in, "up") ? 1.0f : 0.0f);
+
+    game-&gt;x += dx * SPEED * dt;
+    game-&gt;y += dy * SPEED * dt;
+}
+
+// in game_draw, use the position:
+//   opx_sprite_frame(game-&gt;characters, &amp;game-&gt;sheet, 9, game-&gt;x, game-&gt;y, 4.0f);
+</code></pre>
+<p>Pass <code>&amp;game</code> to the update callback too (it already is, from chapter 4). Run it: the hero walks.</p>
+<div class="callout c">
+<p><strong>Why multiply by <code>dt</code>?</strong> The engine calls <code>game_update</code> once per frame, and frames take different amounts of time on different computers. <code>dt</code> is the time since the last frame in seconds. Speed times time is distance: 240 pixels per second times 0.016 seconds is about 4 pixels this frame. Without <code>dt</code> the hero would run faster on a faster computer.</p>
+<p><code>x += y</code> means <code>x = x + y</code>. <code>condition ? a : b</code> gives <code>a</code> when the condition is true and <code>b</code> otherwise, so <code>(opx_action_down(in, "right") ? 1.0f : 0.0f)</code> is 1 while the key is held and 0 otherwise. <code>#define SPEED 240.0f</code> gives a number a name. <code>const</code> says "I promise not to change this".</p>
+</div>
+<div class="callout try"><p>Hold right and down together. The hero moves faster diagonally, because it travels 240 sideways and 240 down at once. In chapter 10 you will see the fix: shorten the direction vector with <code>vec2_norm</code> when it is longer than 1.</p></div>
+<p>There are two "clocks" in Opxium. <em>Update</em> runs once per frame with a changing <code>dt</code>; <em>fixed update</em> runs at a steady 60 times a second. Physics should use the steady one, which is why the finished game moves its hero in <code>game_fixed_update</code> (chapters 10 and 11). The <a href="index.html#architecture-main-loop">main loop</a> section shows the order.</p>
+</section>
+
+<!-- 6 -->
+<section class="page narrow" id="animation-section">
+<h1 id="animation">6. Animation</h1>
+<p class="goal">Goal: a hero who walks with a two-frame step cycle and faces the way it moves.</p>
+<p>An animation is a list of frames shown in turn. In Opxium a <em>clip</em> says "start at frame 9, use 2 frames, 8 per second, loop" and an <em>animator</em> remembers which clip is playing and how far along it is.</p>
+<span class="file">scripts/game.h</span>
+<pre><code class="language-c">typedef struct {
+    OPXTextureHandle characters;
+    OPXSpriteSheet   sheet;
+
+    float       x, y;
+    OPXAnimator anim;       // what is playing and how far along
+    bool        facingLeft;
+} Game;
+</code></pre>
+<span class="file">scripts/game.c</span>
+<pre><code class="language-c">    // in game_update, after working out dx and dy:
+    bool moving = dx != 0.0f || dy != 0.0f;
+    opx_anim_play(&amp;game-&gt;anim, moving ? opx_anim_clip(9, 2, 8.0f, true)    // walk: frames 9, 10
+                                       : opx_anim_clip(9, 1, 1.0f, true));  // stand: frame 9
+    opx_anim_update(&amp;game-&gt;anim, dt);
+
+    if (dx &lt; 0.0f) game-&gt;facingLeft = true;
+    if (dx &gt; 0.0f) game-&gt;facingLeft = false;
+
+    // in game_draw:
+    OPXSpriteDraw hero = opx_sprite_frame(game-&gt;characters, &amp;game-&gt;sheet, opx_anim_frame(&amp;game-&gt;anim),
+                                        game-&gt;x, game-&gt;y, 4.0f);
+    hero.flipX = game-&gt;facingLeft;
+    opx_sprite_draw(&amp;engine-&gt;sprites, &amp;hero);
+</code></pre>
+<p><code>opx_anim_play</code> does nothing when the clip is already playing, so it is safe to call every frame: that is what makes "walk while a key is held" so short. <code>opx_anim_frame</code> says which frame to draw right now.</p>
+<div class="callout c">
+<p><strong>Booleans and comparisons.</strong> <code>dx != 0.0f</code> means "not equal to zero"; <code>||</code> means "or" and <code>&amp;&amp;</code> means "and". <code>bool moving = ...;</code> stores the result. A struct's fields start with garbage unless you set them, which is why <code>Game game = {0};</code> in <code>main.c</code> starts every field at zero.</p>
+<p><strong>Setting a field after making the struct.</strong> <code>OPXSpriteDraw hero = opx_sprite_frame(...)</code> gives you a ready-made description of one sprite. <code>hero.flipX = ...</code> then changes one field before drawing it. Most Opxium calls work like this: start from a sensible default, change what you care about.</p>
+</div>
+<div class="callout try"><p>Set the fps from <code>8.0f</code> to <code>3.0f</code> and to <code>20.0f</code>. Change the clip's first frame to a different character's frames: look at the numbered sheet in chapter 4 and pick two neighbouring frames.</p></div>
+</section>
+
+<!-- 7 -->
+<section class="page narrow" id="scenes-section">
+<h1 id="scenes">7. Maps and scenes</h1>
+<p class="goal">Goal: a level with tiles and walls, and a camera that follows the hero.</p>
+<p>A <strong>tilemap</strong> is a grid. Each cell is a <em>tile</em>: which picture to draw (<code>id</code>, a frame number in a tileset), how high it is (<code>height</code>) and some flags, such as <code>blocked</code> for water. A <strong>scene</strong> is a level: it names a tilemap, a tileset, the camera, and the things to put in the level.</p>
+<p>Copy <code>assets/tilesets/tiles.png</code> from the example. This is its frame map:</p>
+<figure class="shot"><img src="images/sheet-tiles.png" width="1080" height="486" alt="The tileset: 180 numbered 18 pixel tiles. Frame 38 is flat green, frame 73 is water, frame 151 a coin, frames 111 and 112 flags."><figcaption>tiles.png: 18 px tiles. We use 38 (grass), 73 (water), 151 (coin) and 111 (flag).</figcaption></figure>
+<p>Write a tiny map by hand. Eight tiles wide, six high: water around the edge (73, blocked), grass inside (38). The three lists are row by row, left to right:</p>
+<span class="file">assets/tilemaps/first.json</span>
+<pre><code class="language-json">{
+  "width": 8,
+  "height": 6,
+  "tileSize": 18,
+  "ids": [
+    73, 73, 73, 73, 73, 73, 73, 73,
+    73, 38, 38, 38, 38, 38, 38, 73,
+    73, 38, 38, 38, 38, 38, 38, 73,
+    73, 38, 38, 38, 38, 38, 38, 73,
+    73, 38, 38, 38, 38, 38, 38, 73,
+    73, 73, 73, 73, 73, 73, 73, 73
+  ],
+  "heights": [
+    0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0
+  ],
+  "flags": [
+    1, 1, 1, 1, 1, 1, 1, 1,
+    1, 0, 0, 0, 0, 0, 0, 1,
+    1, 0, 0, 0, 0, 0, 0, 1,
+    1, 0, 0, 0, 0, 0, 0, 1,
+    1, 0, 0, 0, 0, 0, 0, 1,
+    1, 1, 1, 1, 1, 1, 1, 1
+  ]
+}
+</code></pre>
+<p>Now the scene that uses it, with one entity: the player, placed on tile (3, 2):</p>
+<span class="file">scenes/first.json</span>
+<pre><code class="language-json">{
+  "mode": "topdown25d",
+  "tilemap": "tilemaps/first.json",
+  "tileset": { "texture": "tilesets/tiles.png", "tileW": 18, "tileH": 18 },
+  "camera": { "zoom": 6 },
+  "background": [35, 56, 84],
+  "entities": [
+    { "type": "player", "tile": [3, 2] }
+  ]
+}
+</code></pre>
+<p>The scene file only says <em>"a player"</em>. Your code says what that means by registering a <strong>spawner</strong>: a function the engine calls for every entity of that type. The engine draws the tilemap by itself; you draw the hero on top. Replace <code>game.h</code>'s fields and <code>game.c</code> with this version (the sprite parts are unchanged from chapters 4 to 6):</p>
+<span class="file">scripts/game.h</span>
+<pre><code class="language-c">typedef struct {
+    OPXTextureHandle characters;
+    OPXSpriteSheet   sheet;
+
+    Vec2        position;   // where the hero is, in world units
+    OPXAnimator anim;
+    bool        facingLeft;
+} Game;
+</code></pre>
+<span class="file">scripts/game.c</span>
+<pre><code class="language-c">#include "scripts/game.h"
+
+#define SPEED 60.0f   // world units per second (a tile is 18 units wide)
+
+// The scene file says "put a player at tile (3, 2)". This runs when the scene loads.
+static void spawn_player(const OPXSpawnContext* ctx) {
+    Game* game = ctx-&gt;userData;
+    game-&gt;position = vec2(ctx-&gt;entity-&gt;position.x, ctx-&gt;entity-&gt;position.y);
+}
+
+bool game_init(Game* game, OpxiumEngine* engine) {
+    game-&gt;characters = opx_assets_texture(engine, "sprites/characters.png");
+    int w, h;
+    if (!opx_texture_size(&amp;engine-&gt;sprites, game-&gt;characters, &amp;w, &amp;h)) return false;
+    game-&gt;sheet = opx_sheet_make(w, h, 24, 24, 0);
+
+    opx_scene_register(engine, "player", spawn_player, game);
+    opx_scene_change(engine, "first");
+    return true;
+}
+
+void game_update(OpxiumEngine* engine, float dt, void* userData) {
+    Game* game = userData;
+    const OPXInput* in = &amp;engine-&gt;input;
+
+    if (opx_action_pressed(in, "quit")) opxium_engine_request_quit(engine);
+    if (!engine-&gt;sceneLoaded) return;   // the scene loads at the start of the first frame
+
+    float dx = (opx_action_down(in, "right") ? 1.0f : 0.0f) - (opx_action_down(in, "left") ? 1.0f : 0.0f);
+    float dy = (opx_action_down(in, "down") ? 1.0f : 0.0f) - (opx_action_down(in, "up") ? 1.0f : 0.0f);
+
+    // Move, but never into water: the map's blocked tiles push the hero back
+    Vec2 step = vec2(dx * SPEED * dt, dy * SPEED * dt);
+    game-&gt;position = opx_tilemap_move_box(&amp;engine-&gt;scene.map, game-&gt;position, vec2(5, 4), step,
+                                          0.0f, OPX_NO_STEP_LIMIT);
+
+    bool moving = dx != 0.0f || dy != 0.0f;
+    opx_anim_play(&amp;game-&gt;anim, moving ? opx_anim_clip(9, 2, 8.0f, true) : opx_anim_clip(9, 1, 1.0f, true));
+    opx_anim_update(&amp;game-&gt;anim, dt);
+    if (dx &lt; 0.0f) game-&gt;facingLeft = true;
+    if (dx &gt; 0.0f) game-&gt;facingLeft = false;
+
+    // The camera glides after the hero, but never shows past the edge of the map
+    const OPXTilemap* map = &amp;engine-&gt;scene.map;
+    opx_camera_follow(&amp;engine-&gt;camera, game-&gt;position, dt, 8.0f);
+    opx_camera_clamp(&amp;engine-&gt;camera, vec2(0, 0),
+                     vec2(map-&gt;width * map-&gt;tileSize, map-&gt;height * map-&gt;tileSize));
+}
+
+void game_draw(OpxiumEngine* engine, float dt, void* userData) {
+    (void)dt;
+    Game* game = userData;
+    if (!engine-&gt;sceneLoaded) return;   // the engine has already drawn the map for us
+
+    // World position to screen position, then draw the current animation frame
+    Vec2 screen = opx_camera_world_to_screen(&amp;engine-&gt;camera, vec3(game-&gt;position.x, game-&gt;position.y, 0));
+    OPXSpriteDraw hero = opx_sprite_frame(game-&gt;characters, &amp;game-&gt;sheet, opx_anim_frame(&amp;game-&gt;anim),
+                                          screen.x, screen.y, engine-&gt;camera.zoom * 0.75f);
+    hero.flipX = game-&gt;facingLeft;
+    hero.depth = opx_camera_depth(&amp;engine-&gt;camera, vec3(game-&gt;position.x, game-&gt;position.y, 0));
+    opx_sprite_draw(&amp;engine-&gt;sprites, &amp;hero);
+}
+</code></pre>
+<figure class="shot small"><img src="images/tutorial-scene.png" width="960" height="540" alt="The hero on a small green island surrounded by water, on a dark blue background"><figcaption>A hand-made 8 by 6 map. The hero cannot walk into the water.</figcaption></figure>
+<p>Two coordinate systems are in play. <strong>World</strong> positions are where things are in the level (tile 3 is at x = 54 to 72). <strong>Screen</strong> positions are pixels in the window. The camera converts: <code>opx_camera_world_to_screen</code>. Drawing in world space and converting at the last moment is how a camera follows the hero for free.</p>
+<div class="callout c">
+<p><strong>Strings, arrays and loops.</strong> Text in C is a sequence of characters in double quotes: <code>"first"</code>. A list of values is an <em>array</em>; the JSON lists above become arrays inside the engine. A <code>for</code> loop repeats code: <code>for (int i = 0; i &lt; 3; i++) { ... }</code> runs the body with <code>i</code> equal to 0, 1 and 2. You will meet one in the engine code in chapter 12.</p>
+<p><strong><code>static</code> functions.</strong> <code>static void spawn_player</code> can only be used inside this file. That is the right default: only functions that other files need go in the header.</p>
+<p><strong>Making many positions from one.</strong> <code>Vec2</code> and <code>Vec3</code> are structs with <code>x</code>, <code>y</code> (and <code>z</code>); <code>vec2(1, 2)</code> makes one. <code>vec2_add</code>, <code>vec2_scale</code> and friends do the arithmetic, because C does not let you write <code>a + b</code> on structs.</p>
+</div>
+<div class="callout try"><p>Make the map bigger and add a second kind of tile. Change <code>"zoom": 6</code>. Add <code>"mode": "sideview2d"</code>, see what the camera does to height (nothing yet: heights are all zero). Put a coin tile id (151) somewhere in <code>ids</code>: it is just scenery for now, chapter 9 makes coins real.</p></div>
+<p>For the real island, the maps come from a generator instead of by hand: <code>tools/coin_quest_maps.c</code> uses the engine's terrain generator (<a href="index.html#world-terrain-generation">World</a>) and run with <code>make tutorial-maps</code>. The format is the same. Reference: <a href="index.html#scenes">Assets and scenes</a>.</p>
+</section>
+
+<!-- 8 -->
+<section class="page narrow" id="sound-section">
+<h1 id="sound">8. Sound</h1>
+<p class="goal">Goal: a sound when you press jump, and a way to play music.</p>
+<p>Put a short sound in <code>audio/sfx/</code> (copy <code>coin.ogg</code> from the example). Load it once in <code>game_init</code>, play it whenever you like:</p>
+<span class="file">scripts/game.h</span>
+<pre><code class="language-c">    OPXSoundHandle coinSound;     // add to the Game struct
+</code></pre>
+<span class="file">scripts/game.c</span>
+<pre><code class="language-c">    // in game_init:
+    game-&gt;coinSound = opx_assets_sound(engine, "sfx/coin.ogg");
+
+    // in game_update:
+    if (opx_action_pressed(in, "jump")) opx_sound_play(engine-&gt;audio, game-&gt;coinSound);
+</code></pre>
+<p>Sounds can be WAV, MP3, FLAC or OGG. For long music use <code>opx_assets_music(engine, "music/theme.ogg")</code>, which streams from disk instead of loading it all, then <code>opx_sound_set_looping(engine-&gt;audio, song, true)</code> and <code>opx_sound_play</code>. A scene can also start music for you: add <code>"music": "music/island.ogg"</code> to its JSON, and it plays on load and stops when the scene changes.</p>
+<p>No sound file yet? <code>opx_sound_create_tone(engine-&gt;audio, 440.0f, 0.2f)</code> makes a short beep: a frequency in hertz and a length in seconds. See <a href="index.html#audio">Audio</a>.</p>
+<div class="callout c">
+<p><strong>Handles.</strong> <code>OPXSoundHandle</code> is a tiny struct holding a number: a ticket the engine gave you for a sound it keeps. You never touch the sound itself, you hand the ticket back. Opxium uses this pattern for textures, sounds and entities, so you can never hold a dangling pointer to something the engine freed.</p>
+<p><strong>Checking for failure.</strong> Loading can fail (a typo in the file name). The engine prints why, and returns a special invalid handle. Playing an invalid handle does nothing, so a missing sound makes the game quiet, not crash. For things the game cannot do without, such as the hero's picture, check and return <code>false</code> as <code>game_init</code> does.</p>
+</div>
+<div class="callout try"><p>Add the other Kenney sounds from the example (<code>jump.ogg</code>, <code>land.ogg</code>) and give them to different actions. Try <code>opx_sound_set_pitch(engine-&gt;audio, sound, 1.5f)</code> before playing for a higher-pitched version of the same file.</p></div>
+</section>
+
+<!-- 9 -->
+<section class="page narrow" id="coins-section">
+<h1 id="coins">9. Coins, entities and a HUD</h1>
+<p class="goal">Goal: collectable coins with a score on screen.</p>
+<p>Until now there was one hero, kept in the <code>Game</code> struct. A game also has a lot of <em>things</em> of the same kind: coins, enemies, flags. Opxium keeps those in an <strong>ECS</strong> (entity component system):</p>
+<ul>
+<li>An <strong>entity</strong> is just an id.</li>
+<li>A <strong>component</strong> is a small struct of data you attach to an entity: where it is, which animation it plays.</li>
+<li>A <strong>system</strong> is a function that runs for every entity that has certain components.</li>
+</ul>
+<p>Start with the data. These live in the finished game's <code>scripts/game.h</code>:</p>
+<pre><code class="language-c">typedef struct { Vec3 position; } Transform;          // where it is: x, y along the ground, z height
+typedef struct { OPXAnimator anim; } TileSprite;      // which tile picture to draw
+typedef struct { int unused; } Coin;                  // a tag: "this entity is a coin"
+typedef struct { int unused; } Flag;                  // a tag: "this entity is the flag"
+</code></pre>
+<p>Register each component once at startup, and create coin entities in the spawner the scene file calls:</p>
+<pre><code class="language-c">// in game_init
+game-&gt;cTransform  = opx_component_register(&amp;engine-&gt;ecs, sizeof(Transform));
+game-&gt;cTileSprite = opx_component_register(&amp;engine-&gt;ecs, sizeof(TileSprite));
+game-&gt;cCoin       = opx_component_register(&amp;engine-&gt;ecs, sizeof(Coin));
+
+opx_scene_register(engine, "coin", spawn_coin, game);
+
+// the spawner: runs once for every "coin" in the scene file
+static void spawn_coin(const OPXSpawnContext* ctx) {
+    Game* game = ctx-&gt;userData;
+    OPXEntity e = opx_entity_create(ctx-&gt;world);
+
+    Transform* transform = opx_component_add(ctx-&gt;world, e, game-&gt;cTransform);
+    transform-&gt;position = ctx-&gt;entity-&gt;position;
+
+    TileSprite* sprite = opx_component_add(ctx-&gt;world, e, game-&gt;cTileSprite);
+    opx_anim_play(&amp;sprite-&gt;anim, opx_anim_clip(151, 2, 4.0f, true));   // frames 151, 152 spin the coin
+
+    opx_component_add(ctx-&gt;world, e, game-&gt;cCoin);
+}
+</code></pre>
+<p>Systems do the work for every matching entity. This one animates every entity that has a <code>TileSprite</code>; the engine runs it once per frame:</p>
+<pre><code class="language-c">static void animate_sprites(OPXWorld* world, OPXEntity entity, float dt, void* userData) {
+    Game* game = userData;
+    TileSprite* sprite = opx_component_get(world, entity, game-&gt;cTileSprite);
+    opx_anim_update(&amp;sprite-&gt;anim, dt);
+}
+
+opx_system_add(&amp;engine-&gt;ecs, OPX_PHASE_UPDATE, opx_mask(game-&gt;cTileSprite, -1, -1, -1, -1, -1, -1, -1),
+               animate_sprites, game);
+</code></pre>
+<p>Collecting is a loop over every coin: if the hero is close, destroy the coin and add to the score. <code>opx_world_each</code> visits every entity that has all the components in the mask:</p>
+<pre><code class="language-c">static bool collect_coin(OPXWorld* world, OPXEntity entity, void* userData) {
+    Touch* touch = userData;                          // who is collecting, and where they are
+    const Transform* t = opx_component_get(world, entity, touch-&gt;game-&gt;cTransform);
+    if (touching(t, touch-&gt;hero, 11.0f)) {
+        opx_entity_destroy(world, entity);
+        touch-&gt;game-&gt;score++;
+        opx_sound_play(touch-&gt;engine-&gt;audio, touch-&gt;game-&gt;coinSound);
+    }
+    return true;                                      // true = keep looking at the other coins
+}
+
+opx_world_each(&amp;engine-&gt;ecs, opx_mask(game-&gt;cCoin, game-&gt;cTransform, -1, -1, -1, -1, -1, -1),
+               collect_coin, &amp;touch);
+</code></pre>
+<p>Drawing the coins uses the same pattern: one function visits every entity with a <code>Transform</code> and a <code>TileSprite</code> and draws it (see <code>draw_animated</code> in <code>examples/coin-quest/scripts/game.c</code>). Finally, the score. Text and panels use Clay, the engine's UI library, in <code>ui/hud.c</code>:</p>
+<pre><code class="language-c">void hud_draw(OpxiumEngine* engine, const OPXUIInput* input, float dt, void* userData) {
+    Game* game = userData;
+
+    // Clay reads these strings after this function returns, so they must outlive it
+    static char score[48];
+    snprintf(score, sizeof(score), "Coins left: %d    Score: %d", game_coins_left(game, engine), game-&gt;score);
+
+    CLAY(CLAY_ID("HudPanel"), {
+        .layout = { .sizing = {CLAY_SIZING_FIT(0), CLAY_SIZING_FIT(0)}, .padding = CLAY_PADDING_ALL(12) },
+        .backgroundColor = {18, 24, 38, 215},
+    }) {
+        CLAY_TEXT(as_clay_string(score), CLAY_TEXT_CONFIG({.fontSize = 24, .textColor = {240, 244, 250, 255}}));
+    }
+}
+</code></pre>
+<p>Register it in <code>main.c</code> with <code>opxium_engine_set_ui_callback(&amp;engine, hud_draw, &amp;game)</code>. For a world of coins this is all the structure you need: the scene file lists where they are, the spawner makes them, systems animate and collect them. Reference: <a href="index.html#ecs">ECS</a> and <a href="index.html#ui">UI</a>.</p>
+<div class="callout c">
+<p><strong><code>typedef struct</code>, <code>sizeof</code> and returning values.</strong> <code>sizeof(Transform)</code> is how many bytes a <code>Transform</code> takes. <code>opx_component_register</code> needs it to know how much memory each entity's copy needs. <code>score++</code> adds one. Functions like <code>collect_coin</code> return <code>bool</code>: here <code>true</code> means "carry on".</p>
+<p><strong>Formatting text.</strong> <code>snprintf(buffer, size, "Score: %d", n)</code> writes text into a character array, replacing <code>%d</code> with the integer <code>n</code> (<code>%f</code> for floats, <code>%s</code> for strings). The size argument stops it from writing past the end of the array, which would corrupt memory; always give it.</p>
+<p><strong><code>static</code> variables.</strong> A normal variable inside a function disappears when the function returns. <code>static char score[48]</code> lives for the whole program, so Clay can still read it afterwards.</p>
+</div>
+<div class="callout try"><p>Make a second kind of collectable, "gem", worth 5 points: add <code>"props": { "value": 5 }</code> to the entity in the scene file, read it with <code>opx_entity_prop_number(ctx-&gt;entity, "value", 1)</code> in the spawner, and store it in a new component. The point of the ECS is that this is adding data, not rewriting the game.</p></div>
+</section>
+
+<!-- 10 -->
+<section class="page narrow" id="height-section">
+<h1 id="height">10. 2.5D: height and jumping</h1>
+<p class="goal">Goal: jump up ledges and fall off them on a top-down map with height.</p>
+<figure class="shot"><img src="images/coin-quest-jump.png" width="1280" height="720" alt="The hero in mid-jump above a ledge on the island, with a shadow on the ground below"><figcaption>Mid-jump. The shadow stays on the ground; the hero is lifted by its height.</figcaption></figure>
+<p><strong>2.5D</strong> means a flat top-down map that still has height. Each tile has a <code>height</code> in <em>levels</em>. The camera draws higher things a few pixels higher on the screen (<code>heightScale</code> pixels per level), and draws the cliff face under raised tiles. Nothing is truly 3D, which is why it is cheap and easy to draw.</p>
+<p>For gravity, use an <strong><code>OPXBody25</code></strong>. It has a position, a height <code>z</code>, and does the falling, jumping and landing for you:</p>
+<span class="file">scripts/island.c</span>
+<pre><code class="language-c">#define WALK_SPEED   70.0f   // world units per second (a tile is 18 units)
+#define JUMP_LEVELS  1.6f    // how many height levels a jump reaches
+
+void island_step(Game* game, OpxiumEngine* engine, float dt) {
+    OPXBody25* body = &amp;game-&gt;hero.body25;
+    const Intent* intent = &amp;game-&gt;intent;
+    OPXBody25Config physics = opx_body25_default_config();
+
+    // Walk in the direction the player is holding. Diagonals must not be faster.
+    Vec2 direction = vec2(intent-&gt;moveX, intent-&gt;moveY);
+    if (vec2_len(direction) &gt; 1.0f) direction = vec2_norm(direction);
+    body-&gt;velocity = vec2_scale(direction, WALK_SPEED);
+
+    if (intent-&gt;jumpPressed &amp;&amp; opx_body25_jump(body, &amp;physics, JUMP_LEVELS))
+        opx_sound_play(engine-&gt;audio, game-&gt;jumpSound);
+
+    opx_body25_step(&amp;engine-&gt;scene.map, body, &amp;physics, dt);
+
+    if (body-&gt;justLanded) opx_sound_play(engine-&gt;audio, game-&gt;landSound);
+}
+</code></pre>
+<p>Three things to notice. You <em>set a velocity</em> and ask for a jump; the body does the rest. A ledge taller than the hero's step reach (0.6 levels) is a wall, but a jump that reaches high enough carries the hero onto it. And the hero stays on the ground when stepping down a small drop but falls properly off a big one.</p>
+<p>This function runs in the <strong>fixed update</strong>: it is called at a steady 60 times per second, so a jump lasts the same on every computer. The finished game reads keys in the normal update (once per frame) and stores what the player wants in an <code>Intent</code> struct; the fixed update consumes it:</p>
+<pre><code class="language-c">// in game_update (every frame): remember what was asked for
+intent-&gt;moveX = (opx_action_down(in, "right") ? 1.0f : 0.0f) - (opx_action_down(in, "left") ? 1.0f : 0.0f);
+if (opx_action_pressed(in, "jump")) intent-&gt;jumpPressed = true;   // a press lasts one frame, so keep it
+
+// in game_fixed_update (60 times a second): act on it, then forget the presses
+island_step(game, engine, dt);
+game-&gt;intent.jumpPressed = false;
+</code></pre>
+<p>Register it: <code>opxium_engine_set_fixed_update_callback(&amp;engine, game_fixed_update, &amp;game)</code>.</p>
+<p>Drawing a character with height: <code>opx_camera_world_to_screen</code> takes a 3D position, so the hero's <code>z</code> lifts it automatically. A shadow on the ground makes the height readable. The finished game draws one with <code>opx_sprites_rect</code> at the ground height under the hero (<code>opx_body25_ground_height</code>).</p>
+<div class="callout c">
+<p><strong>Physics in one formula.</strong> To jump <em>h</em> levels high under gravity <em>g</em> you need an upward speed of <code>sqrt(2 * g * h)</code>. <code>opx_body25_jump</code> does the maths for you (<code>sqrtf</code> in C, from <code>&lt;math.h&gt;</code>). Every step, gravity subtracts <code>g * dt</code> from the vertical speed and the vertical speed moves the height by <code>speed * dt</code>.</p>
+<p><strong><code>const</code> and pointers to const.</strong> <code>const Intent* intent</code> means "I can read through this pointer but not change what it points at". It documents that <code>island_step</code> only reads the intent.</p>
+</div>
+<div class="callout try"><p>Change <code>JUMP_LEVELS</code> to 0.5, then to 4. Find a ledge you can and cannot climb. Change <code>"heightScale"</code> in <code>scenes/island.json</code> from 9 to 18 to exaggerate the height. Edit <code>opx_body25_default_config()</code>'s <code>gravity</code> (in a copy of the config: <code>physics.gravity = 10;</code>) for a floaty moon jump.</p></div>
+<p>Reference: <a href="index.html#gravity-25d">Gravity modes: 2.5D bodies</a>.</p>
+</section>
+
+<!-- 11 -->
+<section class="page narrow" id="platformer-section">
+<h1 id="platformer">11. Switching to a 2D platformer</h1>
+<p class="goal">Goal: the same game, seen from the side, with gravity pulling you down the screen.</p>
+<p>Platformers are the other kind of gravity. The map is seen from the side: the left-right axis is the same, but the up-down axis is now <em>up and down</em>, not "further away". Gravity pulls down the screen. Open <code>scenes/tower.json</code>: the only change that matters is <code>"mode": "sideview2d"</code>. That turns off the height lift and tells you which physics to use:</p>
+<span class="file">scenes/tower.json (the important part)</span>
+<pre><code class="language-json">{
+  "mode": "sideview2d",
+  "tilemap": "tilemaps/tower.json",
+  "tileset": { "texture": "tilesets/tiles.png", "tileW": 18, "tileH": 18 },
+  "camera": { "zoom": 3 },
+  "background": [120, 190, 235],
+  "entities": [ ... ]
+}
+</code></pre>
+<p>The map itself is drawn as text in <code>tools/coin_quest_maps.c</code>, so you can design a level by typing. <code>#</code> is ground, <code>=</code> a platform you can jump up through, <code>o</code> a coin, <code>^</code> spikes, <code>P</code> the start and <code>F</code> the flag:</p>
+<pre><code>"............................................................",
+"...................................oo.......................",
+"........................o.o.o.....====......................",
+".......................======...............................",
+"...................oo.........====.....oo.====..........o.F.",
+"........o.o.o.............##..........^^............##.##.######",
+"##################...#################....##################",
+</code></pre>
+<p>Run <code>make tutorial-maps</code> to rebuild the JSON. Each map tile has <em>flags</em>: <code>OPX_TILE_BLOCKED</code> is solid, <code>OPX_TILE_ONEWAY</code> is a platform you can jump through from below, and <code>OPX_TILE_HAZARD</code> is spikes.</p>
+<p>The hero is an <strong><code>OPXPlatformBody</code></strong>. The movement code is as short as the island's:</p>
+<span class="file">scripts/tower.c</span>
+<pre><code class="language-c">#define RUN_TILES_PER_SECOND 8.0f
+
+void tower_step(Game* game, OpxiumEngine* engine, float dt) {
+    const OPXTilemap* map = &amp;engine-&gt;scene.map;
+    OPXPlatformBody* body = &amp;game-&gt;hero.platform;
+    const Intent* intent = &amp;game-&gt;intent;
+    OPXPlatformConfig physics = opx_platformer_default_config(map-&gt;tileSize);
+
+    body-&gt;velocity.x = intent-&gt;moveX * RUN_TILES_PER_SECOND * map-&gt;tileSize;
+
+    if (intent-&gt;jumpPressed)  opx_platformer_press_jump(body, &amp;physics);
+    if (intent-&gt;jumpReleased) opx_platformer_release_jump(body, &amp;physics);
+    if (intent-&gt;dropPressed)  opx_platformer_drop_down(body);
+
+    opx_platformer_step(map, body, &amp;physics, dt);
+
+    if (body-&gt;justJumped) opx_sound_play(engine-&gt;audio, game-&gt;jumpSound);
+    if (body-&gt;justLanded) opx_sound_play(engine-&gt;audio, game-&gt;landSound);
+
+    // Falling out of the bottom of the map, or touching spikes, puts the hero back at the start
+    bool hitSpikes = opx_tilemap_touches_flag(map, body-&gt;position, body-&gt;halfExtents, OPX_TILE_HAZARD);
+    if (hitSpikes || opx_platformer_below_map(map, body)) {
+        *body = opx_platformer_make(game-&gt;spawn, body-&gt;halfExtents);
+        opx_sound_play(engine-&gt;audio, game-&gt;landSound);
+    }
+}
+</code></pre>
+<p>What makes it feel good is built in: if you release jump early you hop less far (<code>release_jump</code>); you can still jump for a moment after running off an edge (<em>coyote time</em>); and a jump pressed just before landing still happens (<em>jump buffering</em>).</p>
+<p>The finished game ties both modes together: touching the flag calls <code>opx_scene_change(engine, "tower")</code> (or back to <code>"island"</code>), the engine loads that scene, and <code>game_fixed_update</code> picks the right movement function:</p>
+<pre><code class="language-c">void game_fixed_update(OpxiumEngine* engine, float dt, void* userData) {
+    Game* game = userData;
+    if (!engine-&gt;sceneLoaded) return;
+
+    if (engine-&gt;scene.mode == OPX_SCENE_TOPDOWN_25D) island_step(game, engine, dt);
+    else tower_step(game, engine, dt);
+
+    // The steps have used up the presses
+    game-&gt;intent.jumpPressed = game-&gt;intent.jumpReleased = game-&gt;intent.dropPressed = false;
+    // ... then touch coins and the flag, as in chapter 9
+}
+</code></pre>
+<div class="callout c">
+<p><strong>Several <code>.c</code> files.</strong> <code>island.c</code> and <code>tower.c</code> are separate files; <code>game.h</code> declares <code>island_step</code> and <code>tower_step</code> so <code>game.c</code> can call them. Everything under <code>scripts/</code> is compiled automatically. When a file grows past a few hundred lines, splitting by topic like this keeps it readable.</p>
+<p><strong><code>if</code> / <code>else</code>, <code>enum</code>s and <code>switch</code>.</strong> <code>engine-&gt;scene.mode</code> is an <code>enum</code>: a type with a short list of allowed named values (<code>OPX_SCENE_TOPDOWN_25D</code>, <code>OPX_SCENE_SIDEVIEW_2D</code>). The <code>if</code>/<code>else</code> above picks between two. When there are three or more, a <code>switch (mode) { case X: ...; break; }</code> is neater. <code>*body = opx_platformer_make(...)</code> replaces the whole struct at that address: the star in front <em>dereferences</em> the pointer, the opposite of <code>&amp;</code>.</p>
+</div>
+<div class="callout try"><p>Edit the ASCII level in <code>tools/coin_quest_maps.c</code>: add a platform, a pit, more coins. Run <code>make tutorial-maps</code> then <code>make tutorial</code>. Change <code>cfg.jumpHeight</code> by editing <code>physics.jumpHeight = 6 * map-&gt;tileSize;</code> in <code>tower_step</code> and see how far you can jump. Set <code>physics.coyoteTime = 0</code> and notice how much less forgiving the edges feel.</p></div>
+<p>Reference: <a href="index.html#gravity-2d">Gravity modes: 2D platformer bodies</a>.</p>
+</section>
+
+<!-- 12 -->
+<section class="page narrow" id="extend-section">
+<h1 id="extend">12. Advanced: extending Opxium</h1>
+<p class="goal">Goal: know where engine code lives, and add a small feature properly.</p>
+<div class="callout adv"><p>Everything so far used the engine as it is. This chapter is for when you want something it does not do. You need a bit more comfort with C, but the process is the same one the engine's own features went through.</p></div>
+<h2 id="extend-where">Where things live</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>You want to add...</th><th>It goes in</th></tr></thead>
+<tbody>
+<tr><td>Game logic, game-specific components and systems</td><td>Your project's <code>scripts/</code>. Not the engine.</td></tr>
+<tr><td>A new kind of UI</td><td>Your project's <code>ui/</code></td></tr>
+<tr><td>A reusable engine feature</td><td>A header in <code>include/opxium/</code> and a source file in <code>src/&lt;module&gt;/</code>. The Makefile finds every <code>*.c</code> under <code>src/</code>, so there is nothing to register.</td></tr>
+<tr><td>A new shader</td><td><code>shaders/name.vert</code> and <code>shaders/name.frag</code>. They are compiled by <code>make</code>.</td></tr>
+<tr><td>A third-party library</td><td><code>vendor/</code>. Say so in <code>CREDITS.md</code> and check its license.</td></tr>
+<tr><td>A test</td><td><code>tests/test_something.c</code>. Every <code>tests/test_*.c</code> is built and run by <code>make test</code>.</td></tr>
+<tr><td>A development tool (a map generator, an art script)</td><td><code>tools/</code></td></tr>
+</tbody>
+</table></div>
+<p>Ask first: <em>does a game need this, or only this game?</em> Spikes that send Coin Quest's hero to the start are game code (<code>tower.c</code>). "Which tiles are dangerous" is something every game would want, so that part belongs in the engine.</p>
+<h2 id="extend-example">A worked example: hazard tiles</h2>
+<p>Coin Quest's spikes needed two things from the engine: a way to mark a tile as harmful, and a way to ask whether a body is touching one. Here is exactly what that took.</p>
+<h3 id="extend-step1">1. The header: say what exists</h3>
+<span class="file">include/opxium/tilemap.h</span>
+<pre><code class="language-c">#define OPX_TILE_HAZARD    0x04  // harmful to touch; does not block movement
+
+// True if any tile under the box (centre `position`, half size `halfExtents`) has `flag` set.
+bool opx_tilemap_touches_flag(const OPXTilemap* map, Vec2 position, Vec2 halfExtents, uint8_t flag);
+</code></pre>
+<p>A tile's flags are bits in one byte. <code>0x01</code> is blocked, <code>0x02</code> one-way, so the next free bit is <code>0x04</code>. A comment says what it means and what it does <em>not</em> do (it does not block).</p>
+<h3 id="extend-step2">2. The source: do it</h3>
+<span class="file">src/world/tilemap.c</span>
+<pre><code class="language-c">bool opx_tilemap_touches_flag(const OPXTilemap* map, Vec2 position, Vec2 halfExtents, uint8_t flag) {
+    const float eps = 0.001f;
+    int x0 = (int)floorf((position.x - halfExtents.x) / map-&gt;tileSize);
+    int x1 = (int)floorf((position.x + halfExtents.x - eps) / map-&gt;tileSize);
+    int y0 = (int)floorf((position.y - halfExtents.y) / map-&gt;tileSize);
+    int y1 = (int)floorf((position.y + halfExtents.y - eps) / map-&gt;tileSize);
+
+    for (int y = y0; y &lt;= y1; y++) {
+        for (int x = x0; x &lt;= x1; x++) {
+            const OPXTile* t = opx_tilemap_at(map, x, y);
+            if (t &amp;&amp; (t-&gt;flags &amp; flag)) return true;
+        }
+    }
+    return false;
+}
+</code></pre>
+<p>Find the tiles the box covers (the corners divided by the tile size, rounded down), and check each one. <code>t-&gt;flags &amp; flag</code> is a <em>bitwise and</em>: non-zero if that bit is set. Subtracting a tiny <code>eps</code> means a box that ends exactly on a tile edge does not count as touching the next tile. Tiles outside the map come back from <code>opx_tilemap_at</code> as <code>NULL</code>, which the <code>t &amp;&amp;</code> check handles.</p>
+<h3 id="extend-step3">3. The test: prove it, including the edges</h3>
+<span class="file">tests/test_world.c</span>
+<pre><code class="language-c">static void test_touches_flag(void) {
+    OPXTilemap map;
+    CHECK(opx_tilemap_create(&amp;map, 5, 5, 10.0f));
+    opx_tilemap_at(&amp;map, 2, 3)-&gt;flags = OPX_TILE_HAZARD;
+
+    CHECK(opx_tilemap_touches_flag(&amp;map, vec2(25, 35), vec2(2, 2), OPX_TILE_HAZARD));    // inside it
+    CHECK(opx_tilemap_touches_flag(&amp;map, vec2(25, 28), vec2(2, 3), OPX_TILE_HAZARD));    // overlaps from above
+    CHECK(!opx_tilemap_touches_flag(&amp;map, vec2(25, 27), vec2(2, 3), OPX_TILE_HAZARD));   // ends exactly on the edge
+    CHECK(!opx_tilemap_touches_flag(&amp;map, vec2(5, 5), vec2(2, 2), OPX_TILE_HAZARD));     // elsewhere
+    CHECK(!opx_tilemap_touches_flag(&amp;map, vec2(-30, -30), vec2(2, 2), OPX_TILE_HAZARD)); // outside the map
+    opx_tilemap_destroy(&amp;map);
+}
+</code></pre>
+<p>Run <code>make test</code>. Tests that need no window or GPU run in a second and tell you at once if you broke something. Write the test for the awkward cases (edges, empty, out of range), not only the easy one.</p>
+<h3 id="extend-step4">4. Use it, then write it down</h3>
+<p>In the game, <code>tower.c</code> calls the function (chapter 11) and <code>tools/coin_quest_maps.c</code> sets the flag for <code>^</code> tiles. Then update the docs where the feature belongs (the <a href="index.html#world-tilemap">World</a> page lists tile flags) and, if it was on the <a href="roadmap.html">roadmap</a>, move it to built. A feature that nobody can find has not shipped.</p>
+<h2 id="extend-bigger">Bigger things</h2>
+<ul>
+<li><strong>A new component or system for every game:</strong> not engine code. See chapter 9; register it from your own <code>game_init</code>.</li>
+<li><strong>A new entity type in scenes:</strong> register a spawner. No engine change.</li>
+<li><strong>A new draw feature</strong> (for example particles): add to <code>src/renderer/</code>. Look at <code>sprite_renderer.c</code>: it queues sprites in a list, sorts them, and writes them into a GPU buffer once per frame. A new feature usually adds a queue like that and a pipeline (<code>shaders/</code> plus a <code>create_pipeline</code> function copied from the closest existing renderer).</li>
+<li><strong>A new physics mode</strong> (ladders, slopes, swimming): a new header and source next to <code>platformer.c</code> with a body struct, a config struct and a <code>step</code> function that takes a tilemap. Keep it free of GPU code so it can be tested, as <code>tests/test_bodies.c</code> does.</li>
+<li><strong>Take a picture of what you built:</strong> run any game with <code>OPXIUM_SCREENSHOT=shot.png</code>. It saves a frame and quits; it is how the images on this page were made.</li>
+</ul>
+<div class="callout c">
+<p><strong>Memory.</strong> The engine allocates with <code>malloc</code> and must give every block back with <code>free</code>, exactly once. <code>opx_tilemap_create</code> allocates; <code>opx_tilemap_destroy</code> frees. When you write engine code that allocates, write the function that frees it in the same sitting, and make destroy safe to call twice. In game scripts you mostly use the engine's own create and destroy pairs and the ECS, so this rarely comes up until you extend the engine.</p>
+</div>
+<h2 id="extend-next">Where to go next</h2>
+<ul>
+<li>Read <a href="index.html#how-it-works">How it works</a> for the complete picture of one frame.</li>
+<li>Read the reference pages for <a href="index.html#sprites">sprites</a>, <a href="index.html#scenes">scenes</a>, <a href="index.html#gravity">gravity</a> and <a href="index.html#ecs">the ECS</a>.</li>
+<li>Build your own: <code>make project my-game</code>, copy the tilesets and sprites you want, and write a scene. The <a href="roadmap.html">roadmap</a> lists what the engine does not do yet (raycasts, slopes, moving platforms); each is a good first engine contribution.</li>
+<li>Make Coin Quest yours: an enemy that walks back and forth, a key and a door, a title screen. Each is a new component plus a system, a scene entity and maybe one new tile.</li>
+</ul>
+</section>
+
+</article></main>
+<footer>Opxium is MIT licensed. <a href="https://github.com/gbudjeakp/Opxium">Source on GitHub</a>. Art and sound by <a href="https://kenney.nl">Kenney</a> (CC0).</footer>
+
+<script>
+(function () {
+  // Chapters: [contents, 1 ... 12]. A chapter is a section.page whose id is <slug>-section.
+  var pages = Array.prototype.slice.call(document.querySelectorAll('section.page'));
+  var chapters = pages.slice(1);
+  var baseTitle = document.title;
+
+  function titleOf(sec) { return sec.querySelector('h1').textContent.replace(/#$/, '').trim(); }
+  function slugOf(sec) { return sec.id.replace(/-section$/, ''); }
+
+  // Heading anchors
+  document.querySelectorAll('section.page h2[id], section.page h3[id]').forEach(function (h) {
+    var a = document.createElement('a');
+    a.className = 'anchor'; a.href = '#' + h.id; a.setAttribute('aria-label', 'Link to this section'); a.textContent = '#';
+    h.appendChild(a);
+  });
+
+  // Copy buttons
+  document.querySelectorAll('pre').forEach(function (pre) {
+    var b = document.createElement('button');
+    b.className = 'copy'; b.type = 'button'; b.textContent = 'Copy';
+    b.addEventListener('click', function () {
+      var code = pre.querySelector('code');
+      navigator.clipboard.writeText(code ? code.textContent : pre.textContent).then(function () {
+        b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1500);
+      });
+    });
+    pre.appendChild(b);
+  });
+
+  // Chapter tiles on the contents page
+  var tiles = document.getElementById('chapter-tiles');
+  var SYM = ['Su', 'An', 'In', 'Sp', 'Mv', 'Am', 'Sc', 'So', 'Ec', '25', '2D', 'Ex'];
+  chapters.forEach(function (sec, i) {
+    var t = titleOf(sec).replace(/^\d+\.\s*/, '');
+    var goal = sec.querySelector('.goal');
+    var a = document.createElement('a');
+    a.className = 'el' + (i < 8 ? ' start' : '') + (i === 11 ? ' plan' : '');
+    a.href = '#' + slugOf(sec);
+    a.innerHTML = '<i></i><b></b><span></span><small></small>';
+    a.querySelector('i').textContent = String(i + 1).padStart(2, '0');
+    a.querySelector('b').textContent = SYM[i];
+    a.querySelector('span').textContent = t;
+    a.querySelector('small').textContent = goal ? goal.textContent.replace(/^Goal:\s*/, '') : '';
+    tiles.appendChild(a);
+  });
+
+  // Chapter bar and previous / next on every chapter
+  chapters.forEach(function (sec, i) {
+    var bar = document.createElement('ul');
+    bar.className = 'chbar';
+    bar.setAttribute('aria-label', 'Chapters');
+    var html = '<li><a class="all" href="#contents">All chapters</a></li><li class="sep"></li>';
+    chapters.forEach(function (c, k) {
+      html += '<li><a href="#' + slugOf(c) + '" data-ch="' + k + '" aria-label="Chapter ' + (k + 1) + ': ' + titleOf(c).replace(/^\d+\.\s*/, '') + '">' + (k + 1) + '</a></li>';
+    });
+    bar.innerHTML = html;
+    sec.insertBefore(bar, sec.firstChild);
+
+    var pager = document.createElement('div');
+    pager.className = 'pager';
+    function link(target, cls, text, label, href) {
+      var a = document.createElement('a');
+      a.className = cls; a.href = href;
+      a.innerHTML = '<small>' + text + '</small><b></b>';
+      a.querySelector('b').textContent = label;
+      pager.appendChild(a);
+    }
+    if (i > 0) link(0, 'prev', 'Previous', titleOf(chapters[i - 1]), '#' + slugOf(chapters[i - 1]));
+    else link(0, 'prev', 'Back to', 'All chapters', '#contents');
+    if (i < chapters.length - 1) link(0, 'next', 'Next', titleOf(chapters[i + 1]), '#' + slugOf(chapters[i + 1]));
+    else link(0, 'next', 'Then', 'Back to the docs', 'index.html#contents');
+    sec.appendChild(pager);
+  });
+
+  function show() {
+    var id = decodeURIComponent(location.hash.slice(1)) || 'contents';
+    var el = document.getElementById(id);
+    var sec = el ? el.closest('section.page') : pages[0];
+    if (!sec) sec = pages[0];
+    pages.forEach(function (p) { p.classList.toggle('active', p === sec); });
+    document.title = sec === pages[0] ? baseTitle : titleOf(sec) + ' | Opxium tutorial';
+
+    var current = chapters.indexOf(sec);
+    document.querySelectorAll('.chbar a').forEach(function (a) {
+      if (a.getAttribute('data-ch') !== null && Number(a.getAttribute('data-ch')) === current) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+    });
+
+    if (el && el !== sec && el.tagName !== 'H1') el.scrollIntoView();
+    else window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', show);
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="#"]');
+    if (a && a.getAttribute('href') === location.hash) show();
+  });
+  show();
+  // The browser jumps to a #chapter after load; put the chapter bar back in view
+  window.addEventListener('load', function () {
+    setTimeout(function () { if (document.querySelector('section.page.active h1[id="' + location.hash.slice(1) + '"]')) window.scrollTo(0, 0); }, 30);
+  });
+})();
+</script>
+</body>
+</html>

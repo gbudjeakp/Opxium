@@ -7,6 +7,10 @@
 // Tile flags
 #define OPX_TILE_BLOCKED   0x01  // impassable (water, walls)
 #define OPX_TILE_ONEWAY    0x02  // side-view platforms: solid from above, passable from below and the sides
+#define OPX_TILE_HAZARD    0x04  // harmful to touch (spikes, lava); does not block movement, your game decides what it does
+
+// Tile id that draws nothing (use it for empty space in side-view maps)
+#define OPX_TILE_NONE      0xFFFF
 
 // Pass as maxStep to ignore height differences
 #define OPX_NO_STEP_LIMIT  1e9f
@@ -50,6 +54,10 @@ bool opx_tilemap_is_blocked(const OPXTilemap* map, int x, int y);
 // True if an agent can walk from one tile to the next: both in bounds, target not blocked,
 // and the height difference (up or down) is at most maxStep.
 bool opx_tilemap_can_step(const OPXTilemap* map, OPXTileCoord from, OPXTileCoord to, float maxStep);
+
+// True if any tile under the box (centre `position`, half size `halfExtents`) has `flag` set.
+// Tiles outside the map are ignored.
+bool opx_tilemap_touches_flag(const OPXTilemap* map, Vec2 position, Vec2 halfExtents, uint8_t flag);
 
 // Moves an axis-aligned box (centre `position`, half size `halfExtents`) by `delta`, sliding
 // along blocked tiles. A tile blocks if it is OPX_TILE_BLOCKED, out of bounds, or higher than

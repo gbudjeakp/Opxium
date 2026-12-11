@@ -11,6 +11,7 @@
 #include "opxium/input.h"
 #include "../renderer/screenshot.h"
 #include <stdlib.h>
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdint.h>
@@ -70,7 +71,8 @@ static void record_command_buffer(OpxiumEngine* engine, VkCommandBuffer cmd, uin
     beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
     vkBeginCommandBuffer(cmd, &beginInfo);
 
-    VkClearValue clearColor = {{{0.08f, 0.08f, 0.12f, 1.0f}}};
+    VkClearValue clearColor = {{{engine->clearColor[0], engine->clearColor[1], engine->clearColor[2],
+                                 engine->clearColor[3]}}};
 
     VkRenderPassBeginInfo rpInfo = {0};
     rpInfo.sType             = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
@@ -317,6 +319,8 @@ OpxiumResult opxium_engine_init(OpxiumEngine* engine, const OpxiumConfig* reques
     opx_input_init(&engine->input, engine->window.handle);
     opx_input_load_map(&engine->input, &engine->project, "controls.json");
 
+    engine->clearColor[0] = 0.08f; engine->clearColor[1] = 0.08f; engine->clearColor[2] = 0.12f; engine->clearColor[3] = 1.0f;
+
     // Sprites are non-fatal too: without them the window still shows the UI
     engine->camera = opx_camera_default();
     {
@@ -439,6 +443,21 @@ void opxium_engine_set_draw_callback(OpxiumEngine* engine, OpxiumDrawFn fn, void
 void opxium_engine_set_ui_callback(OpxiumEngine* engine, OpxiumUIFn fn, void* userData) {
     engine->uiFn = fn;
     engine->uiUserData = userData;
+}
+
+static float srgb_byte_to_linear(uint8_t v) {
+    float c = (float)v / 255.0f;
+    return c <= 0.04045f ? c / 12.92f : powf((c + 0.055f) / 1.055f, 2.4f);
+}
+
+void opxium_engine_set_clear_color(OpxiumEngine* engine, uint8_t r, uint8_t g, uint8_t b) {
+    // The clear value is written as-is, so on an sRGB swapchain it has to be linear
+    bool srgb = engine->swapchain.imageFormat == VK_FORMAT_B8G8R8A8_SRGB ||
+                engine->swapchain.imageFormat == VK_FORMAT_R8G8B8A8_SRGB;
+    engine->clearColor[0] = srgb ? srgb_byte_to_linear(r) : (float)r / 255.0f;
+    engine->clearColor[1] = srgb ? srgb_byte_to_linear(g) : (float)g / 255.0f;
+    engine->clearColor[2] = srgb ? srgb_byte_to_linear(b) : (float)b / 255.0f;
+    engine->clearColor[3] = 1.0f;
 }
 
 void opxium_engine_request_quit(OpxiumEngine* engine) {

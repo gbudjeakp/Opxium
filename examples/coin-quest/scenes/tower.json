@@ -1,0 +1,78 @@
+{
+	"mode":	"sideview2d",
+	"tilemap":	"tilemaps/tower.json",
+	"tileset":	{
+		"texture":	"tilesets/tiles.png",
+		"tileW":	18,
+		"tileH":	18
+	},
+	"camera":	{
+		"zoom":	3,
+		"heightScale":	9
+	},
+	"background":	[120, 190, 235],
+	"entities":	[{
+			"type":	"coin",
+			"tile":	[35, 7]
+		}, {
+			"type":	"coin",
+			"tile":	[36, 7]
+		}, {
+			"type":	"coin",
+			"tile":	[24, 8]
+		}, {
+			"type":	"coin",
+			"tile":	[26, 8]
+		}, {
+			"type":	"coin",
+			"tile":	[28, 8]
+		}, {
+			"type":	"coin",
+			"tile":	[31, 10]
+		}, {
+			"type":	"coin",
+			"tile":	[32, 10]
+		}, {
+			"type":	"coin",
+			"tile":	[44, 10]
+		}, {
+			"type":	"coin",
+			"tile":	[45, 10]
+		}, {
+			"type":	"coin",
+			"tile":	[56, 10]
+		}, {
+			"type":	"flag",
+			"tile":	[58, 10]
+		}, {
+			"type":	"coin",
+			"tile":	[19, 11]
+		}, {
+			"type":	"coin",
+			"tile":	[20, 11]
+		}, {
+			"type":	"coin",
+			"tile":	[39, 11]
+		}, {
+			"type":	"coin",
+			"tile":	[40, 11]
+		}, {
+			"type":	"coin",
+			"tile":	[52, 11]
+		}, {
+			"type":	"coin",
+			"tile":	[8, 12]
+		}, {
+			"type":	"coin",
+			"tile":	[10, 12]
+		}, {
+			"type":	"coin",
+			"tile":	[12, 12]
+		}, {
+			"type":	"coin",
+			"tile":	[49, 12]
+		}, {
+			"type":	"player",
+			"tile":	[3, 13]
+		}]
+}

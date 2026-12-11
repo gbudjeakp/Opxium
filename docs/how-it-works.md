@@ -23,6 +23,8 @@ Everything the engine owns is a field on the `OpxiumEngine` struct, and every ca
 | `engine->ecs` | Entities, components and systems | [ECS](https://gbudjeakp.github.io/Opxium/#ecs) |
 | `engine->physics` | 3D rigid-body world | [Physics](https://gbudjeakp.github.io/Opxium/#physics) |
 | `engine->uiRenderer` | Draws rectangles and text | [Renderer](https://gbudjeakp.github.io/Opxium/#renderer) |
+| `engine->sprites`, `engine->camera` | Draws sprites; turns world positions into screen positions | [Sprites and camera](https://gbudjeakp.github.io/Opxium/#sprites) |
+| `engine->scene` | The loaded level: its map, mode and entities | [Assets and scenes](https://gbudjeakp.github.io/Opxium/#scenes) |
 | `engine->project` | Your project's folders and file lookup | [Project structure](https://gbudjeakp.github.io/Opxium/#project-structure) |
 
 The engine does **not** own your game data. A tilemap, a player, an inventory: you create them, keep them in your own struct, and give the engine a pointer to it (`userData`) when you register a callback.
@@ -48,8 +50,10 @@ repeat 0 to 5 times, at a constant step (default 1/60 s):
     fixed-phase ECS systems
     physics step
 draw:
-    your UI callback          you draw the world and the UI here
-    present
+    the scene's tilemap       drawn for you, if a scene is loaded
+    your draw callback        you queue sprites here
+    your UI callback          you declare the HUD here
+    present                   sprites are sorted and drawn, then the UI on top
 ```
 
 Two clocks, on purpose:
@@ -77,7 +81,7 @@ Every `.c` file under `scripts/` and `ui/` is compiled automatically, along with
 
 **ECS.** Instead of one big struct, you can describe things as entities with components (`Position`, `Velocity`) and register a system that runs on every entity having certain components. The engine calls registered systems for you, in the update or fixed phase. Use it when you have many similar things (enemies, pickups). A single player is fine as plain data.
 
-**Drawing.** There is no sprite or texture renderer yet. Today everything is drawn with `opx_uirender_rect` (a coloured rectangle) and Clay text, inside your UI callback. Things are drawn in the order you call them, so draw the world first and Clay UI after it, and the UI ends up on top. One frame holds up to about 8,000 rectangles and glyphs combined, which is plenty for a map of around 60 by 60 tiles. A sprite renderer is the next roadmap item.
+**Drawing.** Two layers. *Sprites* (pictures, tiles, coloured rectangles in the world) are queued from your draw callback with `opx_sprite_draw(&engine->sprites, ...)` and sorted by layer and depth, so the order you queue them in does not matter much. The *UI* (Clay panels and text) is declared in your UI callback and is always drawn on top of the sprites. A scene's tilemap is drawn for you before your draw callback. See [Sprites and camera](https://gbudjeakp.github.io/Opxium/#sprites).
 
 **Audio.** `opx_sound_load` (a file in `audio/`) or `opx_sound_create_tone` (generated) gives you a handle. `opx_sound_play(engine->audio, handle)` plays it.
 
@@ -252,6 +256,7 @@ Run it with `make run`. The key idea is the `Game` struct: you create it in `mai
 ## Where to go next
 
 - Add an enemy that chases the player: call `opx_path_find` from your fixed update, or make enemies ECS entities with a follow system. `examples/demo/scripts/demo.c` does this.
-- Add sound: `opx_sound_create_tone` for a quick beep, or put a file in `audio/sfx/` and `opx_sound_load` it.
+- Add sound: `opx_sound_create_tone` for a quick beep, or put a file in `audio/sfx/` and load it with `opx_assets_sound`.
+- Draw something: put a PNG in `assets/sprites/`, load it with `opx_assets_texture` and draw it from a draw callback. The [tutorial](https://gbudjeakp.github.io/Opxium/tutorial.html) walks through it, then adds animation, maps, a 2.5D island and a 2D platformer.
 - Change the terrain: edit the `OPXTerrainParams` (seed, water level, height). See [World](https://gbudjeakp.github.io/Opxium/#world).
-- Read the demo: `make demo` runs it, and its source in `examples/demo` shows all of the above together.
+- Read the demo: `make demo` runs it, and its source in `examples/demo` shows the world, pathfinding and ECS together. `make tutorial` runs Coin Quest, which shows sprites, scenes and gravity.
