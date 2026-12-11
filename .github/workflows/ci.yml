@@ -1,0 +1,50 @@
+name: CI
+
+# Every pull request, and every push to main, must build and pass the tests on Linux and macOS.
+# Branch protection on main requires the two "Build and test" jobs below.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Build and test (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config libglfw3-dev libvulkan-dev glslc
+
+      - name: Build the engine and shaders
+        run: make lib
+
+      - name: Run the tests
+        run: make test
+
+  macos:
+    name: Build and test (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: brew install glfw vulkan-headers vulkan-loader molten-vk shaderc
+
+      - name: Build the engine and shaders
+        run: make lib
+
+      - name: Run the tests
+        run: make test
