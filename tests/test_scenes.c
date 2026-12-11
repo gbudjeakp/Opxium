@@ -56,6 +56,19 @@ static void test_parse(void) {
     opx_scene_free(&scene, NULL);
 }
 
+static void test_background(void) {
+    OPXScene scene;
+    CHECK(opx_scene_parse(&scene, "sky", "{\"tilemap\":\"m.json\",\"background\":[135,206,235]}"));
+    CHECK(scene.hasBackground && scene.background[0] == 135 && scene.background[1] == 206 && scene.background[2] == 235);
+    opx_scene_free(&scene, NULL);
+    CHECK(opx_scene_parse(&scene, "none", "{\"tilemap\":\"m.json\"}") && !scene.hasBackground);
+    opx_scene_free(&scene, NULL);
+
+    CHECK(!opx_scene_parse(&scene, "x", "{\"tilemap\":\"m.json\",\"background\":[1,2]}"));
+    CHECK(!opx_scene_parse(&scene, "x", "{\"tilemap\":\"m.json\",\"background\":[1,2,300]}"));
+    CHECK(!opx_scene_parse(&scene, "x", "{\"tilemap\":\"m.json\",\"background\":\"blue\"}"));
+}
+
 static void test_parse_errors(void) {
     OPXScene scene;
     CHECK(!opx_scene_parse(&scene, "x", "not json"));
@@ -158,6 +171,7 @@ static void test_asset_map(void) {
 
 int main(void) {
     test_parse();
+    test_background();
     test_parse_errors();
     test_spawn();
     test_registry_limits();

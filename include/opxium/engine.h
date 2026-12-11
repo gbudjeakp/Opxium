@@ -91,6 +91,7 @@ struct OpxiumEngine {
     OpxiumUpdateFn   fixedUpdateFn;
     void*            fixedUpdateUserData;
     float            fixedAccumulator;
+    float            clearColor[4];   // linear RGBA behind everything; see opxium_engine_set_clear_color
     OpxiumDrawFn     drawFn;
     void*            drawUserData;
     OpxiumUIFn       uiFn;
@@ -123,6 +124,10 @@ void opxium_engine_set_draw_callback(OpxiumEngine* engine, OpxiumDrawFn fn, void
 
 // Called each frame between opx_clay_ui_begin/end; declare Clay elements inside it.
 void opxium_engine_set_ui_callback(OpxiumEngine* engine, OpxiumUIFn fn, void* userData);
+
+// Colour (RGB, 0-255) the window is cleared to each frame, behind sprites and UI.
+// A scene can set it with "background" in its JSON.
+void opxium_engine_set_clear_color(OpxiumEngine* engine, uint8_t r, uint8_t g, uint8_t b);
 
 // Ends the main loop after the current frame
 void opxium_engine_request_quit(OpxiumEngine* engine);

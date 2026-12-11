@@ -5,6 +5,7 @@ OPXTileDrawOptions opx_tile_draw_options(void) {
     OPXTileDrawOptions o = {0};
     o.skipId    = -1;
     o.sideShade = 150;
+    o.heightShade = 14;
     o.layer     = OPX_LAYER_GROUND;
     return o;
 }
@@ -87,6 +88,10 @@ void opx_tilemap_draw(OPXSpriteRenderer* r, const OPXTilemap* map, const OPXTile
     opx_tilemap_visible_range(map, cam, &minX, &minY, &maxX, &maxY);
     const bool raised = cam->projection != OPX_PROJ_FLAT;
 
+    int maxHeight = 0;
+    for (int i = 0; raised && i < map->width * map->height; i++)
+        if (map->tiles[i].height > maxHeight) maxHeight = map->tiles[i].height;
+
     for (int y = minY; y <= maxY; y++) {
         for (int x = minX; x <= maxX; x++) {
             const OPXTile* tile = &map->tiles[y * map->width + x];
@@ -103,7 +108,9 @@ void opx_tilemap_draw(OPXSpriteRenderer* r, const OPXTilemap* map, const OPXTile
                 for (int lvl = low; lvl < h; lvl++)
                     draw_one(r, map, tileset, cam, x, y, (float)lvl, frame, opt.sideShade, opt.layer);
             }
-            draw_one(r, map, tileset, cam, x, y, (float)h, frame, 255, opt.layer);
+            int top = 255 - (int)opt.heightShade * (maxHeight - h);
+            if (top < 140) top = 140;
+            draw_one(r, map, tileset, cam, x, y, (float)h, frame, (uint8_t)top, opt.layer);
         }
     }
 }

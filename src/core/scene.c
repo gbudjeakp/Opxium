@@ -85,6 +85,21 @@ bool opx_scene_parse(OPXScene* scene, const char* name, const char* json) {
 
     copy_string(scene->musicFile, sizeof(scene->musicFile), cJSON_GetObjectItemCaseSensitive(doc, "music"));
 
+    const cJSON* background = cJSON_GetObjectItemCaseSensitive(doc, "background");
+    if (background) {
+        bool good = cJSON_IsArray(background) && cJSON_GetArraySize(background) == 3;
+        for (int i = 0; good && i < 3; i++) {
+            const cJSON* c = cJSON_GetArrayItem(background, i);
+            good = cJSON_IsNumber(c) && c->valuedouble >= 0 && c->valuedouble <= 255;
+            if (good) scene->background[i] = (uint8_t)c->valuedouble;
+        }
+        if (!good) {
+            fprintf(stderr, "[Opxium Scene] %s: \"background\" must be [r, g, b] with values 0-255\n", scene->name);
+            goto fail;
+        }
+        scene->hasBackground = true;
+    }
+
     const cJSON* entities = cJSON_GetObjectItemCaseSensitive(doc, "entities");
     int count = cJSON_IsArray(entities) ? cJSON_GetArraySize(entities) : 0;
     if (entities && !cJSON_IsArray(entities)) {
@@ -252,6 +267,9 @@ static bool load_scene(OpxiumEngine* engine, const char* name) {
     cam->zoom        = scene->zoom;
     cam->heightScale = scene->heightScale;
     cam->tileSize    = scene->map.tileSize;
+    opxium_engine_set_clear_color(engine, scene->hasBackground ? scene->background[0] : 20,
+                                  scene->hasBackground ? scene->background[1] : 20,
+                                  scene->hasBackground ? scene->background[2] : 31);
     cam->position    = vec2(scene->map.width * scene->map.tileSize * 0.5f,
                             scene->map.height * scene->map.tileSize * 0.5f);
 
