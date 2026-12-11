@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ site.title }} — {{ site.description }}</title>
+  <meta name="description" content="{{ site.description }}">
+  <style>
+    :root {
+      --bg: #0d0f17; --panel: #151927; --line: #262c42; --text: #e6e9f5; --muted: #9aa3c0;
+      --accent: #7aa2ff; --accent2: #b78cff;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; background: var(--bg); color: var(--text);
+           font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+    nav { position: sticky; top: 0; z-index: 10; backdrop-filter: blur(10px);
+          background: rgba(13, 15, 23, .85); border-bottom: 1px solid var(--line); }
+    nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+    .brand { font-weight: 800; font-size: 20px; letter-spacing: .5px; color: var(--text); }
+    .brand span { color: var(--accent); }
+    nav ul { display: flex; gap: 24px; list-style: none; margin: 0; padding: 0; }
+    nav li a { color: var(--muted); font-size: 15px; }
+    nav li a:hover { color: var(--text); text-decoration: none; }
+
+    .hero { padding: 96px 0 72px; text-align: center;
+            background: radial-gradient(ellipse at 50% -10%, rgba(122,162,255,.22), transparent 60%); }
+    .tag { display: inline-block; padding: 4px 14px; border: 1px solid var(--line); border-radius: 999px;
+           color: var(--muted); font-size: 13px; margin-bottom: 24px; }
+    h1 { font-size: clamp(40px, 7vw, 72px); line-height: 1.05; margin: 0 0 20px; letter-spacing: -1.5px; }
+    h1 em { font-style: normal; background: linear-gradient(90deg, var(--accent), var(--accent2));
+            -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .lead { max-width: 660px; margin: 0 auto 36px; color: var(--muted); font-size: 19px; }
+    .buttons { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+    .btn { padding: 12px 26px; border-radius: 10px; font-weight: 600; border: 1px solid var(--line); color: var(--text); }
+    .btn:hover { text-decoration: none; border-color: var(--accent); }
+    .btn.primary { background: linear-gradient(90deg, var(--accent), var(--accent2)); border: 0; color: #0d0f17; }
+
+    .terminal { max-width: 640px; margin: 56px auto 0; text-align: left; background: var(--panel);
+                border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+                box-shadow: 0 30px 80px rgba(0,0,0,.45); }
+    .terminal .bar { display: flex; gap: 7px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+    .terminal .bar i { width: 11px; height: 11px; border-radius: 50%; background: #3a4160; }
+    .terminal pre { margin: 0; padding: 20px 22px; font-size: 14.5px; line-height: 1.8; overflow-x: auto; }
+    .terminal .c { color: #6c7596; } .terminal .p { color: var(--accent); }
+
+    section { padding: 72px 0; border-top: 1px solid var(--line); }
+    h2 { font-size: 34px; margin: 0 0 12px; letter-spacing: -.5px; }
+    .sub { color: var(--muted); max-width: 640px; margin: 0 0 40px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 24px;
+            color: var(--text); transition: border-color .15s, transform .15s; }
+    a.card:hover { border-color: var(--accent); transform: translateY(-2px); text-decoration: none; }
+    .card h3 { margin: 0 0 8px; font-size: 18px; }
+    .card p { margin: 0; color: var(--muted); font-size: 15px; }
+    .card .pill { display: inline-block; margin-top: 14px; font-size: 12px; color: var(--accent);
+                  border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; }
+
+    .split { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: start; }
+    @media (max-width: 800px) { .split { grid-template-columns: 1fr; } nav ul li:not(:last-child) { display: none; } }
+    pre.code { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px;
+               margin: 0; font-size: 13.5px; line-height: 1.7; overflow-x: auto; }
+    ul.tree { list-style: none; padding: 0; margin: 0; background: var(--panel); border: 1px solid var(--line);
+              border-radius: 12px; padding: 18px 22px; font-family: ui-monospace, Menlo, monospace; font-size: 14px; }
+    ul.tree li span { color: var(--muted); }
+
+    .road { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; }
+    .road h3 { font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); margin: 0 0 12px; }
+    .road ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 15px; }
+    .road li { margin-bottom: 6px; }
+    .road .done li { color: var(--text); }
+    footer { padding: 40px 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; text-align: center; }
+  </style>
+</head>
+<body>
+  <nav>
+    <div class="wrap">
+      <a class="brand" href="{{ '/' | relative_url }}">OP<span>X</span>IUM</a>
+      <ul>
+        <li><a href="#features">Features</a></li>
+        <li><a href="#start">Quick start</a></li>
+        <li><a href="#layout">Project layout</a></li>
+        <li><a href="#roadmap">Roadmap</a></li>
+        <li><a href="{{ '/overview/' | relative_url }}">Docs</a></li>
+        <li><a href="https://github.com/gbudjeakp/Opxium">GitHub</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div class="wrap">
+      <div class="tag">Open source · C11 · Vulkan · MIT</div>
+      <h1>A small engine for<br><em>2.5D games</em></h1>
+      <p class="lead">Opxium is a lightweight game engine written in C. One folder layout, one command to start,
+        and the pieces a tile-based 2.5D game needs: terrain, collision, pathfinding, ECS, UI and sound.</p>
+      <div class="buttons">
+        <a class="btn primary" href="{{ '/getting-started' | relative_url }}">Get started</a>
+        <a class="btn" href="https://github.com/gbudjeakp/Opxium">View on GitHub</a>
+      </div>
+      <div class="terminal">
+        <div class="bar"><i></i><i></i><i></i></div>
+<pre><span class="c"># install dependencies once</span>
+<span class="p">$</span> make deps
+<span class="c"># run the empty starter project</span>
+<span class="p">$</span> make run
+<span class="c"># create your own game and run it</span>
+<span class="p">$</span> make project my-game
+<span class="p">$</span> make run</pre>
+      </div>
+    </div>
+  </header>
+
+  <section id="features">
+    <div class="wrap">
+      <h2>What's in the box</h2>
+      <p class="sub">Small, readable modules with no hidden global state. Each one is documented and tested.</p>
+      <div class="grid">
+        <a class="card" href="{{ '/renderer' | relative_url }}"><h3>Vulkan renderer</h3>
+          <p>Swapchain, render pass, frame sync and a batched 2D pipeline. Runs on Windows, Linux and macOS via MoltenVK.</p></a>
+        <a class="card" href="{{ '/ui' | relative_url }}"><h3>Clay UI</h3>
+          <p>Declarative layout with the Clay library, drawn through a font-atlas renderer. Your UI lives in <code>ui/</code>.</p></a>
+        <a class="card" href="{{ '/world' | relative_url }}"><h3>Tilemap &amp; terrain</h3>
+          <p>Tiles with height and flags, JSON maps, and seeded procedural islands that are identical on every platform.</p></a>
+        <a class="card" href="{{ '/world#pathfinding' | relative_url }}"><h3>Pathfinding &amp; collision</h3>
+          <p>A* with step height and corner-safe diagonals, plus sliding box collision that cannot tunnel through walls.</p></a>
+        <a class="card" href="{{ '/ecs' | relative_url }}"><h3>Entity component system</h3>
+          <p>Sparse-set storage. Register systems and the engine runs them every frame or at a fixed timestep.</p></a>
+        <a class="card" href="{{ '/input' | relative_url }}"><h3>Action-based input</h3>
+          <p>Map names like <code>jump</code> to keys, mouse and gamepad buttons in <code>input/controls.json</code>.</p></a>
+        <a class="card" href="{{ '/audio' | relative_url }}"><h3>Audio</h3>
+          <p>miniaudio playback for WAV, MP3, FLAC and OGG, streaming music, and generated tones.</p></a>
+        <a class="card" href="{{ '/physics' | relative_url }}"><h3>Physics</h3>
+          <p>3D rigid bodies with box and sphere colliders, triggers and impulse response.</p></a>
+        <a class="card" href="{{ '/project-structure' | relative_url }}"><h3>Standard project layout</h3>
+          <p>Every game has the same folders, enforced at startup, with a scaffold command.</p></a>
+      </div>
+    </div>
+  </section>
+
+  <section id="start">
+    <div class="wrap">
+      <div class="split">
+        <div>
+          <h2>Your game is a few files</h2>
+          <p class="sub">Write gameplay in <code>scripts/</code>, layouts in <code>ui/</code>, and controls in
+            <code>input/controls.json</code>. The engine calls your code each frame.</p>
+          <a class="btn" href="{{ '/getting-started' | relative_url }}">Read the guide</a>
+        </div>
+<pre class="code">void game_update(OpxiumEngine* engine, float dt, void* user) {
+    if (opx_action_pressed(&amp;engine-&gt;input, "jump"))
+        opx_sound_play(engine-&gt;audio, jump_sound);
+    if (opx_action_pressed(&amp;engine-&gt;input, "quit"))
+        opxium_engine_request_quit(engine);
+}
+
+// main.c
+opxium_engine_set_update_callback(&amp;engine, game_update, NULL);
+opxium_engine_set_ui_callback(&amp;engine, hud_draw, NULL);
+opxium_engine_run(&amp;engine);</pre>
+      </div>
+    </div>
+  </section>
+
+  <section id="layout">
+    <div class="wrap">
+      <div class="split">
+        <div>
+          <h2>One layout, every game</h2>
+          <p class="sub">Put assets in <code>assets/</code>, controls in <code>input/</code>, code in <code>scripts/</code>.
+            If a folder is missing the engine tells you exactly which, so any Opxium project is familiar at a glance.
+            <code>make project my-game</code> creates all of it.</p>
+          <a class="btn" href="{{ '/project-structure' | relative_url }}">Project structure</a>
+        </div>
+        <ul class="tree">
+          <li>my-game/</li>
+          <li>├─ main.c</li>
+          <li>├─ assets/ <span>textures, sprites, fonts, tilemaps</span></li>
+          <li>├─ audio/ <span>music, sfx</span></li>
+          <li>├─ input/ <span>controls.json</span></li>
+          <li>├─ scenes/ <span>levels</span></li>
+          <li>├─ scripts/ <span>gameplay code</span></li>
+          <li>├─ ui/ <span>Clay layouts</span></li>
+          <li>└─ config/ <span>game.json</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="roadmap">
+    <div class="wrap">
+      <h2>Where it's going</h2>
+      <p class="sub">Opxium is early. The CPU-side foundations for 2.5D are done; the sprite renderer is next.</p>
+      <div class="road">
+        <div class="card done"><h3>Done</h3><ul>
+          <li>Vulkan renderer and UI</li><li>Project layout and scaffold</li><li>Action input</li>
+          <li>Tilemap, terrain, A*</li><li>Tile collision</li><li>Fixed timestep, ECS systems</li></ul></div>
+        <div class="card"><h3>Next</h3><ul>
+          <li>Sprite renderer and camera</li><li>Texture loading</li><li>Swapchain resize</li></ul></div>
+        <div class="card"><h3>Later</h3><ul>
+          <li>Tile raycasts</li><li>More generators</li><li>Scene loading and saves</li></ul></div>
+      </div>
+      <p style="margin-top:24px"><a href="{{ '/roadmap' | relative_url }}">Full roadmap →</a></p>
+    </div>
+  </section>
+
+  <footer>
+    <div class="wrap">Opxium is MIT licensed ·
+      <a href="https://github.com/gbudjeakp/Opxium">GitHub</a> ·
+      <a href="{{ '/overview/' | relative_url }}">Documentation</a></div>
+  </footer>
+</body>
+</html>
