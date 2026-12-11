@@ -23,8 +23,13 @@ EXTRA=""
 [ "${SANITIZE:-}" = "1" ] && EXTRA="-g -fsanitize=address,undefined -fno-omit-frame-pointer"
 
 # Lessons live in lessons/NN-name.c, or lessons/NN-name/ (a folder of .c files)
+# Plain POSIX sh (dash on Linux has no 10#NN arithmetic): strip leading zeros with sed.
+two_digits() {
+    printf '%02d' "$(printf '%s' "$1" | sed 's/^0*//; s/^$/0/')"
+}
+
 find_lesson() {
-    num=$(printf '%02d' "$((10#$1))")
+    num=$(two_digits "$1")
     for f in lessons/"$num"-*; do
         [ -e "$f" ] && { echo "$f"; return 0; }
     done
@@ -33,11 +38,11 @@ find_lesson() {
 
 run_one() {
     src=$(find_lesson "$1") || { echo "No lesson number $1" >&2; return 1; }
-    num=$(printf '%02d' "$((10#$1))")
+    num=$(two_digits "$1")
     name=$(basename "$src" .c)
     if [ -d "$src" ]; then files="$src"/*.c; includes="-I$src"; else files="$src"; includes=""; fi
 
-    echo "== Lesson $((10#$num)): $name"
+    echo "== Lesson $(printf '%s' "$num" | sed 's/^0//'): $name"
     # shellcheck disable=SC2086
     $CC ${CFLAGS:-} $EXTRA $includes $files "$LIB" -o "$OUT/$name" ${LDLIBS:-} || return 1
 
