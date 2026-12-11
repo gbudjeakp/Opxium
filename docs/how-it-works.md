@@ -1,8 +1,3 @@
----
-title: How Opxium works
-nav_order: 2.5
----
-
 # How Opxium works
 
 This page explains how the pieces connect, then walks through a small game you can copy. Read it once and the other pages will make sense.
@@ -23,12 +18,12 @@ Everything the engine owns is a field on the `OpxiumEngine` struct, and every ca
 
 | Field | What it is | Page |
 |-------|-----------|------|
-| `engine->input` | Named actions from `input/controls.json` | [Input](input) |
-| `engine->audio` | Sound playback | [Audio](audio) |
-| `engine->ecs` | Entities, components and systems | [ECS](ecs) |
-| `engine->physics` | 3D rigid-body world | [Physics](physics) |
-| `engine->uiRenderer` | Draws rectangles and text | [Renderer](renderer) |
-| `engine->project` | Your project's folders and file lookup | [Project structure](project-structure) |
+| `engine->input` | Named actions from `input/controls.json` | [Input](https://gbudjeakp.github.io/Opxium/#input) |
+| `engine->audio` | Sound playback | [Audio](https://gbudjeakp.github.io/Opxium/#audio) |
+| `engine->ecs` | Entities, components and systems | [ECS](https://gbudjeakp.github.io/Opxium/#ecs) |
+| `engine->physics` | 3D rigid-body world | [Physics](https://gbudjeakp.github.io/Opxium/#physics) |
+| `engine->uiRenderer` | Draws rectangles and text | [Renderer](https://gbudjeakp.github.io/Opxium/#renderer) |
+| `engine->project` | Your project's folders and file lookup | [Project structure](https://gbudjeakp.github.io/Opxium/#project-structure) |
 
 The engine does **not** own your game data. A tilemap, a player, an inventory: you create them, keep them in your own struct, and give the engine a pointer to it (`userData`) when you register a callback.
 
@@ -258,5 +253,5 @@ Run it with `make run`. The key idea is the `Game` struct: you create it in `mai
 
 - Add an enemy that chases the player: call `opx_path_find` from your fixed update, or make enemies ECS entities with a follow system. `examples/demo/scripts/demo.c` does this.
 - Add sound: `opx_sound_create_tone` for a quick beep, or put a file in `audio/sfx/` and `opx_sound_load` it.
-- Change the terrain: edit the `OPXTerrainParams` (seed, water level, height). See [World](world).
+- Change the terrain: edit the `OPXTerrainParams` (seed, water level, height). See [World](https://gbudjeakp.github.io/Opxium/#world).
 - Read the demo: `make demo` runs it, and its source in `examples/demo` shows all of the above together.

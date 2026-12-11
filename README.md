@@ -62,15 +62,15 @@ make run               # now runs my-game
 
 `make run` runs the active project: the one you created last, or the built-in empty starter. Every project follows one standard layout (`assets/`, `audio/`, `input/`, `scenes/`, `scripts/`, `ui/`, `config/`) and the engine refuses to start without it.
 
-Other commands: `make demo` (feature showcase), `make test`, `make release`, `make clean`, `make help`. Start with [docs-src/how-it-works.md](docs-src/how-it-works.md) (how the pieces connect, plus a complete small game), then see [docs-src/getting-started.md](docs-src/getting-started.md) and [docs-src/project-structure.md](docs-src/project-structure.md).
+Other commands: `make demo` (feature showcase), `make test`, `make release`, `make clean`, `make help`. Start with [docs/how-it-works.md](docs/how-it-works.md) (how the pieces connect, plus a complete small game), then see the [docs site](https://gbudjeakp.github.io/Opxium/).
 
 ## Documentation
 
-Full docs live in [`docs-src/`](docs-src) (markdown) and are built into a single static page, `docs/index.html`, published with GitHub Pages at https://gbudjeakp.github.io/Opxium/. Edit the markdown, then run `make docs` to rebuild and preview at http://localhost:8000 (needs `pip install markdown`). The built page is committed, so any static server can show it too.
+The docs are a single hand-written static page, [`docs/index.html`](docs/index.html), published with GitHub Pages at https://gbudjeakp.github.io/Opxium/. There is no build step: edit the HTML directly, and `make docs` opens it locally. [docs/how-it-works.md](docs/how-it-works.md) is a plain-markdown copy of the "How Opxium works" section.
 
 ## Roadmap
 
-The goal is a 2.5D game. Today there is a tilemap with heights, seeded terrain generation, tile collision, A* pathfinding and a fixed-timestep loop ([docs-src/world.md](docs-src/world.md)). Next up is a sprite renderer to draw it in-game. See [docs-src/roadmap.md](docs-src/roadmap.md).
+The goal is a 2.5D game. Today there is a tilemap with heights, seeded terrain generation, tile collision, A* pathfinding and a fixed-timestep loop ([docs](https://gbudjeakp.github.io/Opxium/#world)). Next up is a sprite renderer to draw it in-game. See the [roadmap](https://gbudjeakp.github.io/Opxium/#roadmap).
 
 ## License
 

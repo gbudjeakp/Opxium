@@ -133,15 +133,10 @@ test: $(LIB)
 project:
 	@./tools/new-project.sh "$(PROJECT_NAME)" "$(DIR)"
 
-# Docs: docs-src/*.md is built into the single static page docs/index.html
-# (needs: pip install markdown). `make docs` rebuilds it and serves it on http://localhost:8000
-.PHONY: docs-build docs
-docs-build:
-	@python3 tools/build-docs.py
-
-docs: docs-build
-	@echo "Docs at http://localhost:8000  (Ctrl+C to stop)"
-	@python3 -m http.server 8000 --directory docs
+# Docs: docs/index.html is a single hand-written static page (no build step). Open it locally.
+.PHONY: docs
+docs:
+	@open docs/index.html 2>/dev/null || xdg-open docs/index.html 2>/dev/null || echo "Open docs/index.html in a browser"
 
 # Clean build artifacts
 .PHONY: clean
@@ -189,7 +184,7 @@ help:
 	@echo "Other targets:"
 	@echo "  all / release - Build the engine library and shaders (debug / optimized)"
 	@echo "  lib           - Build only libopxium.a and shaders"
-	@echo "  docs          - Build and serve the docs at http://localhost:8000 (docs-build only builds)"
+	@echo "  docs          - Open the docs (docs/index.html) in your browser"
 	@echo "  test          - Run unit tests"
 	@echo "  shaders       - Compile GLSL shaders to SPIR-V"
 	@echo "  clean         - Remove build artifacts"
