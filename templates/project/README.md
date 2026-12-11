@@ -1,12 +1,16 @@
 # __NAME__
 
-An Opxium game. Build and run:
+An Opxium game.
 
 ```bash
-make run
+make run        # build and run (from this folder)
 ```
 
-Run from this directory. Folder layout (required by the engine):
+Or, from the Opxium engine folder, `make run` runs the most recently created project.
+
+## Folders
+
+The engine requires all of these (a missing one is reported at startup):
 
 | Folder | Put here |
 |--------|----------|
@@ -18,4 +22,4 @@ Run from this directory. Folder layout (required by the engine):
 | `ui/` | UI layout C code and themes (compiled automatically) |
 | `config/` | `game.json` (title, window size, validation) |
 
-`main.c` in the project root is the entry point. Docs: https://gbudjeakp.github.io/Opxium/project-structure
+`main.c` is the entry point. Docs: https://gbudjeakp.github.io/Opxium/project-structure

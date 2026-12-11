@@ -15,7 +15,7 @@ Opxium is a small game engine written in C11. It renders with Vulkan (through Mo
 | [Renderer](renderer) | Vulkan instance/device/swapchain, render pass, per-frame sync, 2D batched UI pipeline |
 | [UI](ui) | Clay layout rendered with a font atlas; game UI lives in the project's `ui/` folder |
 | [Input](input) | Named actions mapped to keys, mouse and gamepad buttons by `input/controls.json` |
-| [Project structure](project-structure) | Standard game folder layout, enforced at startup, with a `make new-project` scaffold |
+| [Project structure](project-structure) | Standard game folder layout, enforced at startup, with `make project <name>` to scaffold one and `make run` to run it |
 | [Audio](audio) | miniaudio engine, file playback, generated tones, master volume |
 | [ECS](ecs) | Sparse-set entity component system; the engine runs registered systems each frame and at the fixed timestep |
 | [World](world) | Tilemap with heights, seeded terrain generation, tile collision, A* pathfinding, fixed timestep |
