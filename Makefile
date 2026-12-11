@@ -41,12 +41,12 @@ all: debug
 
 .PHONY: debug
 debug: CFLAGS += $(DEBUG_FLAGS)
-debug: lib demo
+debug: lib demo-build
 	@echo "[DONE] Debug build complete"
 
 .PHONY: release
 release: CFLAGS += $(RELEASE_FLAGS)
-release: lib demo
+release: lib demo-build
 	@echo "[DONE] Release build complete"
 
 # Engine library + shaders (what game projects depend on)
@@ -65,8 +65,8 @@ $(OBJ_DIR)/%.o: %.c
 	@$(CC) $(CFLAGS) -c $< -o $@
 
 # Demo project (a normal game project living in examples/demo)
-.PHONY: demo
-demo: lib
+.PHONY: demo-build
+demo-build: lib
 	@$(MAKE) --no-print-directory -C $(DEMO_DIR)
 
 # Shader compilation
@@ -84,9 +84,10 @@ $(SHADER_BUILD_DIR)/%.frag.spv: $(SHADER_DIR)/%.frag | $(SHADER_BUILD_DIR)
 	@echo "[SHADER] $<"
 	@glslc $< -o $@
 
-# Run the demo from its own project directory
-.PHONY: run
-run: demo
+# Run the demo from its own project directory (`make demo` is a shorter alias)
+.PHONY: run demo
+demo: run
+run: demo-build
 	@$(MAKE) --no-print-directory -C $(DEMO_DIR) run
 
 # Unit tests (no GPU needed): every tests/test_*.c is built and run
@@ -147,7 +148,7 @@ help:
 	@echo "  all          - Build library, shaders and demo (debug, default)"
 	@echo "  release      - Optimized build"
 	@echo "  lib          - Build only libopxium.a and shaders"
-	@echo "  demo         - Build the demo project"
+	@echo "  demo         - Build and run the demo (same as run)"
 	@echo "  run          - Build and run the demo"
 	@echo "  test         - Run unit tests"
 	@echo "  new-project  - Scaffold a game: make new-project NAME=mygame [DIR=..]"

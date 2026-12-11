@@ -32,7 +32,8 @@ Failures in steps 0 to 7 clean up what was created and return an `OpxiumResult` 
 poll window events
 update input actions
 update callback          (your scripts/ code, optional)
-fixed steps (0..5)       fixed update callback, then physics step, each at config.fixedTimestep
+update-phase ECS systems
+fixed steps (0..5)       for each: fixed update callback, fixed-phase ECS systems, physics step
 draw_frame:
     wait for this frame's fence
     update UI   (mouse input, Clay begin, ui callback, Clay end, queue draw commands)

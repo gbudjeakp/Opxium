@@ -26,7 +26,7 @@ On macOS this runs `brew install glfw vulkan-headers vulkan-loader molten-vk sha
 
 ```bash
 make          # engine library, shaders and the demo project
-make run      # build and run the demo (examples/demo)
+make demo     # build and run the demo (examples/demo); `make run` does the same
 make release  # optimized build
 make lib      # only libopxium.a and the shaders
 make test     # unit tests (project layout, input map)

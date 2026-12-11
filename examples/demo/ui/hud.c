@@ -48,14 +48,15 @@ static void draw_map(OpxiumEngine* engine, const OPXUIInput* input, DemoState* s
         }
     }
 
-    for (int i = state->pathIndex; i < state->pathLength; i++) {
+    for (int i = demo_walker_next_tile(state); i < state->pathLength; i++) {
         float px = DEMO_MAP_X + ((float)state->path[i].x + 0.5f) * DEMO_TILE_PX;
         float py = DEMO_MAP_Y + ((float)state->path[i].y + 0.5f) * DEMO_TILE_PX;
         opx_uirender_rect(r, px - 1.5f, py - 1.5f, 3.0f, 3.0f, 255, 225, 70, 255);
     }
 
-    float wx = DEMO_MAP_X + state->walker.x * DEMO_TILE_PX;
-    float wy = DEMO_MAP_Y + state->walker.y * DEMO_TILE_PX;
+    Vec2 walker = demo_walker_position(state);
+    float wx = DEMO_MAP_X + walker.x * DEMO_TILE_PX;
+    float wy = DEMO_MAP_Y + walker.y * DEMO_TILE_PX;
     opx_uirender_rect(r, wx - 3.0f, wy - 3.0f, 6.0f, 6.0f, 230, 60, 60, 255);
 
     float mapPx = (float)DEMO_MAP_SIZE * DEMO_TILE_PX;
