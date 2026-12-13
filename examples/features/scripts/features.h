@@ -62,11 +62,13 @@ void heights_update(Heights* h, OpxiumEngine* engine);
 void heights_fixed_update(Heights* h, OpxiumEngine* engine, float dt);
 void heights_draw(Heights* h, OpxiumEngine* engine);
 
-// ── Page 4: rigid bodies ──────────────────────────────────────────────────────
+// ── Pages 4 and 5: rigid bodies, and joints between them ──────────────────────
 
 #define BALL_COUNT 12
 
 typedef struct {
+    bool           machines;            // page 5: things with joints
+    uint32_t       car, motors[2];      // the car and the joints of its wheels
     uint32_t       balls[BALL_COUNT];   // the last few thrown; the oldest goes when a new one comes
     int            thrown;
     Vec2           aim;                 // under the mouse, in metres
@@ -78,12 +80,12 @@ typedef struct {
 
 void crates_init(Crates* c, OpxiumEngine* engine);
 void crates_reset(Crates* c, OpxiumEngine* engine);
-void crates_update(Crates* c, OpxiumEngine* engine, bool mouseFree);
+void crates_update(Crates* c, OpxiumEngine* engine, bool machines, bool mouseFree);
 void crates_draw(Crates* c, OpxiumEngine* engine);
 
 // ── Everything ────────────────────────────────────────────────────────────────
 
-typedef enum { PAGE_MOVEMENT, PAGE_WORLDS, PAGE_HEIGHTS, PAGE_CRATES, PAGE_COUNT } Page;
+typedef enum { PAGE_MOVEMENT, PAGE_WORLDS, PAGE_HEIGHTS, PAGE_CRATES, PAGE_MACHINES, PAGE_COUNT } Page;
 
 typedef struct {
     Page         page;

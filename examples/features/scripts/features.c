@@ -71,7 +71,8 @@ void features_update(OpxiumEngine* engine, float dt, void* userData) {
     switch (f->page) {
         case PAGE_WORLDS:  worlds_update(&f->worlds, engine, !f->menuOpen); break;
         case PAGE_HEIGHTS: heights_update(&f->heights, engine); break;
-        case PAGE_CRATES:  crates_update(&f->crates, engine, !f->menuOpen); break;
+        case PAGE_CRATES:
+        case PAGE_MACHINES: crates_update(&f->crates, engine, f->page == PAGE_MACHINES, !f->menuOpen); break;
         default:           movement_update(&f->movement, engine); break;
     }
 }
@@ -81,7 +82,8 @@ void features_fixed_update(OpxiumEngine* engine, float dt, void* userData) {
     switch (f->page) {
         case PAGE_WORLDS:  worlds_fixed_update(&f->worlds, dt); break;
         case PAGE_HEIGHTS: heights_fixed_update(&f->heights, engine, dt); break;
-        case PAGE_CRATES:  break;   // the engine steps its physics world by itself
+        case PAGE_CRATES:
+        case PAGE_MACHINES: break;   // the engine steps its physics world by itself
         default:           movement_fixed_update(&f->movement, engine, dt); break;
     }
 }
@@ -92,7 +94,8 @@ void features_draw(OpxiumEngine* engine, float dt, void* userData) {
     switch (f->page) {
         case PAGE_WORLDS:  worlds_draw(&f->worlds, engine); break;
         case PAGE_HEIGHTS: heights_draw(&f->heights, engine); break;
-        case PAGE_CRATES:  crates_draw(&f->crates, engine); break;
+        case PAGE_CRATES:
+        case PAGE_MACHINES: crates_draw(&f->crates, engine); break;
         default:           movement_draw(&f->movement, engine); break;
     }
 }
