@@ -35,7 +35,7 @@ const LANES_FULL = [
   { id: 'l-sim', name: 'Simulation', tag: 'Keeps the game running the same at any frame rate.', st: [
     { sym: 'Ft', status: 'built', title: 'Fixed timestep', text: 'Frame-rate independent updates, with a fixed-update callback.' },
     { sym: 'Ec', status: 'built', title: 'ECS systems', text: 'The engine runs your systems each frame and at the fixed timestep. No fixed number of entities, and only the ones that matter are visited.' },
-    { sym: 'Ph', status: 'built', title: 'Rigid bodies', text: 'Crates and balls that tumble, roll and stack, with friction and raycasts. Thousands at once, in 3D or flat.' },
+    { sym: 'Ph', status: 'built', title: 'Rigid bodies', text: 'Boxes, balls, capsules and polygons that tumble and stack, with hinges, motors, springs and ropes. What lies still costs nothing, in 3D or flat.' },
     { sym: 'Gb', status: 'built', title: 'Gravity bodies', text: '2.5D bodies that jump, fall off ledges, climb ladders and ride lifts and ferries, and side-view platformer bodies with one-way platforms, coyote time and jump buffering.' },
     { sym: 'Sl', status: 'built', title: 'Slopes and moving platforms', text: 'Steep and gentle slopes, ladders and platforms that carry the body, and 2D boxes and circles for things that touch.' } ] },
   { id: 'l-plumb', name: 'Plumbing', tag: 'Gets a game from files to a running window.', st: [
