@@ -343,6 +343,54 @@ static void test_moving_platforms(void) {
     opx_tilemap_destroy(&map);
 }
 
+// Two ways a body once ended up inside the ground or on the wrong side of it
+static void test_slope_edges(void) {
+    // Still rising from a jump, but slower than the slope: the ground after the slope must carry it
+    const char* const peak[] = {"........", "........", "../\\....", "./##\\...", "########"};
+    OPXTilemap map = map_from(peak, 5);
+    OPXPlatformConfig cfg = opx_platformer_default_config(TS);
+    for (int side = -1; side <= 1; side += 2) {
+        float middle = 3 * TS;
+        OPXPlatformBody b = opx_platformer_make(vec2(middle + side * (TS + 1), 3 * TS + 1 - 8), vec2(5, 8));
+        b.velocity = vec2(-side * 130.0f, -40);
+        opx_platformer_step(&map, &b, &cfg, DT);
+        CHECK(fabsf(b.position.x - middle) < TS && !b.hitWallLeft && !b.hitWallRight);
+        CHECK(bottom(&b) <= 2 * TS + fabsf(b.position.x - middle) + 0.01f);
+    }
+    opx_tilemap_destroy(&map);
+
+    // The same where the slope ends at flat ground
+    const char* const hill[] = {"........", "........", "........", "./###\\..", "########"};
+    map = map_from(hill, 5);
+    for (int side = -1; side <= 1; side += 2) {
+        float middle = 3.5f * TS;
+        OPXPlatformBody b = opx_platformer_make(vec2(middle + side * (1.5f * TS + 1), 3 * TS + 1 - 8), vec2(5, 8));
+        b.velocity = vec2(-side * 130.0f, -10);
+        opx_platformer_step(&map, &b, &cfg, DT);
+        CHECK(fabsf(b.position.x - middle) < 1.5f * TS && bottom(&b) <= 3 * TS + 0.01f);
+    }
+    opx_tilemap_destroy(&map);
+
+    // Wedged between a slope and a low ceiling, with the head a rounding error into the ceiling
+    const char* const low[] = {"........", "########", "........", "..aA####", "########"};
+    map = map_from(low, 5);
+    OPXPlatformBody b = opx_platformer_make(vec2(3.5f * TS, 2 * TS + 10 - 0.0005f), vec2(5, 10));
+    for (int i = 0; i < 30; i++) {
+        float before = b.position.x;
+        b.velocity.x = i < 15 ? -130 : 130;
+        opx_platformer_step(&map, &b, &cfg, DT);
+        CHECK(fabsf(b.position.x - before) < 130 * DT + 0.01f);
+    }
+    opx_tilemap_destroy(&map);
+}
+
+// The same numbers on every platform, which rand() does not promise
+static uint32_t soakState;
+static int soak_rand(void) {
+    soakState = soakState * 1664525u + 1013904223u;
+    return (int)(soakState >> 16);
+}
+
 // Throw bodies around a level full of everything: they must never end up inside a wall or fly off
 static void test_soak(void) {
     const char* const rows[] = {
@@ -352,17 +400,17 @@ static void test_soak(void) {
     };
     OPXTilemap map = map_from(rows, 9);
     OPXPlatformConfig cfg = opx_platformer_default_config(TS);
-    srand(9);
+    soakState = 9;
     int inside = 0, outside = 0;
-    for (int run = 0; run < 60; run++) {
+    for (int run = 0; run < 600; run++) {
         OPXMovingPlatform lift = opx_moving_platform_make(vec2(150, 110), vec2(300, 40), vec2(16, 3), 90);
-        OPXPlatformBody b = opx_platformer_make(vec2(40 + rand() % 360, 10), vec2(3 + rand() % 5, 4 + rand() % 8));
+        OPXPlatformBody b = opx_platformer_make(vec2(40 + soak_rand() % 360, 10), vec2(3 + soak_rand() % 5, 4 + soak_rand() % 8));
         float vx = 0;
         for (int i = 0; i < 1200; i++) {
-            if (rand() % 20 == 0) vx = (float)(rand() % 3 - 1) * 130;
-            if (rand() % 25 == 0) b.climb = (float)(rand() % 3 - 1);
-            if (rand() % 30 == 0) opx_platformer_press_jump(&b, &cfg);
-            if (rand() % 60 == 0) opx_platformer_drop_down(&b);
+            if (soak_rand() % 20 == 0) vx = (float)(soak_rand() % 3 - 1) * 130;
+            if (soak_rand() % 25 == 0) b.climb = (float)(soak_rand() % 3 - 1);
+            if (soak_rand() % 30 == 0) opx_platformer_press_jump(&b, &cfg);
+            if (soak_rand() % 60 == 0) opx_platformer_drop_down(&b);
             b.velocity.x = vx;
             opx_moving_platform_step(&lift, DT);
             opx_platformer_step_on(&map, &b, &cfg, &lift, 1, DT);
@@ -419,6 +467,7 @@ int main(void) {
     test_slope_details();
     test_ladders();
     test_moving_platforms();
+    test_slope_edges();
     test_soak();
     test_shapes();
     if (failures) { fprintf(stderr, "%d check(s) failed\n", failures); return 1; }

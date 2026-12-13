@@ -146,16 +146,28 @@ static bool slope_surface(const OPXTilemap* map, float x, int row, float* surfac
     return true;
 }
 
-// Lifts the body onto a slope it has sunk into
-static void rest_on_slope(const OPXTilemap* map, OPXPlatformBody* b) {
+// Lifts the body onto a slope it has sunk into, or onto the ground a slope it was on leads to.
+// beforeX is where the body was before it moved. Returns whether the body was lifted.
+static bool rest_on_slope(const OPXTilemap* map, OPXPlatformBody* b, float beforeX) {
     float bottom = b->position.y + b->halfExtents.y, surface;
-    if (!slope_surface(map, b->position.x, tile_index(map, bottom - EPS), &surface) || bottom < surface) return;
+    int row = tile_index(map, bottom - EPS);
+    bool slope = slope_surface(map, b->position.x, row, &surface);
+    if (!slope) {
+        // A body that still rises from a jump, but slower than the slope did, is now inside the
+        // tile after the slope. The ground there is the next slope up, or else the top of the tile.
+        if (tile_kind(map, tile_index(map, b->position.x), row) != TILE_SOLID ||
+            tile_kind(map, tile_index(map, beforeX), row) != TILE_SLOPE) return false;
+        slope = slope_surface(map, b->position.x, row - 1, &surface);
+        if (!slope) surface = (float)row * map->tileSize;
+    }
+    if (bottom < surface) return false;
     b->position.y = surface - b->halfExtents.y;
-    if (b->velocity.y < 0.0f) return;   // jumping up along the slope
+    if (b->velocity.y < 0.0f) return true;   // jumping up along the slope
     b->velocity.y = 0.0f;
     b->grounded = true;
-    b->onSlope  = true;
+    b->onSlope  = slope;
     b->platform = NULL;
+    return true;
 }
 
 // ── Movement ──────────────────────────────────────────────────────────────────
@@ -165,7 +177,8 @@ static void move_x(const Level* level, OPXPlatformBody* b, float dx) {
     const OPXTilemap* map = level->map;
     const float ts = map->tileSize;
     float nx = b->position.x + dx;
-    int y0 = tile_index(map, b->position.y - b->halfExtents.y);
+    // The margin keeps a floor or ceiling the body just touches from counting as a wall
+    int y0 = tile_index(map, b->position.y - b->halfExtents.y + EPS);
     int y1 = tile_index(map, b->position.y + b->halfExtents.y - EPS);
 
     // Only the column the leading edge moves into can be hit
@@ -255,8 +268,8 @@ static void move(const Level* level, OPXPlatformBody* b, float dx, float dy) {
         Vec2 before = b->position;
         move_x(level, b, dx / (float)steps);
         move_y(level, b, dy / (float)steps);
-        rest_on_slope(level->map, b);
-        if (b->onSlope && b->position.x != before.x && head_stuck(level->map, b)) {
+        bool lifted = rest_on_slope(level->map, b, before.x);
+        if (lifted && b->position.x != before.x && head_stuck(level->map, b)) {
             // The slope goes up under a ceiling that is too low: this is as far as it gets
             if (b->position.x > before.x) b->hitWallRight = true; else b->hitWallLeft = true;
             b->position   = before;
@@ -378,7 +391,7 @@ void opx_platformer_step_on(const OPXTilemap* map, OPXPlatformBody* body, const 
 
     // Wall and ceiling contact is reported even on frames the body is not pushing into them
     const float probe = 0.01f;
-    int y0 = tile_index(map, body->position.y - body->halfExtents.y);
+    int y0 = tile_index(map, body->position.y - body->halfExtents.y + EPS);
     int y1 = tile_index(map, body->position.y + body->halfExtents.y - EPS);
     int x0 = tile_index(map, body->position.x - body->halfExtents.x);
     int x1 = tile_index(map, body->position.x + body->halfExtents.x - EPS);
