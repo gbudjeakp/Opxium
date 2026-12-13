@@ -78,7 +78,7 @@
     <div class="land-copy">
       <p class="eyebrow">A game engine in C, using Vulkan. MIT licensed.</p>
       <h1 class="land-title">A small engine for <mark>2.5D</mark> games</h1>
-      <p class="lead">Opxium is a game engine written in C for 2D and 2.5D games. It comes with sprites, tilemaps, scenes, gravity for platformers and top-down worlds, pathfinding, an ECS, UI and sound, and every game you make follows the same folder layout.</p>
+      <p class="lead">Opxium is a game engine written in C for 2D and 2.5D games. Draw a level with text, load your art straight from Aseprite or a GIF, and see each change in the running game the moment you save it.</p>
       <div class="buttons">
         <a class="btn primary" href="tutorial.html">Start the tutorial</a>
         <a class="btn" href="#getting-started">Get started</a>
@@ -112,18 +112,21 @@
     <a class="el start" href="#how-it-works"><i>05</i><b>Hw</b><span>How it works</span><small>How the pieces connect</small></a>
     <a class="el start" href="#project-structure"><i>06</i><b>Ps</b><span>Project structure</span><small>Folders every game has</small></a>
     <a class="el" href="#architecture"><i>07</i><b>Ar</b><span>Architecture</span><small>Startup and main loop</small></a>
-    <a class="el" href="#input"><i>08</i><b>In</b><span>Input</span><small>Action maps</small></a>
+    <a class="el" href="#input"><i>08</i><b>In</b><span>Input</span><small>Actions, axes, rebinding</small></a>
     <a class="el" href="#renderer"><i>09</i><b>Rd</b><span>Renderer</span><small>Vulkan and 2D drawing</small></a>
-    <a class="el" href="#sprites"><i>10</i><b>Sp</b><span>Sprites and camera</span><small>Sheets, animation, cameras</small></a>
-    <a class="el" href="#ui"><i>11</i><b>Ui</b><span>UI (Clay)</span><small>Layouts in ui/</small></a>
-    <a class="el" href="#audio"><i>12</i><b>Au</b><span>Audio</span><small>Sounds and music</small></a>
-    <a class="el" href="#scenes"><i>13</i><b>As</b><span>Assets and scenes</span><small>Loading, levels, spawners</small></a>
-    <a class="el" href="#world"><i>14</i><b>Wo</b><span>World</span><small>Tilemap, terrain, A*</small></a>
-    <a class="el" href="#ecs"><i>15</i><b>Ec</b><span>ECS</span><small>Entities and systems</small></a>
-    <a class="el" href="#physics"><i>16</i><b>Ph</b><span>Physics</span><small>3D bodies, colliders</small></a>
-    <a class="el" href="#gravity"><i>17</i><b>Gm</b><span>Gravity modes</span><small>2.5D and platformer bodies</small></a>
-    <a class="el" href="#math"><i>18</i><b>Ma</b><span>Math</span><small>Vectors and matrices</small></a>
-    <a class="el plan" href="roadmap.html"><i>19</i><b>Rm</b><span>Roadmap</span><small>Built and planned</small></a>
+    <a class="el" href="#scenes"><i>10</i><b>As</b><span>Assets and levels</span><small>Draw levels in C, spawners</small></a>
+    <a class="el" href="#art"><i>11</i><b>An</b><span>Art and animation</span><small>Aseprite, GIF, sheets, clips</small></a>
+    <a class="el" href="#shaders"><i>12</i><b>Sh</b><span>Shaders</span><small>Glow, waves, outlines</small></a>
+    <a class="el" href="#sprites"><i>13</i><b>Sp</b><span>Sprites and camera</span><small>Drawing, order, cameras</small></a>
+    <a class="el" href="#ui"><i>14</i><b>Ui</b><span>UI (Clay)</span><small>Layouts in ui/</small></a>
+    <a class="el" href="#audio"><i>15</i><b>Au</b><span>Audio</span><small>Sounds and music</small></a>
+    <a class="el" href="#saves"><i>16</i><b>Sv</b><span>Saves</span><small>Keeping progress</small></a>
+    <a class="el" href="#world"><i>17</i><b>Wo</b><span>World</span><small>Maps, generators, paths, rays</small></a>
+    <a class="el" href="#ecs"><i>18</i><b>Ec</b><span>ECS</span><small>Entities and systems</small></a>
+    <a class="el" href="#physics"><i>19</i><b>Ph</b><span>Physics</span><small>3D bodies, colliders</small></a>
+    <a class="el" href="#gravity"><i>20</i><b>Gm</b><span>Gravity modes</span><small>Jumping, slopes, ladders, lifts</small></a>
+    <a class="el" href="#math"><i>21</i><b>Ma</b><span>Math</span><small>Vectors and matrices</small></a>
+    <a class="el plan" href="roadmap.html"><i>22</i><b>Rm</b><span>Roadmap</span><small>Built and planned</small></a>
   </div>
 </section>
 <section class="page narrow" id="overview-section">
@@ -140,11 +143,19 @@
 <tbody>
 <tr>
 <td><a href="#renderer">Renderer</a></td>
-<td>Vulkan instance/device/swapchain, render pass, per-frame sync, 2D batched UI pipeline</td>
+<td>Vulkan instance/device/swapchain, render pass, per-frame sync, 2D batched UI pipeline, resizable and fullscreen windows</td>
 </tr>
 <tr>
 <td><a href="#sprites">Sprites and camera</a></td>
-<td>Textured sprites, sprite sheets, animation, flat / top-down 2.5D / isometric camera, tilemap drawing</td>
+<td>Textured sprites, draw order, flat / top-down 2.5D / isometric camera, tilemap drawing</td>
+</tr>
+<tr>
+<td><a href="#art">Art and animation</a></td>
+<td>Frames, timings and named clips from Aseprite, GIF, Piskel, sprite sheets (with or without JSON), folders of PNGs, or pixels typed in C</td>
+</tr>
+<tr>
+<td><a href="#shaders">Shaders</a></td>
+<td>Your own GLSL for any sprite or tile: drop a file in <code>assets/shaders/</code></td>
 </tr>
 <tr>
 <td><a href="#ui">UI</a></td>
@@ -152,7 +163,7 @@
 </tr>
 <tr>
 <td><a href="#input">Input</a></td>
-<td>Named actions mapped to keys, mouse and gamepad buttons by <code>input/controls.json</code></td>
+<td>Named actions and analog axes mapped to keys, mouse and gamepad by <code>input/controls.json</code>, rebinding while the game runs, text entry</td>
 </tr>
 <tr>
 <td><a href="#project-structure">Project structure</a></td>
@@ -163,8 +174,12 @@
 <td>miniaudio engine, file playback (WAV, MP3, FLAC, OGG), generated tones, master volume</td>
 </tr>
 <tr>
-<td><a href="#scenes">Assets and scenes</a></td>
-<td>Cached asset loading, scene files with entity spawners, scene switching</td>
+<td><a href="#scenes">Assets and levels</a></td>
+<td>Levels drawn with text in C (or scene files), spawners, level switching, cached loading, and files that reload while the game runs</td>
+</tr>
+<tr>
+<td><a href="#saves">Saves</a></td>
+<td>Named values written safely to <code>saves/</code>, with a backup if a file is damaged</td>
 </tr>
 <tr>
 <td><a href="#ecs">ECS</a></td>
@@ -172,7 +187,7 @@
 </tr>
 <tr>
 <td><a href="#world">World</a></td>
-<td>Tilemap with heights, seeded terrain generation, tile collision, A* pathfinding, fixed timestep</td>
+<td>Tilemap with heights, seeded terrain, caves, rooms, rivers and biomes, tile collision, raycasts and line of sight, pathfinding with smoothing and a queue, fixed timestep</td>
 </tr>
 <tr>
 <td><a href="#physics">Physics</a></td>
@@ -180,7 +195,7 @@
 </tr>
 <tr>
 <td><a href="#gravity">Gravity modes</a></td>
-<td>2.5D bodies (jump, fall off ledges) and 2D platformer bodies (one-way platforms, coyote time) on a tilemap</td>
+<td>2.5D bodies (jump, fall off ledges) and 2D platformer bodies (one-way and moving platforms, slopes, ladders, coyote time) on a tilemap, and 2D shapes for touching things</td>
 </tr>
 <tr>
 <td><a href="#math">Math</a></td>
@@ -189,7 +204,7 @@
 </tbody>
 </table></div>
 <h2 id="overview-what-does-not-exist-yet">What does not exist yet</h2>
-<p>Raycasts, slopes and moving platforms, text input, analog gamepad input, a window-resize-safe swapchain, and save data. See the <a href="roadmap.html">roadmap</a>.</p>
+<p>A way to package a game for people who do not have the engine, pictures and clipping in the UI, particles, and reading maps made in Tiled or LDtk. See the <a href="roadmap.html">roadmap</a>.</p>
 <h2 id="overview-where-to-start">Where to start</h2>
 <ol>
 <li><a href="learn-c.html">Learn C</a>: never programmed before? Fourteen short lessons that run in your terminal, using the engine's own code as examples.</li>
@@ -213,22 +228,30 @@
 <h2 id="getting-started-install-dependencies">Install dependencies</h2>
 <pre><code class="language-bash"># macOS or Debian/Ubuntu
 make deps
+make doctor   # checks that everything is there, and says how to fix what is not
 </code></pre>
 <p>On macOS this runs <code>brew install glfw vulkan-headers vulkan-loader molten-vk shaderc</code>.</p>
 <h2 id="getting-started-quick-start">Quick start</h2>
 <pre><code class="language-bash">make deps              # once: installs the dependencies
 make run               # builds the engine and runs the empty starter project
 make project my-game   # creates projects/my-game and makes it the active project
-make run               # now runs my-game
+make live              # runs my-game, and starts it again every time you save your C code
 </code></pre>
-<p><code>make run</code> always runs the <strong>active project</strong>: the one you created last with <code>make project</code>, or the built-in empty starter if you have not made one. Edit <code>scripts/game.c</code> (game logic), <code>ui/hud.c</code> (UI), <code>input/controls.json</code> (controls) and <code>config/game.json</code> (window) in your project and run again.</p>
+<p>To see how little a game needs, run <code>make tiny</code>: two platformer levels, animated art, a water shader and a score, in <a href="https://github.com/gbudjeakp/Opxium/blob/main/examples/tiny/main.c">one C file</a>. <code>make project my-game FROM=tiny</code> gives you your own copy to change.</p>
+<p><code>make run</code> and <code>make live</code> use the <strong>active project</strong>: the one you created last with <code>make project</code>, or the built-in empty starter if you have not made one. Edit <code>scripts/game.c</code> (game logic), <code>ui/hud.c</code> (UI), <code>input/controls.json</code> (controls) and <code>config/game.json</code> (window) in your project.</p>
 <h2 id="getting-started-all-commands">All commands</h2>
 <pre><code class="language-bash">make run               # build and run the active project
 make project my-game   # new project in projects/my-game (also sets it active)
+make project my-game FROM=tiny   # the same, starting from the one-file game
+make live              # run it, and start it again whenever you save your C code
 make run PROJECT=path  # run a specific project once, without changing the active one
+make art FILE=hero.png # show the frames and clips in a picture, with their numbers
+make tiny              # run a whole game written in one C file
+make features          # run the showcase (slopes, ladders, lifts, raycasts, caves, rebinding, saves)
 make demo              # run the feature demo (terrain, pathfinding, ECS, UI, sound)
 make tutorial          # run the tutorial game (Coin Quest: a 2.5D island and a 2D tower)
 make test              # unit tests
+make doctor            # check that everything needed is installed
 make release           # optimized engine build
 make lib               # only libopxium.a and the shaders
 make clean
@@ -242,22 +265,22 @@ make help              # list everything
 </div>
 <h2 id="getting-started-what-a-games-mainc-looks-like">What a game's <code>main.c</code> looks like</h2>
 <pre><code class="language-c">#include &quot;opxium/opxium.h&quot;
+#include &quot;scripts/game.h&quot;
+#include &quot;ui/hud.h&quot;
 
 int main(void) {
-    OpxiumConfig config = opxium_default_config();   // title/size come from config/game.json
-    config.projectRoot = &quot;.&quot;;
-
-    OpxiumEngine engine;
-    if (opxium_engine_init(&amp;engine, &amp;config) != OPXIUM_SUCCESS) return 1;
-
-    opxium_engine_set_update_callback(&amp;engine, game_update, NULL); // scripts/
-    opxium_engine_set_ui_callback(&amp;engine, hud_draw, NULL);        // ui/
-
-    opxium_engine_run(&amp;engine);
-    opxium_engine_shutdown(&amp;engine);
-    return 0;
+    static Game game;                       // everything your game remembers
+    return opx_game_run(&amp;(OPXGame){
+        .data        = &amp;game,               // handed to every function below
+        .start       = game_start,          // once: load things
+        .update      = game_update,         // every frame: read the keyboard
+        .fixedUpdate = game_fixed_update,   // 60 times a second: move
+        .draw        = game_draw,           // every frame: queue pictures
+        .ui          = hud_draw,            // every frame: the score
+    });
 }
 </code></pre>
+<p>Leave out the functions you do not need. There is also <code>.stop</code>, called once at the end. <code>opx_game_run</code> opens the window, runs the game until it is closed and cleans up; the window's title and size come from <code>config/game.json</code>. If you need control over those steps, call <code>opxium_engine_init</code>, <code>opxium_engine_run</code> and <code>opxium_engine_shutdown</code> yourself.</p>
 <h2 id="getting-started-engine-repository-layout">Engine repository layout</h2>
 <div class="table-wrap"><table>
 <thead>
@@ -273,7 +296,11 @@ int main(void) {
 </tr>
 <tr>
 <td><code>src/core/</code></td>
-<td>Engine init, main loop, shutdown, project layout, assets and scenes (<code>engine.c</code>, <code>project.c</code>, <code>assets.c</code>, <code>scene.c</code>)</td>
+<td>Engine init, main loop, shutdown, project layout, assets, levels and scenes (<code>engine.c</code>, <code>project.c</code>, <code>assets.c</code>, <code>level.c</code>, <code>scene.c</code>, <code>save.c</code>)</td>
+</tr>
+<tr>
+<td><code>src/art/</code></td>
+<td>Reads pictures and animations: Aseprite, GIF, Piskel, sheets, folders, text</td>
 </tr>
 <tr>
 <td><code>src/platform/</code></td>
@@ -293,7 +320,7 @@ int main(void) {
 </tr>
 <tr>
 <td><code>src/audio/</code>, <code>src/ecs/</code>, <code>src/physics/</code>, <code>src/world/</code></td>
-<td>Subsystems (<code>world</code> = tilemap, terrain, pathfinding, tilemap drawing; <code>physics</code> = 3D bodies, 2.5D and platformer bodies)</td>
+<td>Subsystems (<code>world</code> = tilemap, map generators, pathfinding, raycasts, tilemap drawing; <code>physics</code> = 3D bodies, 2.5D and platformer bodies, 2D shapes)</td>
 </tr>
 <tr>
 <td><code>shaders/</code>, <code>resources/</code></td>
@@ -304,8 +331,8 @@ int main(void) {
 <td>Build rules for games, the project scaffold, the generator script</td>
 </tr>
 <tr>
-<td><code>examples/demo/</code>, <code>examples/coin-quest/</code></td>
-<td>A feature showcase, and the game built in the <a href="tutorial.html">tutorial</a></td>
+<td><code>examples/tiny/</code>, <code>examples/coin-quest/</code>, <code>examples/features/</code>, <code>examples/demo/</code></td>
+<td>A game in one file, the game built in the <a href="tutorial.html">tutorial</a>, and two feature showcases</td>
 </tr>
 <tr>
 <td><code>vendor/</code></td>
@@ -314,7 +341,10 @@ int main(void) {
 </tbody>
 </table></div>
 <h2 id="getting-started-troubleshooting">Troubleshooting</h2>
+<p>Start with <code>make doctor</code>: it lists what is missing and the command that installs it.</p>
 <ul>
+<li><strong>Something is a pink square:</strong> its file could not be read. The terminal says why, and lists the files that are in that folder. Fix it and the pink square turns into the picture.</li>
+<li><strong>A key does nothing:</strong> look for <code>No action called '...' in input/controls.json</code> in the terminal. The name in your code and the one in the file must match exactly.</li>
 <li><strong><code>VK_ERROR_INCOMPATIBLE_DRIVER</code> (-9)</strong> on macOS: MoltenVK could not reach Metal. This happens inside restricted sandboxes; run from a normal terminal.</li>
 <li><strong><code>glslc: No such file or directory</code></strong>: install <code>shaderc</code>.</li>
 <li><strong><code>Validation layers requested but not available</code></strong>: harmless; install the Vulkan validation layers to silence it.</li>
@@ -324,12 +354,13 @@ int main(void) {
 <h1 id="how-it-works">How Opxium works</h1>
 <p>This page explains how the pieces connect, then walks through a small game you can copy. Read it once and the other pages will make sense.</p>
 <h2 id="how-it-works-the-big-picture">The big picture</h2>
-<p>Your game is a normal C program. It creates <strong>one engine object</strong>, hands it a few of your functions (callbacks), and calls <code>opxium_engine_run</code>. From then on the engine owns the loop and calls you.</p>
+<p>Your game is a normal C program. It writes a few functions, hands them to the engine with <code>opx_game_run</code>, and from then on the engine owns the loop and calls you.</p>
 <pre><code>your main.c
-  opxium_engine_init(&amp;engine, &amp;config)     engine opens a window, GPU, audio, input
-  opxium_engine_set_..._callback(...)      you give it your functions
-  opxium_engine_run(&amp;engine)               loop runs until the window closes or you quit
-  opxium_engine_shutdown(&amp;engine)
+  opx_game_run(&amp;(OPXGame){ ... })      you give it your functions
+      opens a window, the GPU, audio and input
+      .start                           once: load art, register levels
+      .update .fixedUpdate .draw .ui   over and over, until the window closes or you quit
+      .stop                            once, at the end
 </code></pre>
 <p>Everything the engine owns is a field on the <code>OpxiumEngine</code> struct, and every callback receives a pointer to it. That is how your code reaches the engine:</p>
 <div class="table-wrap"><table>
@@ -374,7 +405,7 @@ int main(void) {
 <tr>
 <td><code>engine-&gt;scene</code></td>
 <td>The loaded level: its map, mode and entities</td>
-<td><a href="#scenes">Assets and scenes</a></td>
+<td><a href="#scenes">Assets and levels</a></td>
 </tr>
 <tr>
 <td><code>engine-&gt;project</code></td>
@@ -383,14 +414,15 @@ int main(void) {
 </tr>
 </tbody>
 </table></div>
-<p>The engine does <strong>not</strong> own your game data. A tilemap, a player, an inventory: you create them, keep them in your own struct, and give the engine a pointer to it (<code>userData</code>) when you register a callback.</p>
+<p>The engine does <strong>not</strong> own your game data. A tilemap, a player, an inventory: you create them, keep them in your own struct, and give the engine a pointer to it (<code>.data</code>). Every function of yours gets it back as <code>userData</code>.</p>
 <h2 id="how-it-works-what-happens-at-startup">What happens at startup</h2>
-<p><code>opxium_engine_init</code> does these in order and stops with an error if the first step fails:</p>
+<p><code>opx_game_run</code> does these in order. It stops with a message if your folders or the window fail:</p>
 <ol>
 <li><strong>Checks your project folders.</strong> All of <code>assets/ audio/ input/ scenes/ scripts/ ui/ config/</code> must exist, or you get a message naming what is missing.</li>
-<li><strong>Reads <code>config/game.json</code></strong> (title, window size). These override what you put in <code>OpxiumConfig</code>.</li>
+<li><strong>Reads <code>config/game.json</code></strong> (title, window size).</li>
 <li>Opens the window and sets up Vulkan.</li>
 <li>Starts audio, loads <code>input/controls.json</code>, and creates the UI renderer.</li>
+<li>Calls your <code>.start</code>.</li>
 </ol>
 <h2 id="how-it-works-what-happens-every-frame">What happens every frame</h2>
 <pre><code>poll window events
@@ -425,27 +457,37 @@ draw:
 <tr>
 <td>React to buttons, run menus</td>
 <td><code>scripts/</code></td>
-<td><code>opxium_engine_set_update_callback</code></td>
+<td><code>.update</code></td>
 </tr>
 <tr>
 <td>Move things, run AI</td>
 <td><code>scripts/</code></td>
-<td><code>opxium_engine_set_fixed_update_callback</code>, or an ECS system</td>
+<td><code>.fixedUpdate</code>, or an ECS system</td>
 </tr>
 <tr>
 <td>Draw characters and objects</td>
 <td><code>scripts/</code></td>
-<td><code>opxium_engine_set_draw_callback</code></td>
+<td><code>.draw</code></td>
 </tr>
 <tr>
 <td>Draw the HUD and menus</td>
 <td><code>ui/</code></td>
-<td><code>opxium_engine_set_ui_callback</code></td>
+<td><code>.ui</code></td>
 </tr>
 <tr>
 <td>Describe a level and what is in it</td>
-<td><code>scenes/</code> and <code>assets/tilemaps/</code></td>
-<td><code>opx_scene_register</code> for each entity type, <code>opx_scene_change</code></td>
+<td><code>scripts/</code>, as an <a href="#levels"><code>OPXLevel</code></a></td>
+<td><code>opx_level_register</code>, <code>opx_scene_register</code> for each entity type, <code>opx_scene_change</code></td>
+</tr>
+<tr>
+<td>Add a picture or an animation</td>
+<td><code>assets/sprites/</code></td>
+<td><a href="#art"><code>opx_assets_art</code></a></td>
+</tr>
+<tr>
+<td>Make something glow or wobble</td>
+<td><code>assets/shaders/</code></td>
+<td><a href="#shaders"><code>opx_assets_shader</code></a></td>
 </tr>
 <tr>
 <td>Change what a key does</td>
@@ -461,14 +503,17 @@ draw:
 </table></div>
 <p>Every <code>.c</code> file under <code>scripts/</code> and <code>ui/</code> is compiled automatically, along with <code>main.c</code>. You never edit a build file.</p>
 <h2 id="how-it-works-the-pieces-and-how-they-connect">The pieces and how they connect</h2>
-<p><strong>Input.</strong> <code>controls.json</code> maps an action name to keys and buttons. Your code only ever asks about the name, for example <code>opx_action_down(&amp;engine-&gt;input, "left")</code>. Remapping never touches code.</p>
-<p><strong>World data.</strong> <code>OPXTilemap</code> is a grid of tiles with an id, a height and flags. <code>opx_terrain_generate</code> fills one from a seed. <code>opx_tilemap_move_box</code> moves a character through it with collision, and <code>opx_path_find</code> finds a route across it. They are plain functions that take your map, so they work anywhere in your code.</p>
+<p><strong>Input.</strong> <code>controls.json</code> maps an action name to keys and buttons. Your code only ever asks about the name, for example <code>opx_action_down(&amp;engine-&gt;input, "left")</code>. Remapping never touches code, and players can do it while the game runs. For analog sticks there are axes, <code>opx_axis(&amp;engine-&gt;input, "move_x")</code>.</p>
+<p><strong>Levels.</strong> A level is a picture made of characters, plus a legend that says what each character means: a tile, or something to create there. <code>opx_level_register</code> gives it a name and <code>opx_scene_change</code> goes to it. The engine makes the tilemap, draws it, and calls your spawners for the rest. See <a href="#levels">Levels in C</a>.</p>
+<p><strong>Art.</strong> <code>opx_assets_art(engine, "sprites/hero.aseprite")</code> reads the frames, their timings and their named clips. <code>opx_art_play(&amp;player, hero, "walk")</code> plays one and <code>opx_art_draw</code> draws it. See <a href="#art">Art and animation</a>.</p>
+<p><strong>World data.</strong> <code>OPXTilemap</code> is a grid of tiles with an id, a height and flags. <code>opx_terrain_generate</code> fills one from a seed. <code>opx_tilemap_move_box</code> moves a character through it with collision, <code>opx_path_find</code> finds a route across it, and <code>opx_tilemap_raycast</code> checks what a straight line hits. There are generators for caves, rooms, rivers and biomes too. They are plain functions that take your map, so they work anywhere in your code.</p>
 <p><strong>ECS.</strong> Instead of one big struct, you can describe things as entities with components (<code>Position</code>, <code>Velocity</code>) and register a system that runs on every entity having certain components. The engine calls registered systems for you, in the update or fixed phase. Use it when you have many similar things (enemies, pickups). A single player is fine as plain data.</p>
 <p><strong>Drawing.</strong> Two layers. <em>Sprites</em> (pictures, tiles, coloured rectangles in the world) are queued from your draw callback with <code>opx_sprite_draw(&amp;engine-&gt;sprites, ...)</code> and sorted by layer and depth, so the order you queue them in does not matter much. The <em>UI</em> (Clay panels and text) is declared in your UI callback and is always drawn on top of the sprites. A scene's tilemap is drawn for you before your draw callback. See <a href="#sprites">Sprites and camera</a>.</p>
 <p><strong>Audio.</strong> <code>opx_sound_load</code> (a file in <code>audio/</code>) or <code>opx_sound_create_tone</code> (generated) gives you a handle. <code>opx_sound_play(engine-&gt;audio, handle)</code> plays it.</p>
+<p><strong>Saves.</strong> <code>opx_save_write</code> and <code>opx_save_load</code> keep named values in <code>saves/</code>. See <a href="#saves">Saves</a>.</p>
 <p><strong>Project files.</strong> Use <code>opx_project_resolve(&amp;engine-&gt;project, OPX_DIR_AUDIO, "sfx/jump.wav", path, size)</code> to turn a name into a real path, rather than building paths by hand.</p>
 <h2 id="how-it-works-a-complete-small-game">A complete small game</h2>
-<p>A player walks around a generated island. Create it with <code>make project island</code>, then replace these files. This code is built and checked to compile.</p>
+<p>A player walks around a generated island. Create it with <code>make project island FROM=tiny</code>, then replace these two files and use <code>make live</code>. This code is built and run before it goes on this page.</p>
 <p><strong><code>input/controls.json</code></strong></p>
 <pre><code class="language-json">{
   &quot;actions&quot;: {
@@ -480,145 +525,140 @@ draw:
   }
 }
 </code></pre>
-<p><strong><code>scripts/game.h</code></strong></p>
-<pre><code class="language-c">#ifndef GAME_H
-#define GAME_H
+<p><strong><code>main.c</code></strong></p>
+<pre><code class="language-c">#include &quot;opxium/opxium.h&quot;
+#include &lt;clay.h&gt;
 
-#include &quot;opxium/opxium.h&quot;
+// ── Pictures: one character is one pixel ──────────────────────────────────────
 
-typedef struct {
-    OPXTilemap map;
-    Vec2       player; // world position, 1 unit = 1 tile
-} Game;
+// In the order the terrain generator numbers its tiles: water, sand, grass, rock, snow
+static const OPXPixelArt TILES = {
+    .frameH = 4,
+    .rows = {
+        &quot;bbbb&quot;, &quot;bBBb&quot;, &quot;bbbb&quot;, &quot;Bbbb&quot;,
+        &quot;yyyy&quot;, &quot;yyYy&quot;, &quot;yyyy&quot;, &quot;Yyyy&quot;,
+        &quot;gggg&quot;, &quot;gGgg&quot;, &quot;gggg&quot;, &quot;gggG&quot;,
+        &quot;rrrr&quot;, &quot;rRrr&quot;, &quot;rrrR&quot;, &quot;rrrr&quot;,
+        &quot;wwww&quot;, &quot;wwww&quot;, &quot;wWww&quot;, &quot;wwww&quot;,
+    },
+    .colors = {{'b', 0x2A5CAA}, {'B', 0x3F74C4}, {'y', 0xDECD8C}, {'Y', 0xCDBA76}, {'g', 0x58A050},
+               {'G', 0x6BB562}, {'r', 0x808086}, {'R', 0x94949A}, {'w', 0xF0F4FA}, {'W', 0xDCE4F0}},
+};
 
-bool game_init(Game* game);
-void game_shutdown(Game* game);
-void game_update(OpxiumEngine* engine, float dt, void* userData);       // once per frame
-void game_fixed_update(OpxiumEngine* engine, float dt, void* userData); // fixed timestep
+static const OPXPixelArt HERO = {
+    .rows   = { &quot;.rr.&quot;, &quot;rssr&quot;, &quot;rbbr&quot;, &quot;.bb.&quot; },
+    .colors = {{'r', 0xC8413B}, {'s', 0xF2C49B}, {'b', 0x2A2433}},
+};
 
-#endif
-</code></pre>
-<p><strong><code>scripts/game.c</code></strong></p>
-<pre><code class="language-c">#include &quot;scripts/game.h&quot;
+// ── The level: made by the terrain generator instead of drawn ─────────────────
 
-bool game_init(Game* game) {
-    if (!opx_tilemap_create(&amp;game-&gt;map, 48, 48, 1.0f)) return false;
-
+static void build_island(OPXScene* scene, void* userData) {
+    (void)userData;
     OPXTerrainParams terrain = opx_terrain_default_params();
     terrain.seed = 7;
-    opx_terrain_generate(&amp;game-&gt;map, &amp;terrain);
+    opx_terrain_generate(&amp;scene-&gt;map, &amp;terrain);
 
-    // Spawn on the land tile nearest the middle
+    // Start on the land nearest the middle
+    OPXTileCoord best = {0, 0};
     int bestDist = -1;
-    for (int y = 0; y &lt; game-&gt;map.height; y++) {
-        for (int x = 0; x &lt; game-&gt;map.width; x++) {
-            if (opx_tilemap_is_blocked(&amp;game-&gt;map, x, y)) continue;
-            int dx = x - 24, dy = y - 24;
-            if (bestDist &lt; 0 || dx * dx + dy * dy &lt; bestDist) {
-                bestDist = dx * dx + dy * dy;
-                game-&gt;player = opx_tilemap_tile_center(&amp;game-&gt;map, (OPXTileCoord){x, y});
-            }
+    for (int y = 0; y &lt; scene-&gt;map.height; y++) {
+        for (int x = 0; x &lt; scene-&gt;map.width; x++) {
+            opx_tilemap_at(&amp;scene-&gt;map, x, y)-&gt;height = 0;   // no hills, to keep this short
+            int dx = x - 24, dy = y - 24, dist = dx * dx + dy * dy;
+            if (opx_tilemap_is_blocked(&amp;scene-&gt;map, x, y) || (bestDist &gt;= 0 &amp;&amp; dist &gt;= bestDist)) continue;
+            bestDist = dist;
+            best     = (OPXTileCoord){x, y};
         }
     }
+    opx_scene_add(scene, &quot;player&quot;, best.x, best.y);
+}
+
+static const OPXLevel ISLAND = {
+    .mode       = OPX_SCENE_TOPDOWN_25D,
+    .pixels     = &amp;TILES,
+    .width      = 48,
+    .height     = 48,
+    .zoom       = 8,
+    .background = {42, 92, 170},
+    .build      = build_island,
+};
+
+// ── The game ──────────────────────────────────────────────────────────────────
+
+typedef struct {
+    Vec2         player;   // where the hero is, in the level's pixels
+    OPXArtPlayer picture;
+} Game;
+
+// Called for the &quot;player&quot; the level asked for
+static void spawn_player(const OPXSpawnContext* ctx) {
+    Game* game   = ctx-&gt;userData;
+    game-&gt;player = vec2(ctx-&gt;entity-&gt;position.x, ctx-&gt;entity-&gt;position.y);
+}
+
+static bool start(OpxiumEngine* engine, void* userData) {
+    Game* game = userData;
+    opx_art_play(&amp;game-&gt;picture, opx_assets_pixels(engine, &quot;hero&quot;, &amp;HERO), NULL);
+    opx_scene_register(engine, &quot;player&quot;, spawn_player, game);
+    opx_level_register(engine, &quot;island&quot;, &amp;ISLAND, game);
+    opx_scene_change(engine, &quot;island&quot;);
     return true;
 }
 
-void game_shutdown(Game* game) {
-    opx_tilemap_destroy(&amp;game-&gt;map);
-}
-
-void game_update(OpxiumEngine* engine, float dt, void* userData) {
-    (void)dt; (void)userData;
-    if (opx_action_pressed(&amp;engine-&gt;input, &quot;quit&quot;))
-        opxium_engine_request_quit(engine);
-}
-
-void game_fixed_update(OpxiumEngine* engine, float dt, void* userData) {
+static void update(OpxiumEngine* engine, float dt, void* userData) {
     Game* game = userData;
+    if (opx_action_pressed(&amp;engine-&gt;input, &quot;quit&quot;)) opxium_engine_request_quit(engine);
+    opx_camera_follow(&amp;engine-&gt;camera, game-&gt;player, dt, 8.0f);
+}
+
+static void fixed_update(OpxiumEngine* engine, float dt, void* userData) {
+    Game* game = userData;
+    if (!engine-&gt;sceneLoaded) return;
     Vec2 dir = vec2((float)opx_action_down(&amp;engine-&gt;input, &quot;right&quot;) - (float)opx_action_down(&amp;engine-&gt;input, &quot;left&quot;),
                     (float)opx_action_down(&amp;engine-&gt;input, &quot;down&quot;)  - (float)opx_action_down(&amp;engine-&gt;input, &quot;up&quot;));
     if (vec2_len(dir) &gt; 0.0f) dir = vec2_norm(dir);
 
-    const float speed = 5.0f; // tiles per second
-    game-&gt;player = opx_tilemap_move_box(&amp;game-&gt;map, game-&gt;player, vec2(0.3f, 0.3f),
+    const float speed = 20.0f;   // pixels of the level per second: 5 tiles
+    game-&gt;player = opx_tilemap_move_box(&amp;engine-&gt;scene.map, game-&gt;player, vec2(1.2f, 1.2f),
                                         vec2_scale(dir, speed * dt), 0.0f, OPX_NO_STEP_LIMIT);
 }
-</code></pre>
-<p><strong><code>ui/hud.h</code></strong></p>
-<pre><code class="language-c">#ifndef HUD_H
-#define HUD_H
 
-#include &quot;opxium/opxium.h&quot;
+static void draw(OpxiumEngine* engine, float dt, void* userData) {
+    (void)dt;
+    Game* game = userData;   // the engine has already drawn the tiles
+    opx_art_draw(engine, &amp;game-&gt;picture, vec3(game-&gt;player.x, game-&gt;player.y + 1.5f, 0), false);
+}
 
-void hud_draw(OpxiumEngine* engine, const OPXUIInput* input, float dt, void* userData);
-
-#endif
-</code></pre>
-<p><strong><code>ui/hud.c</code></strong></p>
-<pre><code class="language-c">#include &quot;ui/hud.h&quot;
-#include &quot;scripts/game.h&quot;
-#include &lt;clay.h&gt;
-
-#define TILE_PX 12.0f
-
-void hud_draw(OpxiumEngine* engine, const OPXUIInput* input, float dt, void* userData) {
-    (void)input; (void)dt;
-    Game* game = userData;
-    OPXUIRenderer* r = &amp;engine-&gt;uiRenderer;
-
-    // The world: one coloured square per tile, drawn straight through the UI renderer
-    static const float colors[5][3] = {{40, 90, 170}, {222, 205, 140}, {88, 160, 80}, {128, 128, 134}, {240, 244, 250}};
-    for (int y = 0; y &lt; game-&gt;map.height; y++) {
-        for (int x = 0; x &lt; game-&gt;map.width; x++) {
-            const float* c = colors[opx_tilemap_at(&amp;game-&gt;map, x, y)-&gt;id % 5];
-            opx_uirender_rect(r, (float)x * TILE_PX, (float)y * TILE_PX, TILE_PX, TILE_PX, c[0], c[1], c[2], 255);
-        }
-    }
-    opx_uirender_rect(r, game-&gt;player.x * TILE_PX - 4, game-&gt;player.y * TILE_PX - 4, 8, 8, 230, 60, 60, 255);
-
-    // Clay UI on top
-    CLAY(CLAY_ID(&quot;Root&quot;), {.layout = {.sizing = {CLAY_SIZING_GROW(0), CLAY_SIZING_GROW(0)}, .padding = CLAY_PADDING_ALL(16)}}) {
+static void ui(OpxiumEngine* engine, const OPXUIInput* input, float dt, void* userData) {
+    (void)engine; (void)input; (void)dt; (void)userData;
+    CLAY(CLAY_ID(&quot;Root&quot;), {.layout = {.padding = CLAY_PADDING_ALL(16)}}) {
         CLAY_TEXT(CLAY_STRING(&quot;WASD / arrows to move, Esc to quit&quot;),
                   CLAY_TEXT_CONFIG({.fontSize = 18, .textColor = {255, 255, 255, 255}}));
     }
 }
-</code></pre>
-<p><strong><code>main.c</code></strong></p>
-<pre><code class="language-c">#include &quot;opxium/opxium.h&quot;
-#include &quot;scripts/game.h&quot;
-#include &quot;ui/hud.h&quot;
-#include &lt;stdio.h&gt;
-#include &lt;stdlib.h&gt;
 
 int main(void) {
-    OpxiumConfig config = opxium_default_config();
-    config.projectRoot = &quot;.&quot;;
-
-    OpxiumEngine engine;
-    if (opxium_engine_init(&amp;engine, &amp;config) != OPXIUM_SUCCESS) return EXIT_FAILURE;
-
-    Game game = {0};
-    if (!game_init(&amp;game)) { opxium_engine_shutdown(&amp;engine); return EXIT_FAILURE; }
-
-    opxium_engine_set_update_callback(&amp;engine, game_update, &amp;game);
-    opxium_engine_set_fixed_update_callback(&amp;engine, game_fixed_update, &amp;game);
-    opxium_engine_set_ui_callback(&amp;engine, hud_draw, &amp;game);
-
-    opxium_engine_run(&amp;engine);
-
-    game_shutdown(&amp;game);
-    opxium_engine_shutdown(&amp;engine);
-    return EXIT_SUCCESS;
+    static Game game;
+    return opx_game_run(&amp;(OPXGame){
+        .data        = &amp;game,
+        .start       = start,
+        .update      = update,
+        .fixedUpdate = fixed_update,
+        .draw        = draw,
+        .ui          = ui,
+    });
 }
 </code></pre>
-<p>Run it with <code>make run</code>. The key idea is the <code>Game</code> struct: you create it in <code>main</code>, pass <code>&amp;game</code> as <code>userData</code> to each callback, and every callback gets it back. That is how your data and the engine's loop connect.</p>
+<p>The key idea is the <code>Game</code> struct: you create it in <code>main</code>, pass <code>&amp;game</code> as <code>.data</code>, and every function gets it back. That is how your data and the engine's loop connect. It is <code>static</code> so that it starts out all zero. In a bigger game these functions move into files under <code>scripts/</code> and <code>ui/</code>; the <a href="tutorial.html">tutorial</a> does it that way.</p>
 <h2 id="how-it-works-where-to-go-next">Where to go next</h2>
 <ul>
 <li>Add an enemy that chases the player: call <code>opx_path_find</code> from your fixed update, or make enemies ECS entities with a follow system. <code>examples/demo/scripts/demo.c</code> does this.</li>
 <li>Add sound: <code>opx_sound_create_tone</code> for a quick beep, or put a file in <code>audio/sfx/</code> and load it with <code>opx_assets_sound</code>.</li>
-<li>Draw something: put a PNG in <code>assets/sprites/</code>, load it with <code>opx_assets_texture</code> and draw it from a draw callback. The <a href="tutorial.html">tutorial</a> walks through it, then adds animation, maps, a 2.5D island and a 2D platformer.</li>
+<li>Use real art: put an Aseprite file, a GIF or a PNG in <code>assets/sprites/</code> and swap <code>opx_assets_pixels</code> for <a href="#art"><code>opx_assets_art</code></a>.</li>
+<li>Draw the level yourself instead of generating it: give it <code>.rows</code> and a <code>.legend</code>. See <a href="#levels">Levels in C</a>.</li>
+<li>Make it a platformer: slopes, ladders and moving platforms are in <a href="#gravity">Gravity modes</a>, and <code>make features</code> shows them.</li>
 <li>Change the terrain: edit the <code>OPXTerrainParams</code> (seed, water level, height). See <a href="#world">World</a>.</li>
-<li>Read the demo: <code>make demo</code> runs it, and its source in <code>examples/demo</code> shows the world, pathfinding and ECS together. <code>make tutorial</code> runs Coin Quest, which shows sprites, scenes and gravity.</li>
+<li>Read the demo: <code>make demo</code> runs it, and its source in <code>examples/demo</code> shows the world, pathfinding and ECS together. <code>make tutorial</code> runs Coin Quest, which shows sprites, levels and gravity.</li>
 </ul>
 </section>
 <section class="page narrow" id="project-structure-section">
@@ -632,15 +672,15 @@ int main(void) {
 <pre><code>mygame/
   Makefile            includes the engine's mk/game.mk
   main.c              entry point
-  assets/             pictures and map data
-    sprites/  tilesets/  tilemaps/  fonts/
+  assets/             pictures, shaders and map data
+    sprites/  tilesets/  shaders/  tilemaps/  fonts/
   audio/              music and sound effects
     music/  sfx/
   input/              controls.json action map
-  scenes/             scene and level data
+  scenes/             levels kept in files instead of C
   scripts/            gameplay C code, compiled automatically
   ui/                 UI layout C code and themes, compiled automatically
-  config/             game.json (title, window size, validation)
+  config/             game.json (title, window size, fullscreen, hotReload, validation)
 </code></pre>
 <div class="table-wrap"><table>
 <thead>
@@ -654,7 +694,7 @@ int main(void) {
 <tr>
 <td><code>assets/</code></td>
 <td>data</td>
-<td>Anything visual: <code>sprites/</code> (characters, items), <code>tilesets/</code> (tile sheets), <code>tilemaps/</code> (map JSON), <code>fonts/</code>. Load with <a href="#scenes">the asset manager</a>.</td>
+<td>Anything visual: <code>sprites/</code> (characters, items), <code>tilesets/</code> (tile sheets), <code>shaders/</code> (<a href="#shaders">compiled for you</a>), <code>tilemaps/</code> (map JSON), <code>fonts/</code>. Load with <a href="#scenes">the asset manager</a>.</td>
 </tr>
 <tr>
 <td><code>audio/</code></td>
@@ -669,7 +709,7 @@ int main(void) {
 <tr>
 <td><code>scenes/</code></td>
 <td>data</td>
-<td>One <code>&lt;name&gt;.json</code> per level. See <a href="#scenes">Assets and scenes</a>.</td>
+<td>Optional files: the text of a <a href="#levels">level</a>, or a whole level as <a href="#scenes-files"><code>&lt;name&gt;.json</code></a>. Levels written in C need nothing here.</td>
 </tr>
 <tr>
 <td><code>scripts/</code></td>
@@ -684,17 +724,18 @@ int main(void) {
 <tr>
 <td><code>config/</code></td>
 <td>data</td>
-<td><code>game.json</code>: <code>title</code>, <code>width</code>, <code>height</code>, <code>validation</code>. All optional.</td>
+<td><code>game.json</code>: <code>title</code>, <code>width</code>, <code>height</code>, <code>fullscreen</code>, <code>hotReload</code> (<a href="#scenes-live">read files again when they change</a>; default true), <code>validation</code>. All optional.</td>
 </tr>
 </tbody>
 </table></div>
-<p><code>main.c</code> is the only source file at the project root.</p>
+<p><code>main.c</code> is the only source file at the project root. A <code>saves/</code> folder appears once the game <a href="#saves">saves</a> something; it belongs to the player, so new projects keep it out of git.</p>
 <h2 id="project-structure-create-a-project">Create a project</h2>
 <pre><code class="language-bash">make project my-game              # creates projects/my-game and makes it the active project
 make run                          # runs it
 </code></pre>
 <p>From the engine folder, <code>make run</code> runs the active project: the last one you created, or the built-in empty starter if you have not made one. Useful variations:</p>
 <pre><code class="language-bash">make project NAME=my-game DIR=~/games   # create it somewhere else
+make project my-game FROM=tiny          # start from the one-file game
 make run PROJECT=~/games/my-game        # run a specific project once
 cd projects/my-game &amp;&amp; make run         # run from inside the project
 </code></pre>
@@ -703,7 +744,7 @@ cd projects/my-game &amp;&amp; make run         # run from inside the project
 <pre><code class="language-make">OPXIUM_DIR ?= /path/to/Opxium
 include $(OPXIUM_DIR)/mk/game.mk
 </code></pre>
-<p><code>mk/game.mk</code> builds the engine library if needed, compiles <code>main.c</code>, <code>scripts/</code> and <code>ui/</code>, links everything and provides <code>make</code>, <code>make run</code> and <code>make clean</code>.</p>
+<p><code>mk/game.mk</code> builds the engine library if needed, compiles <code>main.c</code>, <code>scripts/</code> and <code>ui/</code>, links everything and provides <code>make</code>, <code>make run</code>, <code>make live</code> and <code>make clean</code>. It also compiles <code>assets/shaders/*.frag</code>.</p>
 <h2 id="project-structure-finding-files-from-code">Finding files from code</h2>
 <p>Use the project API instead of building paths by hand (<a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/project.h">project.h</a>):</p>
 <pre><code class="language-c">char path[OPX_PATH_MAX];
@@ -711,7 +752,7 @@ if (opx_project_resolve(&amp;engine-&gt;project, OPX_DIR_AUDIO, &quot;sfx/jump.w
     opx_sound_load(engine-&gt;audio, path, false);
 }
 </code></pre>
-<p>For textures and sounds you usually want <code>opx_assets_texture</code> and <code>opx_assets_sound</code> instead; they resolve the path the same way and also cache what they load.</p>
+<p>For pictures and sounds you usually want <code>opx_assets_art</code> and <code>opx_assets_sound</code> instead; they resolve the path the same way and also cache what they load.</p>
 <p><code>opx_project_resolve</code> joins <code>&lt;project&gt;/&lt;folder&gt;/&lt;relative&gt;</code> and rejects absolute paths, backslashes and <code>..</code> segments, so content cannot reach outside its folder. <code>opx_project_read_file</code> reads a file from a standard folder into a string.</p>
 <h2 id="project-structure-running">Running</h2>
 <p>The project root is <code>config.projectRoot</code> (default <code>"."</code>), so run the game from its own folder. <code>make run</code> does this. The window title and size come from <code>config/game.json</code> and override the values in <code>OpxiumConfig</code>.</p>
@@ -719,15 +760,17 @@ if (opx_project_resolve(&amp;engine-&gt;project, OPX_DIR_AUDIO, &quot;sfx/jump.w
 <p>The engine's own files (UI shaders, default font) stay in the engine repo under <code>build/shaders/</code> and <code>resources/</code>. They are found through <code>opx_engine_resource_path</code>, which uses <code>$OPXIUM_ROOT</code> when set and otherwise the directory the engine was built in. Game assets always live in the project.</p>
 <h2 id="project-structure-engine-repository-layout">Engine repository layout</h2>
 <pre><code>include/opxium/   public headers
-src/              engine source, one folder per module (core, platform, renderer, input, audio, ecs, physics, ui)
+src/              engine source, one folder per module (core, art, platform, renderer, input, audio, ecs, physics, world, ui)
 shaders/          engine GLSL
 resources/        engine runtime files (default font)
 vendor/           third-party libraries (clay, miniaudio, stb_truetype, stb_image, stb_vorbis, cJSON)
 mk/               shared make rules (platform.mk, game.mk)
 templates/project the empty starter that `make run` runs first and `make project` copies
+examples/tiny     a whole game in one C file (`make tiny`)
 examples/demo     a feature showcase project (`make demo`)
+examples/features a showcase of movement, map generators, rebinding and saves (`make features`)
 examples/coin-quest the tutorial game (`make tutorial`)
-tools/            new-project.sh (behind `make project`), coin_quest_maps.c, docs art generators
+tools/            new-project.sh (behind `make project`), doctor.sh (`make doctor`), live.sh (`make live`), art_info.c (`make art`), docs art generators
 projects/         your games (git-ignored, created by `make project`)
 tests/            unit tests (`make test`)
 docs/             the docs site: one hand-written static page, index.html
@@ -750,10 +793,11 @@ docs/             the docs site: one hand-written static page, index.html
 <li>ECS world, physics world, audio engine, input action map (<code>input/controls.json</code>)</li>
 <li>UI renderer and Clay (non-fatal: on failure the engine runs without UI)</li>
 </ol>
-<p>Failures in steps 0 to 7 clean up what was created and return an <code>OpxiumResult</code> error.</p>
+<p><code>opx_game_run</code> calls this, sets your functions, calls <code>.start</code>, runs the loop and shuts down. Failures before the ECS step clean up what was created and return an <code>OpxiumResult</code> error.</p>
 <h2 id="architecture-main-loop">Main loop</h2>
 <p><code>opxium_engine_run</code> repeats until the window closes or <code>opxium_engine_request_quit</code> is called:</p>
 <pre><code>poll window events
+read changed art, shaders and levels   (twice a second, unless hotReload is off)
 update input actions
 update callback          (your scripts/ code, optional)
 update-phase ECS systems
@@ -771,11 +815,13 @@ draw_frame:
 </div>
 <h2 id="architecture-coordinates-and-hidpi">Coordinates and HiDPI</h2>
 <p>UI layout uses logical window units (what GLFW reports for the window and cursor). The swapchain is in physical pixels, which is larger on Retina displays. The UI vertex shader converts logical units to clip space with a push constant, so layout and mouse input stay in the same space regardless of DPI.</p>
-<h2 id="architecture-known-gaps">Known gaps</h2>
-<ul>
-<li>The swapchain is not recreated on resize (<code>TODO</code> in <code>draw_frame</code>).</li>
-<li>Present and submit results are not checked.</li>
-</ul>
+<h2 id="architecture-resize">Resizing the window</h2>
+<p>When the window changes size, or Vulkan reports that the swapchain no longer fits, the engine waits for the GPU and replaces the swapchain and framebuffers at the start of the next frame. Your code does not have to do anything: <code>engine-&gt;camera.viewW</code> and <code>viewH</code> and the UI size are updated every frame. While an edge is being dragged some systems pause the main loop; the window is redrawn with the game standing still. A minimized window draws nothing.</p>
+<p>The frame time passed to your update callback is never more than 0.25 seconds, so a pause like this does not make timers leap ahead.</p>
+<pre><code class="language-c">if (opx_action_pressed(&amp;engine-&gt;input, &quot;fullscreen&quot;))
+    opxium_engine_set_fullscreen(engine, !opxium_engine_is_fullscreen(engine));
+</code></pre>
+<p>Set <code>"fullscreen": true</code> in <code>config/game.json</code> to start that way.</p>
 </section>
 <section class="page narrow" id="input-section">
 <h1 id="input">Input</h1>
@@ -809,15 +855,19 @@ draw_frame:
 </tr>
 <tr>
 <td>Named keys</td>
-<td><code>Space</code>, <code>Enter</code>, <code>Escape</code>, <code>Tab</code>, <code>Backspace</code>, <code>Left</code>, <code>Right</code>, <code>Up</code>, <code>Down</code>, <code>LeftShift</code>, <code>RightShift</code>, <code>LeftControl</code>, <code>RightControl</code>, <code>LeftAlt</code>, <code>RightAlt</code></td>
+<td><code>Space</code>, <code>Enter</code>, <code>Escape</code>, <code>Tab</code>, <code>Backspace</code>, <code>Left</code>, <code>Right</code>, <code>Up</code>, <code>Down</code>, <code>LeftShift</code>, <code>RightShift</code>, <code>LeftControl</code>, <code>RightControl</code>, <code>LeftAlt</code>, <code>RightAlt</code>, <code>Insert</code>, <code>Delete</code>, <code>Home</code>, <code>End</code>, <code>PageUp</code>, <code>PageDown</code>, <code>CapsLock</code>, <code>Minus</code>, <code>Equal</code>, <code>Comma</code>, <code>Period</code>, <code>Slash</code>, <code>Backslash</code>, <code>Semicolon</code>, <code>Apostrophe</code>, <code>LeftBracket</code>, <code>RightBracket</code>, <code>Grave</code>, <code>Keypad0</code> to <code>Keypad9</code>, <code>KeypadEnter</code></td>
 </tr>
 <tr>
 <td>Mouse</td>
-<td><code>Mouse:Left</code>, <code>Mouse:Right</code>, <code>Mouse:Middle</code></td>
+<td><code>Mouse:Left</code>, <code>Mouse:Right</code>, <code>Mouse:Middle</code>, <code>Mouse:Button4</code>, <code>Mouse:Button5</code></td>
 </tr>
 <tr>
 <td>Gamepad</td>
-<td><code>Gamepad:A</code>, <code>B</code>, <code>X</code>, <code>Y</code>, <code>LeftBumper</code>, <code>RightBumper</code>, <code>Back</code>, <code>Start</code>, <code>DpadUp</code>, <code>DpadRight</code>, <code>DpadDown</code>, <code>DpadLeft</code></td>
+<td><code>Gamepad:A</code>, <code>B</code>, <code>X</code>, <code>Y</code>, <code>LeftBumper</code>, <code>RightBumper</code>, <code>Back</code>, <code>Start</code>, <code>DpadUp</code>, <code>DpadRight</code>, <code>DpadDown</code>, <code>DpadLeft</code>, <code>LeftThumb</code>, <code>RightThumb</code>, <code>Guide</code></td>
+</tr>
+<tr>
+<td>Sticks and triggers</td>
+<td><code>Gamepad:LeftTrigger</code>, <code>RightTrigger</code>, and one direction of a stick: <code>Gamepad:LeftX+</code> (right), <code>LeftX-</code> (left), <code>LeftY-</code> (up), <code>LeftY+</code> (down), the same for <code>RightX</code> and <code>RightY</code>. They count as pressed past half way</td>
 </tr>
 </tbody>
 </table></div>
@@ -829,12 +879,51 @@ draw_frame:
     if (opx_action_released(&amp;engine-&gt;input, &quot;fire&quot;))  { /* went up this frame */ }
 }
 </code></pre>
-<p>The engine loads <code>input/controls.json</code> at startup and updates action state once per frame, before your update callback runs. If the file is missing the engine prints a notice and no actions are bound, so every query returns <code>false</code>.</p>
-<p>Register your callback once after init:</p>
-<pre><code class="language-c">opxium_engine_set_update_callback(&amp;engine, game_update, &amp;myState);
+<p>The engine loads <code>input/controls.json</code> at startup and updates action state once per frame, before your update callback runs. If the file is missing the engine prints a notice and no actions are bound, so every query returns <code>false</code>. Asking for a name that is not in the file prints a warning once, which catches typing mistakes.</p>
+<p>Hand the function to the engine as <code>.update</code> of <a href="#getting-started-what-a-games-mainc-looks-like"><code>opx_game_run</code></a>.</p>
+<h2 id="input-axes">Axes: sticks and triggers</h2>
+<p>An action is on or off. An <strong>axis</strong> is a number from -1 to 1, so a stick pushed half way can mean walking slowly. Add an <code>axes</code> object next to <code>actions</code>:</p>
+<pre><code class="language-json">{
+  &quot;actions&quot;: { &quot;left&quot;: [&quot;A&quot;, &quot;Left&quot;], &quot;right&quot;: [&quot;D&quot;, &quot;Right&quot;], &quot;up&quot;: &quot;W&quot;, &quot;down&quot;: &quot;S&quot; },
+  &quot;axes&quot;: {
+    &quot;move_x&quot;: [[&quot;Action:left&quot;, &quot;Action:right&quot;], &quot;Gamepad:LeftX&quot;],
+    &quot;move_y&quot;: [[&quot;Action:up&quot;, &quot;Action:down&quot;], &quot;Gamepad:LeftY&quot;],
+    &quot;gas&quot;:    &quot;Gamepad:RightTrigger&quot;
+  },
+  &quot;deadzone&quot;: 0.15
+}
 </code></pre>
-<h2 id="input-not-yet-supported">Not yet supported</h2>
-<p>Analog sticks and triggers, text input, mouse position as an action, runtime rebinding and saving a player's remapped controls. Mouse position is available to UI code through <code>OPXUIInput</code>.</p>
+<p>Each entry is a stick (<code>LeftX</code>, <code>LeftY</code>, <code>RightX</code>, <code>RightY</code>), a trigger (0 to 1), or a pair: the first gives -1, the second 1. A pair can name keys (<code>["A", "D"]</code>) or, better, actions (<code>"Action:left"</code>), which then follow the player's own key choices. Whichever device is pushed furthest wins. Stick movement below <code>deadzone</code> counts as none, because sticks never rest exactly in the middle. Up is negative, as it is on screen. <code>"Gamepad:LeftY-"</code> turns a stick the other way round.</p>
+<pre><code class="language-c">float gas  = opx_axis(&amp;engine-&gt;input, &quot;gas&quot;);
+Vec2  move = opx_axis2(&amp;engine-&gt;input, &quot;move_x&quot;, &quot;move_y&quot;);  // never longer than 1: diagonals are not faster
+</code></pre>
+<p><code>engine-&gt;input.mouse</code> is the pointer position in window pixels and <code>engine-&gt;input.scroll</code> the wheel movement this frame.</p>
+<h2 id="input-rebinding">Letting players change the controls</h2>
+<p>Call <code>opx_input_rebind</code> and the next key, button or stick push becomes the binding. Escape cancels. While it listens, every action reads as idle, so the press does nothing else.</p>
+<pre><code class="language-c">// when &quot;change jump&quot; is clicked: replace its first binding
+opx_input_rebind(&amp;engine-&gt;input, &quot;jump&quot;, 0);
+
+// every frame
+OPXRebindState state = opx_input_rebind_state(&amp;engine-&gt;input);
+if (state == OPX_REBIND_WAITING) { /* show &quot;press a key...&quot; */ }
+if (state == OPX_REBIND_DONE)    opx_input_save_player_map(&amp;engine-&gt;input, &amp;engine-&gt;project);
+
+char name[32];
+opx_input_binding_name(&amp;engine-&gt;input.actions[i].bindings[0], name, sizeof(name));   // &quot;Space&quot;
+</code></pre>
+<p>The player's choices are kept with their <a href="#saves">saves</a>, never in <code>input/controls.json</code>, and the engine loads them at startup. <code>opx_input_reset_player_map</code> goes back to your defaults. <code>opx_input_binding_user</code> tells you whether another action already uses a key. <code>make features</code> has a working controls menu (F1).</p>
+<h2 id="input-text">Typing text</h2>
+<p>For a player name or a chat line, hand the engine an <code>OPXTextField</code>. Typing, Backspace and other alphabets work; actions are idle meanwhile, so typing a "w" does not walk.</p>
+<pre><code class="language-c">static OPXTextField name = {.text = &quot;Player&quot;};
+opx_input_text_begin(&amp;engine-&gt;input, &amp;name);       // when the box is clicked
+
+// later, each frame
+if (name.state == OPX_TEXT_SUBMITTED) { /* Enter: use name.text */ }
+if (name.state == OPX_TEXT_CANCELLED) { /* Escape */ }
+</code></pre>
+<p>Show <code>name.text</code> in your UI. The default font only has English letters, digits and punctuation, so other characters are stored but not drawn.</p>
+<h2 id="input-testing">Testing and replays</h2>
+<p><code>opx_input_update_from</code> takes an <code>OPXRawInput</code> (which keys, buttons and sticks are down) instead of reading the real devices. Use it to test gameplay without a window, play back a recording or drive a demo.</p>
 </section>
 <section class="page narrow" id="renderer-section">
 <h1 id="renderer">Renderer</h1>
@@ -861,7 +950,7 @@ draw_frame:
 </tr>
 <tr>
 <td><code>src/renderer/swapchain.c</code></td>
-<td>Surface format (prefers <code>B8G8R8A8_SRGB</code>), present mode (prefers mailbox, falls back to FIFO), image views</td>
+<td>Surface format (prefers <code>B8G8R8A8_SRGB</code>), present mode (prefers mailbox, falls back to FIFO), image views, and replacing it all when the window is resized</td>
 </tr>
 <tr>
 <td><code>src/renderer/renderer.c</code></td>
@@ -886,22 +975,315 @@ opx_uirender_text(r, x, y, fontSize, &quot;text&quot;, len, red, green, blue, al
 opx_uirender_record(r, commandBuffer, swapchainExtent); // inside a render pass
 </code></pre>
 <h2 id="renderer-limits">Limits</h2>
-<p>The UI renderer has no textures other than the font, no rounded corners and no clipping (Clay scissor commands are ignored). Sprites have no depth buffer; they are sorted on the CPU by layer and depth. The swapchain is not rebuilt when the window is resized yet (see the <a href="roadmap.html">roadmap</a>).</p>
+<p>The UI renderer has no textures other than the font, no rounded corners and no clipping (Clay scissor commands are ignored). Sprites have no depth buffer; they are sorted on the CPU by layer and depth.</p>
+</section>
+<section class="page narrow" id="scenes-section">
+<h1 id="scenes">Assets and levels</h1>
+<p>A level is a <strong>picture of characters</strong> plus a <strong>legend</strong>. This is all it takes to put one on screen:</p>
+<pre><code class="language-c">static const OPXLevel MEADOW = {
+    .mode  = OPX_SCENE_SIDEVIEW_2D,
+    .tiles = &quot;tilesets/tiles_18x18.png&quot;,
+    .zoom  = 3,
+    .rows  = {
+        &quot;..........o.o...&quot;,
+        &quot;.........=====..&quot;,
+        &quot;..P............F&quot;,
+        &quot;########..######&quot;,
+    },
+    .legend = {
+        {'#', .tile = 4, .top = 22, .flags = OPX_TILE_BLOCKED},  // dirt, grass on top
+        {'=', .tile = 49,           .flags = OPX_TILE_ONEWAY},    // jump up through it
+        {'o', .spawn = &quot;coin&quot;, .value = 10},
+        {'P', .spawn = &quot;player&quot;},
+        {'F', .spawn = &quot;flag&quot;},
+    },
+};
+
+static bool game_start(OpxiumEngine* engine, void* userData) {
+    opx_scene_register(engine, &quot;player&quot;, spawn_player, userData);   // your function
+    opx_scene_register(engine, &quot;coin&quot;,   spawn_coin,   userData);
+    opx_scene_register(engine, &quot;flag&quot;,   spawn_flag,   userData);
+    opx_level_register(engine, &quot;meadow&quot;, &amp;MEADOW, userData);
+    opx_scene_change(engine, &quot;meadow&quot;);
+    return true;
+}
+</code></pre>
+<h2 id="scenes-together">How it is put together</h2>
+<ol>
+<li><code>opx_level_register</code> gives the level a name. Nothing is loaded yet.</li>
+<li><code>opx_scene_change</code> asks for it. At the start of the next frame the engine loads the tiles and cuts them into frames.</li>
+<li>It reads the picture. Every character is looked up in the legend and becomes a tile in a <a href="#world-tilemap">tilemap</a>, an entity to create, or both. <code>.</code> and space are empty.</li>
+<li>If the level has a <code>.build</code> function, it runs now and can change anything.</li>
+<li>The engine calls your spawner once for every entity.</li>
+<li>From then on the engine draws the tiles every frame, before your <code>.draw</code> function. The level's map is <code>engine-&gt;scene.map</code>: collision, raycasts and pathfinding all use it.</li>
+</ol>
+<p>A character that is not in the legend is reported with its row and column, and the rest of the level still loads.</p>
+<h2 id="levels">Levels in C</h2>
+<p>Header: <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/level.h">level.h</a>. The level is not copied, so make it <code>static</code>.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Field</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>mode</code></td><td><code>OPX_SCENE_SIDEVIEW_2D</code> or <code>OPX_SCENE_TOPDOWN_25D</code>. Sets the camera. Your game picks the matching <a href="#gravity">gravity API</a></td></tr>
+<tr><td><code>tiles</code></td><td>A picture under <code>assets/</code>. Its name can say how it is cut (<code>tiles_18x18.png</code>); otherwise set <code>tileW</code>, <code>tileH</code> and <code>tileSpacing</code></td></tr>
+<tr><td><code>pixels</code></td><td>Tiles <a href="#art-pixels">typed in C</a>, instead of a picture</td></tr>
+<tr><td><code>rows</code></td><td>The map, typed here</td></tr>
+<tr><td><code>file</code></td><td>...or in a text file under <code>scenes/</code>, which the game reads again when you save it</td></tr>
+<tr><td><code>width</code>, <code>height</code></td><td>...or just a size, for <code>build</code> to fill in</td></tr>
+<tr><td><code>legend</code></td><td>What each character means</td></tr>
+<tr><td><code>build</code></td><td>Your function, called after the map is read and before anything is spawned</td></tr>
+<tr><td><code>zoom</code>, <code>heightScale</code></td><td>Camera zoom, and how many pixels one height level is</td></tr>
+<tr><td><code>background</code>, <code>music</code></td><td>Sky colour (RGB) and a song under <code>audio/</code>, looping</td></tr>
+</tbody>
+</table></div>
+<h3 id="levels-legend">The legend</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Field</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>symbol</code></td><td>The character, first in the braces: <code>{'#', ...}</code></td></tr>
+<tr><td><code>tile</code></td><td>Frame number in the tiles picture. <code>make art FILE=... CELL=18x18</code> writes a copy with the numbers on it</td></tr>
+<tr><td><code>top</code></td><td>Another frame, used where there is open space above: grass on top of dirt</td></tr>
+<tr><td><code>flags</code></td><td><code>OPX_TILE_BLOCKED</code>, <code>ONEWAY</code>, <code>HAZARD</code>, slopes and ladders. See <a href="#world-tilemap">Tilemap</a></td></tr>
+<tr><td><code>height</code></td><td>Height level, for 2.5D maps</td></tr>
+<tr><td><code>spawn</code></td><td>The type of thing to create here. See <a href="#scenes-spawners">Spawners</a></td></tr>
+<tr><td><code>value</code></td><td>A number for the spawner: what a coin is worth, how fast an enemy is</td></tr>
+<tr><td><code>on</code></td><td>The symbol of the tile that lies under this one: <code>{'o', .spawn = "coin", .on = 'g'}</code></td></tr>
+<tr><td><code>frames</code>, <code>fps</code></td><td>An animated tile: this many frames, starting at <code>tile</code></td></tr>
+<tr><td><code>shader</code></td><td>Draws the tile with one of your <a href="#shaders">shaders</a>, for example <code>"water.frag"</code></td></tr>
+</tbody>
+</table></div>
+<h3 id="levels-file">The map in a text file</h3>
+<p>Set <code>.file = "meadow.txt"</code> instead of <code>.rows</code> and put the same picture in <code>scenes/meadow.txt</code>. Then you can change the level while the game runs: save the file and the level starts again.</p>
+<h3 id="levels-build">Levels made by code</h3>
+<p>Leave out the picture, give a size, and fill the map in <code>.build</code>:</p>
+<pre><code class="language-c">static void build_cave(OPXScene* scene, void* userData) {
+    (void)userData;
+    OPXCaveParams cave = opx_cave_default_params();
+    opx_cave_generate(&amp;scene-&gt;map, &amp;cave);
+    opx_scene_add(scene, &quot;player&quot;, 5, 5);   // a type, and the tile it is on
+}
+
+static const OPXLevel CAVE = {
+    .tiles = &quot;tilesets/tiles_18x18.png&quot;, .width = 64, .height = 64, .build = build_cave,
+};
+</code></pre>
+<p><code>.build</code> is also the place to clear what your game remembers from the last level, such as its list of coins: it runs before anything new is spawned. The <a href="#world-generators">generators</a> are in World.</p>
+<h2 id="scenes-spawners">Spawners</h2>
+<p>A level only names the things in it. Your game says what each one means by registering a spawner, a function the engine calls once for every entity of that type:</p>
+<pre><code class="language-c">static void spawn_coin(const OPXSpawnContext* ctx) {
+    Game* game = ctx-&gt;userData;                        // what you gave opx_scene_register
+    Coin* coin = &amp;game-&gt;coins[game-&gt;coinCount++];
+    coin-&gt;position = ctx-&gt;entity-&gt;position;            // the centre of the tile
+    coin-&gt;worth    = (int)ctx-&gt;entity-&gt;value;          // .value in the legend
+}
+</code></pre>
+<p>Using the <a href="#ecs">ECS</a>? Create the entity in <code>ctx-&gt;world</code>; the engine destroys it again when the level ends. A type with no spawner prints a warning and is skipped.</p>
+<h2 id="scenes-changing">Changing levels</h2>
+<pre><code class="language-c">opx_scene_change(engine, &quot;tower&quot;);   // go to another level
+opx_scene_restart(engine);           // start this one again
+</code></pre>
+<p>The change happens at the start of the next frame, never in the middle of a system, so it is safe to call from update code. The new level loads first; if it fails the old one stays. <code>engine-&gt;sceneLoaded</code> says whether there is a level yet.</p>
+<h2 id="scenes-live">See changes while the game runs</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>You save</th><th>What happens</th></tr></thead>
+<tbody>
+<tr><td>C code</td><td><code>make live</code> builds it and starts the game again. If it does not build, you see the error and the running game stays</td></tr>
+<tr><td>Art, a PNG, a shader</td><td>The game reads it again within half a second, and nothing else changes. If the file is broken, the old one stays</td></tr>
+<tr><td>A level's text file</td><td>The level starts again with the new map</td></tr>
+</tbody>
+</table></div>
+<p>The last two work in any running game. Set <code>"hotReload": false</code> in <code>config/game.json</code> to turn them off, for example in a game you hand out.</p>
+<h2 id="scenes-assets">Asset manager</h2>
+<p><a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/assets.h">assets.h</a> loads files from the standard folders and remembers them, so asking twice for the same file does not load it twice. Paths are relative to the folder and may not contain <code>..</code>.</p>
+<pre><code class="language-c">OPXArt*          hero = opx_assets_art(engine, &quot;sprites/hero.aseprite&quot;);   // assets/
+OPXShaderHandle  glow = opx_assets_shader(engine, &quot;glow.frag&quot;);            // assets/shaders/
+OPXTextureHandle sky  = opx_assets_texture(engine, &quot;sprites/sky.png&quot;);     // assets/, just a picture
+OPXSoundHandle   coin = opx_assets_sound(engine, &quot;sfx/coin.ogg&quot;);          // audio/, decoded up front
+OPXSoundHandle   song = opx_assets_music(engine, &quot;music/theme.ogg&quot;);       // audio/, streamed
+</code></pre>
+<p>If something cannot be loaded, the terminal says why and lists the files that are in that folder. Art then shows as a pink square and shaders as the plain picture, so the game keeps running. Sounds can be WAV, MP3, FLAC or OGG. Everything is released at shutdown.</p>
+<h2 id="scenes-files">Scene files</h2>
+<p>A level can also be a JSON file, <code>scenes/&lt;name&gt;.json</code>. That is useful when another program writes your levels. <code>opx_scene_change</code> looks for a registered level first and then for a file.</p>
+<pre><code class="language-json">{
+  &quot;mode&quot;: &quot;topdown25d&quot;,
+  &quot;tilemap&quot;: &quot;tilemaps/island.json&quot;,
+  &quot;tileset&quot;: { &quot;texture&quot;: &quot;tilesets/tiles.png&quot;, &quot;tileW&quot;: 18, &quot;tileH&quot;: 18, &quot;spacing&quot;: 0 },
+  &quot;camera&quot;: { &quot;zoom&quot;: 3, &quot;heightScale&quot;: 9 },
+  &quot;music&quot;: &quot;music/island.ogg&quot;,
+  &quot;background&quot;: [35, 56, 84],
+  &quot;entities&quot;: [
+    { &quot;type&quot;: &quot;player&quot;, &quot;tile&quot;: [18, 14] },
+    { &quot;type&quot;: &quot;coin&quot;,   &quot;tile&quot;: [11, 13], &quot;props&quot;: { &quot;value&quot;: 10 } }
+  ]
+}
+</code></pre>
+<div class="table-wrap"><table>
+<thead><tr><th>Key</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>mode</code></td><td><code>topdown25d</code> (default) or <code>sideview2d</code>. Sets the camera projection. Your game picks the matching <a href="#gravity">gravity API</a>.</td></tr>
+<tr><td><code>tilemap</code></td><td>Required. A <a href="#world-tilemap">tilemap</a> file under <code>assets/</code>.</td></tr>
+<tr><td><code>tileset</code></td><td>Optional. Picture and frame size used to draw the map.</td></tr>
+<tr><td><code>camera</code></td><td>Optional <code>zoom</code> and <code>heightScale</code>.</td></tr>
+<tr><td><code>music</code></td><td>Optional. Streams from <code>audio/</code>, looping, and stops when the scene changes.</td></tr>
+<tr><td><code>background</code></td><td>Optional sky colour, RGB 0 to 255.</td></tr>
+<tr><td><code>entities</code></td><td>What to create: a <code>type</code> name, a <code>tile</code> [x, y], an optional <code>z</code> (default: the tile's height) and optional <code>props</code>.</td></tr>
+</tbody>
+</table></div>
+<p>A bad file prints what is wrong and the scene does not load. A spawner reads the <code>props</code> with <code>opx_entity_prop_number(ctx-&gt;entity, "value", 1)</code> and <code>opx_entity_prop_string</code>; <code>"value"</code> is also in <code>ctx-&gt;entity-&gt;value</code>.</p>
+</section>
+<section class="page narrow" id="art-section">
+<h1 id="art">Art and animation</h1>
+<p>Put your art in <code>assets/sprites/</code>, the way your drawing program saves it. The engine reads the frames, how long each one is shown, and the named animations, called <strong>clips</strong>. Headers: <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/art.h">art.h</a> and <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/assets.h">assets.h</a>.</p>
+<pre><code class="language-c">// once, in .start
+game-&gt;heroArt = opx_assets_art(engine, &quot;sprites/hero.aseprite&quot;);
+
+// every frame, in .update
+opx_art_play(&amp;game-&gt;heroAnim, game-&gt;heroArt, moving ? &quot;walk&quot; : &quot;idle&quot;);
+opx_art_update(&amp;game-&gt;heroAnim, dt);
+
+// every frame, in .draw: standing at this point in the world
+opx_art_draw(engine, &amp;game-&gt;heroAnim, vec3(x, y, 0), facingLeft);
+</code></pre>
+<p><code>heroAnim</code> is an <code>OPXArtPlayer</code> in your <code>Game</code> struct: one thing playing an animation. Ten enemies can share one <code>OPXArt</code> and each have their own player. <code>opx_art_play</code> does nothing if that clip is already playing, so call it every frame.</p>
+<h2 id="art-formats">What it can read</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>File</th><th>How it becomes frames and clips</th></tr></thead>
+<tbody>
+<tr><td><code>hero.aseprite</code>, <code>.ase</code></td><td>Aseprite's own file. Frames, timings, visible layers; <strong>tags become clips</strong>, with their direction. No export step</td></tr>
+<tr><td><code>hero.gif</code></td><td>Every frame, with its timing</td></tr>
+<tr><td><code>hero.piskel</code></td><td>A <a href="https://www.piskelapp.com">Piskel</a> project: frames, layers and its speed</td></tr>
+<tr><td><code>hero.png</code> + <code>hero.json</code></td><td>Aseprite's &ldquo;Export Sprite Sheet&rdquo; or TexturePacker, with trimmed frames. Frames called <code>walk_0</code>, <code>walk_1</code> become the clip <code>walk</code></td></tr>
+<tr><td><code>run_strip8.png</code></td><td>8 frames side by side</td></tr>
+<tr><td><code>tiles_16x16.png</code></td><td>A grid of 16 x 16 frames. <code>Run (32x32).png</code> works too</td></tr>
+<tr><td><code>hero/</code> (a folder)</td><td><code>run_1.png</code>, <code>run_2.png</code>, ... become the clip <code>run</code>. Or one sheet per clip: <code>Idle.png</code>, <code>Run.png</code></td></tr>
+<tr><td><code>hero.png</code></td><td>One picture</td></tr>
+<tr><td>Text in your C code</td><td>See <a href="#art-pixels">below</a></td></tr>
+</tbody>
+</table></div>
+<p>Not read: Aseprite tilemap layers (skipped, with a message), Aseprite blend modes other than Normal (drawn as Normal, with a message) and TexturePacker's rotated frames (turn off &ldquo;Allow rotation&rdquo;). Photoshop files need exporting to PNG.</p>
+<h2 id="art-look">See what is in a file</h2>
+<pre><code class="language-bash">make art FILE=assets/sprites/hero.aseprite
+make art FILE=assets/tilesets/tiles.png CELL=18x18
+</code></pre>
+<p>This prints the frame size and the clips, and writes <code>build/art.png</code>: every frame with its number on it. Those are the numbers for a level's <a href="#levels-legend">legend</a>. It works from your game's folder and from the engine folder.</p>
+<h2 id="art-sheets">Sheets that do not say how they are cut</h2>
+<p>Many free sheets are a plain PNG. Give the frame size, then name the clips yourself:</p>
+<pre><code class="language-c">game-&gt;heroArt = opx_assets_sheet(engine, &quot;sprites/characters.png&quot;, 24, 24, 0);
+opx_art_clip(game-&gt;heroArt, &quot;idle&quot;, 9, 1, 0);   // name, first frame, how many, fps
+opx_art_clip(game-&gt;heroArt, &quot;walk&quot;, 9, 2, 8);   // fps 0 = the file's own timing
+</code></pre>
+<p>The last number of <code>opx_assets_sheet</code> is the gap in pixels between frames. Kenney's <code>tilemap.png</code> sheets use 1; the <code>tilemap_packed.png</code> ones use 0. Renaming the file to <code>characters_24x24.png</code> does the same without code.</p>
+<h2 id="art-pixels">Pictures typed in C</h2>
+<p>No drawing program needed: every character is a pixel and <code>.</code> is see-through. The rows of an animation go under each other, with <code>.frameH</code> saying how tall one frame is.</p>
+<pre><code class="language-c">static const OPXPixelArt COIN = {
+    .frameH = 4,
+    .fps    = 6,
+    .rows = {
+        &quot;.oo.&quot;,   // frame 0
+        &quot;oOOo&quot;,
+        &quot;oOOo&quot;,
+        &quot;.oo.&quot;,
+
+        &quot;.oo.&quot;,   // frame 1: turned sideways
+        &quot;.oO.&quot;,
+        &quot;.oO.&quot;,
+        &quot;.oo.&quot;,
+    },
+    .colors = { {'o', 0xB8860B}, {'O', 0xFFD700} },   // 0xRRGGBB
+    .clips  = { {&quot;spin&quot;, 0, 2} },                     // optional
+};
+
+game-&gt;coinArt = opx_assets_pixels(engine, &quot;coin&quot;, &amp;COIN);
+</code></pre>
+<p>Tiles work the same way: set <code>.pixels = &amp;TILES</code> in a <a href="#levels">level</a>. <code>examples/tiny</code> has all its art in C.</p>
+<h2 id="art-playing">More about playing</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Call</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>opx_art_play(&amp;p, art, "walk")</code></td><td>Plays a clip round and round. <code>NULL</code> plays every frame. Upper and lower case are the same</td></tr>
+<tr><td><code>opx_art_play_once(&amp;p, art, "die")</code></td><td>Stops on the last frame and sets <code>p.finished</code></td></tr>
+<tr><td><code>opx_art_restart(&amp;p)</code></td><td>Back to the first frame</td></tr>
+<tr><td><code>opx_art_frame(&amp;p)</code></td><td>Which frame is showing</td></tr>
+<tr><td><code>opx_art_sprite(&amp;p, x, y, scale)</code></td><td>A sprite at a point of the screen, for menus and the score</td></tr>
+<tr><td><code>opx_art_world_sprite(engine, &amp;p, feet)</code></td><td>What <code>opx_art_draw</code> draws, to change first: a tint, a layer, a <a href="#shaders">shader</a></td></tr>
+</tbody>
+</table></div>
+<p>Asking for a clip that is not there plays every frame and prints the names that are.</p>
+</section>
+<section class="page narrow" id="shaders-section">
+<h1 id="shaders">Shaders</h1>
+<p>A fragment shader is a small program the GPU runs once for every pixel of a sprite, to decide its colour. With one you can make a hit enemy flash white, water move, or a selected unit get an outline.</p>
+<h2 id="shaders-first">Your first one</h2>
+<p>Create <code>assets/shaders/flash.frag</code>. The language is GLSL, which looks like C:</p>
+<pre><code class="language-glsl">#version 450
+#include &quot;opxium.glsl&quot;
+
+void main() {
+    vec4 pixel = opx_pixel(uv);                                // the sprite's own colour here
+    pixel.rgb  = mix(pixel.rgb, vec3(1.0), opx_params.x);      // towards white: 0 = not at all, 1 = fully
+    color = pixel * tint;
+}
+</code></pre>
+<p>Then use it:</p>
+<pre><code class="language-c">game-&gt;flash = opx_assets_shader(engine, &quot;flash.frag&quot;);         // once, in .start
+
+OPXSpriteDraw sprite = opx_art_world_sprite(engine, &amp;enemy-&gt;anim, enemy-&gt;feet);   // in .draw
+sprite.shader    = game-&gt;flash;
+sprite.params[0] = enemy-&gt;hurt;                                // becomes opx_params.x
+opx_sprite_draw(&amp;engine-&gt;sprites, &amp;sprite);
+</code></pre>
+<p><code>make</code> compiles every <code>.frag</code> file in that folder. With <code>make live</code> running, save the shader and the game shows it; if it has a mistake, the terminal says which line and the old one stays.</p>
+<h2 id="shaders-tiles">On tiles</h2>
+<p>Put the name in the level's <a href="#levels-legend">legend</a>. No other code is needed:</p>
+<pre><code class="language-c">{'~', .tile = 4, .flags = OPX_TILE_HAZARD, .shader = &quot;water.frag&quot;},
+</code></pre>
+<h2 id="shaders-names">What a shader can use</h2>
+<p>All of it comes from <a href="https://github.com/gbudjeakp/Opxium/blob/main/shaders/include/opxium.glsl">opxium.glsl</a>.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Name</th><th>What it is</th></tr></thead>
+<tbody>
+<tr><td><code>color</code></td><td>Set this: the colour of the pixel, red, green, blue and alpha, 0 to 1</td></tr>
+<tr><td><code>opx_pixel(at)</code></td><td>The sprite's colour at a place in the texture. See-through outside its own frame</td></tr>
+<tr><td><code>uv</code></td><td>This pixel's place in the texture</td></tr>
+<tr><td><code>opx_step()</code></td><td>The distance to the next pixel: <code>opx_pixel(uv + opx_step() * vec2(1, 0))</code> is the one to the right. For outlines</td></tr>
+<tr><td><code>opx_place()</code></td><td>This pixel's place in the sprite: (0, 0) is its top left corner, (1, 1) its bottom right</td></tr>
+<tr><td><code>tint</code></td><td><code>sprite.color</code></td></tr>
+<tr><td><code>opx_params</code></td><td>The four numbers in <code>sprite.params</code>: <code>x</code>, <code>y</code>, <code>z</code>, <code>w</code></td></tr>
+<tr><td><code>opx_time</code></td><td>Seconds since the game started</td></tr>
+<tr><td><code>opx_screen</code></td><td>The size of the window</td></tr>
+<tr><td><code>gl_FragCoord.xy</code></td><td>Where on the screen this pixel is (part of GLSL). Use it for patterns that should join up between tiles</td></tr>
+</tbody>
+</table></div>
+<h3 id="shaders-outline">An outline</h3>
+<pre><code class="language-glsl">#version 450
+#include &quot;opxium.glsl&quot;
+
+void main() {
+    vec4 pixel = opx_pixel(uv);
+    vec2 s = opx_step();
+    float beside = max(max(opx_pixel(uv + vec2(s.x, 0)).a, opx_pixel(uv - vec2(s.x, 0)).a),
+                       max(opx_pixel(uv + vec2(0, s.y)).a, opx_pixel(uv - vec2(0, s.y)).a));
+    color = pixel.a &gt; 0.0 ? pixel * tint : vec4(1.0, 1.0, 1.0, beside);   // white where a neighbour is solid
+}
+</code></pre>
+<p>A shader only colours the sprite's own rectangle, so leave an empty pixel around the art for the outline to appear in.</p>
+<h2 id="shaders-limits">Good to know</h2>
+<ul>
+<li>Sprites with the same texture, shader and <code>params</code> are drawn together. Different <code>params</code> for every one of a thousand sprites costs a thousand draws; use the tint (<code>sprite.color</code>) for what can be a colour.</li>
+<li>Shaders apply to sprites and tiles, not to the UI or the whole screen.</li>
+</ul>
 </section>
 <section class="page narrow" id="sprites-section">
 <h1 id="sprites">Sprites and camera</h1>
-<p>Sprites are textured rectangles drawn before the UI. The pieces: <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/sprite_renderer.h">sprite_renderer.h</a> (textures and drawing), <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/sprite.h">sprite.h</a> (sprite sheets and animation, pure maths), <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/camera.h">camera.h</a> and <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/tilemap_draw.h">tilemap_draw.h</a>. The engine owns a renderer (<code>engine-&gt;sprites</code>) and a camera (<code>engine-&gt;camera</code>).</p>
+<p>Sprites are textured rectangles drawn before the UI. The pieces: <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/sprite_renderer.h">sprite_renderer.h</a> (textures and drawing), <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/sprite.h">sprite.h</a> (cutting sheets into frames), <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/camera.h">camera.h</a> and <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/tilemap_draw.h">tilemap_draw.h</a>. The engine owns a renderer (<code>engine-&gt;sprites</code>) and a camera (<code>engine-&gt;camera</code>).</p>
 <h2 id="sprites-drawing">Drawing</h2>
-<p>Register a draw callback. It runs every frame after your update code, and anything you queue in it is drawn that frame.</p>
+<p>Draw from your <code>.draw</code> function. It runs every frame after your update code, and anything you queue in it is drawn that frame. For a character or an object, use <a href="#art">art</a>:</p>
 <pre><code class="language-c">static void game_draw(OpxiumEngine* engine, float dt, void* userData) {
     Game* game = userData;
-    OPXSpriteDraw hero = opx_sprite_frame(game-&gt;characters, &amp;game-&gt;sheet, 9, 640, 360, 4.0f);
-    opx_sprite_draw(&amp;engine-&gt;sprites, &amp;hero);
+    opx_art_draw(engine, &amp;game-&gt;heroAnim, vec3(game-&gt;hero.x, game-&gt;hero.y, 0), game-&gt;facingLeft);
 }
-
-opxium_engine_set_draw_callback(&amp;engine, game_draw, &amp;game);
 </code></pre>
-<p><code>opx_sprite(texture, x, y)</code> shows a whole texture and <code>opx_sprite_frame(texture, sheet, frame, x, y, scale)</code> shows one frame of a sheet. Both give you an <code>OPXSpriteDraw</code> you can change before drawing it:</p>
+<p>The rest of this page is what that is made of, for when you want more control. <code>opx_art_world_sprite</code> gives you the same sprite to change before you draw it with <code>opx_sprite_draw(&amp;engine-&gt;sprites, &amp;sprite)</code>.</p>
+<p><code>opx_sprite(texture, x, y)</code> shows a whole texture at its own size and <code>opx_sprite_frame(texture, &amp;sheet, frame, x, y, scale)</code> shows one frame of a sheet. All of them give you an <code>OPXSpriteDraw</code> you can change before drawing it:</p>
 <div class="table-wrap"><table>
 <thead><tr><th>Field</th><th>Meaning</th></tr></thead>
 <tbody>
@@ -911,27 +1293,20 @@ opxium_engine_set_draw_callback(&amp;engine, game_draw, &amp;game);
 <tr><td><code>flipX</code>, <code>flipY</code>, <code>rotation</code></td><td>Mirroring and rotation (radians, around the pivot)</td></tr>
 <tr><td><code>color</code></td><td>Tint, RGBA 0 to 255. 255 leaves the picture unchanged</td></tr>
 <tr><td><code>layer</code>, <code>depth</code></td><td>Draw order. See below</td></tr>
+<tr><td><code>shader</code>, <code>params</code></td><td>Your own <a href="#shaders">shader</a> and four numbers for it</td></tr>
 </tbody>
 </table></div>
 <p><code>opx_sprites_rect(r, x, y, w, h, red, green, blue, alpha, layer, depth)</code> queues a solid rectangle, useful for shadows, health bars and debugging.</p>
 <h3 id="sprites-order">Draw order</h3>
 <p>Sprites are sorted by <code>layer</code> (<code>OPX_LAYER_GROUND</code>, <code>OPX_LAYER_OBJECTS</code>, <code>OPX_LAYER_OVERLAY</code>), then by <code>depth</code> (smaller first, so it ends up behind), then by the order you submitted them. Use <code>opx_camera_depth(cam, worldPosition)</code> as the depth of anything standing in the world: things lower on screen are in front.</p>
 <h2 id="sprites-textures">Textures</h2>
-<p>PNG files only. Load them with <a href="#scenes">the asset manager</a> (<code>opx_assets_texture(engine, "sprites/hero.png")</code>), which caches by path. <code>opx_texture_load(r, path)</code> and <code>opx_texture_create(r, w, h, rgba)</code> are the lower-level calls; the second makes a texture from pixels in memory. Filtering is nearest-neighbour, so pixel art stays sharp. Limits: 256 textures, 16,384 sprites per frame.</p>
+<p><code>opx_assets_texture(engine, "sprites/sky.png")</code> loads a PNG as it is, without frames. For anything animated or cut into pieces, use <a href="#art">art</a>. <code>opx_texture_create(r, w, h, rgba)</code> makes a texture from pixels in memory. Filtering is nearest-neighbour, so pixel art stays sharp. Limits: 256 textures, 16,384 sprites per frame.</p>
 <h2 id="sprites-sheets">Sprite sheets</h2>
 <p>A sheet is a texture cut into a grid of equal frames, numbered left to right then top to bottom from 0.</p>
 <pre><code class="language-c">OPXSpriteSheet sheet = opx_sheet_make(textureW, textureH, 24, 24, 0);  // 24 px frames, no gaps
 OPXRect r = opx_sheet_frame(&amp;sheet, 9);                                // pixels of frame 9
 </code></pre>
 <p>The last argument is the gap in pixels between frames. Kenney's <code>tilemap.png</code> sheets use 1; the <code>tilemap_packed.png</code> ones use 0.</p>
-<h2 id="sprites-animation">Animation</h2>
-<p>A clip is a run of consecutive frames. An animator plays one clip.</p>
-<pre><code class="language-c">OPXAnimator anim = {0};
-opx_anim_play(&amp;anim, opx_anim_clip(9, 2, 8.0f, true));  // frames 9 and 10, 8 per second, looping
-opx_anim_update(&amp;anim, dt);                             // every frame
-int frame = opx_anim_frame(&amp;anim);                      // which sheet frame to draw now
-</code></pre>
-<p><code>opx_anim_play</code> does nothing if that clip is already playing, so you can call it every frame (&ldquo;play walk while a key is held&rdquo;). A non-looping clip holds its last frame and sets <code>anim.finished</code>.</p>
 <h2 id="sprites-camera">Camera</h2>
 <p>The camera turns world positions into screen positions. World X and Y lie on the ground and Y grows down the map, like tilemap rows. Z is height in tile height levels. The engine keeps <code>viewW</code> and <code>viewH</code> up to date.</p>
 <div class="table-wrap"><table>
@@ -947,11 +1322,11 @@ Vec2 world  = opx_camera_screen_to_world(&amp;engine-&gt;camera, mouse, 0);   //
 opx_camera_follow(&amp;engine-&gt;camera, target, dt, 8.0f);                  // ease towards a point
 opx_camera_clamp(&amp;engine-&gt;camera, vec2(0, 0), mapSizeInWorldUnits);    // never show past the edge
 </code></pre>
-<p>When a <a href="#scenes">scene</a> loads it sets the projection, zoom and <code>tileSize</code> for you.</p>
+<p>When a <a href="#scenes">level</a> loads it sets the projection, zoom and <code>tileSize</code> for you.</p>
 <h2 id="sprites-tilemaps">Drawing tilemaps</h2>
-<p>The engine draws the current scene's tilemap before your draw callback. To draw a map yourself, call <code>opx_tilemap_draw(&amp;engine-&gt;sprites, &amp;map, &amp;tileset, &amp;engine-&gt;camera, NULL)</code>. A tile's <code>id</code> is its frame number in the tileset sheet; <code>OPX_TILE_NONE</code> draws nothing. In <code>TOPDOWN_25D</code> raised tiles are lifted and the cliff face under them is drawn with darker copies of the tile, and higher ground is shaded slightly lighter. Pass an <code>OPXTileDrawOptions</code> (<code>opx_tile_draw_options()</code> gives the defaults) to change shades or draw on the objects layer so tall tiles can hide things behind them.</p>
+<p>The engine draws the current level's tilemap before your draw callback. To draw a map yourself, call <code>opx_tilemap_draw(&amp;engine-&gt;sprites, &amp;map, &amp;tileset, &amp;engine-&gt;camera, NULL)</code>. A tile's <code>id</code> is its frame number in the tileset sheet; <code>OPX_TILE_NONE</code> draws nothing. In <code>TOPDOWN_25D</code> raised tiles are lifted and the cliff face under them is drawn with darker copies of the tile, and higher ground is shaded slightly lighter. Pass an <code>OPXTileDrawOptions</code> (<code>opx_tile_draw_options()</code> gives the defaults) to change shades or draw on the objects layer so tall tiles can hide things behind them.</p>
 <h2 id="sprites-screenshots">Screenshots</h2>
-<p>Set <code>OPXIUM_SCREENSHOT=out.png</code> and the engine saves frame 30 (change it with <code>OPXIUM_SCREENSHOT_FRAME</code>) and quits. It is how the images on this site were made, and a handy smoke test.</p>
+<p>Set <code>OPXIUM_SCREENSHOT=out.png</code> and the engine saves frame 30 (change it with <code>OPXIUM_SCREENSHOT_FRAME</code>) and quits. It is how the images on this site were made, and a quick way to check that a game still starts.</p>
 </section>
 <section class="page narrow" id="ui-section">
 <h1 id="ui">UI</h1>
@@ -965,9 +1340,7 @@ opx_camera_clamp(&amp;engine-&gt;camera, vec2(0, 0), mapSizeInWorldUnits);    //
 <li><code>src/ui/ui.c</code>: an older custom immediate-mode UI. It is compiled but no longer used by the engine.</li>
 </ul>
 <h2 id="ui-per-frame-flow">Per-frame flow</h2>
-<p>Register one UI callback after init:</p>
-<pre><code class="language-c">opxium_engine_set_ui_callback(&amp;engine, hud_draw, &amp;myState);
-</code></pre>
+<p>Hand your UI function to the engine as <code>.ui</code> of <a href="#getting-started-what-a-games-mainc-looks-like"><code>opx_game_run</code></a>.</p>
 <p>Each frame the engine does:</p>
 <ol>
 <li>Sets Clay's layout size and pointer state and calls <code>Clay_BeginLayout</code>.</li>
@@ -1030,66 +1403,36 @@ opx_audio_set_master_volume(audio, 0.7f);
 <p><code>opx_sound_set_position</code> sets a 3D position but there is no listener update yet, so spatialization is not meaningful until a camera drives the listener.</p>
 </div>
 </section>
-<section class="page narrow" id="scenes-section">
-<h1 id="scenes">Assets and scenes</h1>
-<h2 id="scenes-assets">Asset manager</h2>
-<p><a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/assets.h">assets.h</a> loads files from the standard folders and remembers them, so asking twice for the same file gives the same handle. Paths are relative to the folder and may not contain <code>..</code>.</p>
-<pre><code class="language-c">OPXTextureHandle hero = opx_assets_texture(engine, &quot;sprites/characters.png&quot;);   // assets/
-OPXSoundHandle   coin = opx_assets_sound(engine, &quot;sfx/coin.ogg&quot;);                // audio/, decoded up front
-OPXSoundHandle   song = opx_assets_music(engine, &quot;music/theme.ogg&quot;);             // audio/, streamed
-
-OPXTileset tiles;
-opx_assets_tileset(engine, &quot;tilesets/tiles.png&quot;, 18, 18, 0, &amp;tiles);          // picture + frame grid
-</code></pre>
-<p>Failures print the reason and return <code>OPX_INVALID_TEXTURE</code> / <code>OPX_INVALID_SOUND</code> (or <code>false</code>). Sounds can be WAV, MP3, FLAC or OGG. Everything is released at shutdown.</p>
-<h2 id="scenes-files">Scene files</h2>
-<p>A scene is one level, in <code>scenes/&lt;name&gt;.json</code>:</p>
-<pre><code class="language-json">{
-  &quot;mode&quot;: &quot;topdown25d&quot;,
-  &quot;tilemap&quot;: &quot;tilemaps/island.json&quot;,
-  &quot;tileset&quot;: { &quot;texture&quot;: &quot;tilesets/tiles.png&quot;, &quot;tileW&quot;: 18, &quot;tileH&quot;: 18, &quot;spacing&quot;: 0 },
-  &quot;camera&quot;: { &quot;zoom&quot;: 3, &quot;heightScale&quot;: 9 },
-  &quot;music&quot;: &quot;music/island.ogg&quot;,
-  &quot;background&quot;: [35, 56, 84],
-  &quot;entities&quot;: [
-    { &quot;type&quot;: &quot;player&quot;, &quot;tile&quot;: [18, 14] },
-    { &quot;type&quot;: &quot;coin&quot;,   &quot;tile&quot;: [11, 13], &quot;props&quot;: { &quot;value&quot;: 10 } }
-  ]
-}
-</code></pre>
-<div class="table-wrap"><table>
-<thead><tr><th>Key</th><th>Meaning</th></tr></thead>
-<tbody>
-<tr><td><code>mode</code></td><td><code>topdown25d</code> (default) or <code>sideview2d</code>. Sets the camera projection. Your game picks the matching <a href="#gravity">gravity API</a>.</td></tr>
-<tr><td><code>tilemap</code></td><td>Required. A <a href="#world-tilemap">tilemap</a> file under <code>assets/</code>.</td></tr>
-<tr><td><code>tileset</code></td><td>Optional. Picture and frame size used to draw the map.</td></tr>
-<tr><td><code>camera</code></td><td>Optional <code>zoom</code> and <code>heightScale</code>.</td></tr>
-<tr><td><code>music</code></td><td>Optional. Streams from <code>audio/</code>, looping, and stops when the scene changes.</td></tr>
-<tr><td><code>background</code></td><td>Optional sky colour, RGB 0 to 255.</td></tr>
-<tr><td><code>entities</code></td><td>What to create: a <code>type</code> name, a <code>tile</code> [x, y], an optional <code>z</code> (default: the tile's height) and optional <code>props</code>.</td></tr>
-</tbody>
-</table></div>
-<p>A bad file prints what is wrong and the scene does not load.</p>
-<h2 id="scenes-spawners">Spawners</h2>
-<p>The scene file only names entity types. Your game says what each one means by registering a spawner, a function the engine calls once for every entity of that type:</p>
-<pre><code class="language-c">static void spawn_coin(const OPXSpawnContext* ctx) {
-    OPXEntity e = opx_entity_create(ctx-&gt;world);
-    Transform* t = opx_component_add(ctx-&gt;world, e, cTransform);
-    t-&gt;position = ctx-&gt;entity-&gt;position;                         // centre of the tile
-    double value = opx_entity_prop_number(ctx-&gt;entity, &quot;value&quot;, 1);
+<section class="page narrow" id="saves-section">
+<h1 id="saves">Saves</h1>
+<p>A save is a list of named values written to <code>saves/&lt;slot&gt;.json</code> in the project. Header: <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/save.h">save.h</a>.</p>
+<h2 id="saves-writing">Saving and loading</h2>
+<pre><code class="language-c">void save_game(Game* game, OpxiumEngine* engine) {
+    OPXSave* save = opx_save_new();
+    opx_save_set_number(save, &quot;coins&quot;, game-&gt;coins);
+    opx_save_set_bool(save, &quot;has_key&quot;, game-&gt;hasKey);
+    opx_save_set_string(save, &quot;level&quot;, engine-&gt;scene.name);
+    if (!opx_save_write(&amp;engine-&gt;project, &quot;slot1&quot;, save)) { /* tell the player */ }
+    opx_save_free(save);
 }
 
-opx_scene_register(&amp;engine, &quot;coin&quot;, spawn_coin, userData);   // before the first scene loads
+void load_game(Game* game, OpxiumEngine* engine) {
+    OPXSave* save = opx_save_load(&amp;engine-&gt;project, &quot;slot1&quot;);   // NULL if there is none
+    game-&gt;coins  = (int)opx_save_number(save, &quot;coins&quot;, 0);      // the last value is used when it is missing
+    game-&gt;hasKey = opx_save_bool(save, &quot;has_key&quot;, false);
+    opx_scene_change(engine, opx_save_string(save, &quot;level&quot;, &quot;island&quot;));
+    opx_save_free(save);
+}
 </code></pre>
-<p><code>ctx-&gt;userData</code> is whatever you passed to <code>opx_scene_register</code>. Entities created inside a spawner are remembered, and destroyed when the scene unloads. A type with no spawner prints a warning and is skipped.</p>
-<h2 id="scenes-changing">Changing scenes</h2>
-<pre><code class="language-c">opx_scene_change(engine, &quot;tower&quot;);   // loads scenes/tower.json
-</code></pre>
-<p>The change happens at the start of the next frame, never in the middle of a system, so it is safe to call from update code. The new scene loads first; if it fails the old one stays. Then the old scene's entities, map and music are released and the new scene's entities are spawned. The loaded scene is <code>engine-&gt;scene</code> (<code>engine-&gt;sceneLoaded</code> says whether there is one): its map is <code>engine-&gt;scene.map</code> and its mode <code>engine-&gt;scene.mode</code>.</p>
+<p>Reading works on a <code>NULL</code> save too, so a new game needs no special case. Because every read has a fallback, saves from an older version of your game keep working when you add values. For lists, such as which coins are gone, use <code>opx_save_set_numbers</code> and <code>opx_save_numbers</code>. <code>opx_save_exists</code> and <code>opx_save_delete</code> are there for a slot menu.</p>
+<h2 id="saves-safety">If something goes wrong</h2>
+<p>A save is written to a new file first and only then takes the old one's place; the old one stays as <code>&lt;slot&gt;.bak</code>. If the game or computer dies half way, or the file is damaged, loading uses the backup and says so in the terminal.</p>
+<h2 id="saves-where">Where they are</h2>
+<p><code>saves/</code> is made the first time it is needed. It also holds the player's <a href="#input-rebinding">own controls</a>, in <code>_controls.json</code>. Set the environment variable <code>OPXIUM_SAVE_DIR</code> to keep them somewhere else. Slot names may use letters, digits, <code>-</code> and <code>_</code>. Saves are plain text that players can edit, so do not trust them for anything like online scores.</p>
 </section>
 <section class="page narrow" id="world-section">
 <h1 id="world">World</h1>
-<p>Everything a 2.5D level needs on the CPU side: a tile grid with heights, procedural terrain, tile collision and A* pathfinding. None of it depends on rendering, so it can be unit-tested and used for servers or tools. Headers: <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/tilemap.h">tilemap.h</a>, <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/terrain.h">terrain.h</a>, <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/pathfinding.h">pathfinding.h</a>.</p>
+<p>Everything a 2.5D level needs on the CPU side: a tile grid with heights, procedural terrain, map generators, tile collision, raycasts and pathfinding. None of it depends on rendering, so it can be unit-tested and used for servers or tools. Headers: <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/tilemap.h">tilemap.h</a>, <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/terrain.h">terrain.h</a>, <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/mapgen.h">mapgen.h</a>, <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/pathfinding.h">pathfinding.h</a>, <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/raycast.h">raycast.h</a>.</p>
 <h2 id="world-tilemap">Tilemap</h2>
 <p>A row-major grid of <code>OPXTile</code>:</p>
 <div class="table-wrap"><table>
@@ -1110,7 +1453,7 @@ opx_scene_register(&amp;engine, &quot;coin&quot;, spawn_coin, userData);   // be
 </tr>
 <tr>
 <td><code>flags</code></td>
-<td>Bit flags: <code>OPX_TILE_BLOCKED</code> (1) is impassable, <code>OPX_TILE_ONEWAY</code> (2) is a side-view platform you can jump up through, <code>OPX_TILE_HAZARD</code> (4) is harmful to touch but does not block. Test one with <code>opx_tilemap_touches_flag(map, centre, halfSize, flag)</code></td>
+<td>Bit flags: <code>OPX_TILE_BLOCKED</code> (1) is impassable, <code>OPX_TILE_ONEWAY</code> (2) is a side-view platform you can jump up through, <code>OPX_TILE_HAZARD</code> (4) is harmful to touch but does not block, <code>OPX_TILE_SLOPE_UP</code> (8), <code>OPX_TILE_SLOPE_DOWN</code> (16) and <code>OPX_TILE_LADDER</code> (32) are for <a href="#gravity-2d">side-view bodies</a>. Test one with <code>opx_tilemap_touches_flag(map, centre, halfSize, flag)</code></td>
 </tr>
 </tbody>
 </table></div>
@@ -1173,6 +1516,29 @@ opx_terrain_generate(&amp;map, &amp;p);
 </tbody>
 </table></div>
 <p>Output ids: <code>OPX_TERRAIN_WATER</code>, <code>SAND</code>, <code>GRASS</code>, <code>ROCK</code>, <code>SNOW</code>. Water has height 0 and is <code>OPX_TILE_BLOCKED</code>. Land height rises with elevation up to <code>maxHeight</code>. You can edit the result afterwards, for example to place buildings or carve paths.</p>
+<h2 id="world-generators">Caves, rooms, rivers and biomes</h2>
+<pre><code class="language-c">OPXCaveParams cave = opx_cave_default_params();
+cave.seed = 7;
+opx_cave_generate(&amp;map, &amp;cave);                      // one connected cave
+
+OPXRoomParams dungeon = opx_rooms_default_params();
+OPXRoom rooms[32];
+int count = opx_rooms_generate(&amp;map, &amp;dungeon, rooms, 32);   // start in rooms[0], exit in rooms[count - 1]
+
+opx_terrain_generate(&amp;map, NULL);                    // an island, then...
+opx_biomes_apply(&amp;map, NULL);                        // ...forest, swamp and desert
+opx_rivers_carve(&amp;map, NULL);                        // ...and rivers from the hills to the sea
+</code></pre>
+<div class="table-wrap"><table>
+<thead><tr><th>Generator</th><th>What it promises</th><th>Main settings</th></tr></thead>
+<tbody>
+<tr><td><code>opx_cave_generate</code></td><td>Every floor tile can be reached; the edges are closed. Returns the number of floor tiles</td><td><code>fill</code> (0.45): lower is more open. <code>smoothing</code>: rounder walls</td></tr>
+<tr><td><code>opx_rooms_generate</code></td><td>Rooms never touch and all are joined by corridors. Returns how many there are</td><td><code>attempts</code>, <code>minSize</code>, <code>maxSize</code>, <code>corridorWidth</code></td></tr>
+<tr><td><code>opx_rivers_carve</code></td><td>Water never flows uphill and always reaches water or the map edge</td><td><code>count</code>, <code>minSource</code> (lowest height to start at), <code>fordEvery</code> (a walkable crossing after this many tiles)</td></tr>
+<tr><td><code>opx_biomes_apply</code></td><td>Only changes tile ids, never heights or flags</td><td><code>rules</code>: height range + moisture range = tile id; the first match wins</td></tr>
+</tbody>
+</table></div>
+<p>Caves and rooms write two tile ids, <code>tiles.floorId</code> and <code>tiles.wallId</code>; set them to frames in your tileset. Like the terrain, the same seed always gives the same map.</p>
 <h2 id="world-tile-collision">Tile collision</h2>
 <pre><code class="language-c">// Can an agent walk from one tile to the next? (blocked, bounds and height difference)
 bool ok = opx_tilemap_can_step(&amp;map, from, to, 1.0f);
@@ -1183,6 +1549,26 @@ Vec2 pos = opx_tilemap_move_box(&amp;map, pos, vec2(0.3f, 0.3f), velocity * dt,
 </code></pre>
 <p><code>opx_tilemap_move_box</code> resolves X and Y separately so a character slides along walls instead of sticking. A tile stops the box if it is blocked, outside the map, or higher than <code>groundHeight + maxStep</code>; pass <code>OPX_NO_STEP_LIMIT</code> to ignore heights. Large moves are sub-stepped so fast boxes cannot tunnel through thin walls.</p>
 <p>This is separate from the 3D <a href="#physics">physics</a> world, which suits dynamic objects. <code>opx_tilemap_move_box</code> is what <a href="#gravity-25d">2.5D bodies</a> use for sideways movement; for characters with gravity, use <a href="#gravity">gravity modes</a>. The <code>OPX_TILE_ONEWAY</code> flag (jump-through platforms) is used only by side-view bodies.</p>
+<h2 id="world-raycasts">Raycasts, line of sight and picking</h2>
+<pre><code class="language-c">// Does the bullet hit a wall? (side view, or top-down when height does not matter)
+OPXRayHit hit;
+if (opx_tilemap_raycast(&amp;map, gun, target, OPX_TILE_BLOCKED, &amp;hit))
+    spawn_spark(hit.point, hit.normal);
+
+// Can the guard see the player over this hill? Eyes one level above the ground
+bool seen = opx_tilemap_line_of_sight(&amp;map, guardTile, playerTile, 1.0f, 0);
+
+// Which tile is under the mouse?
+OPXTileCoord tile;
+if (opx_tilemap_pick(&amp;map, &amp;engine-&gt;camera, engine-&gt;input.mouse, &amp;tile)) { /* ... */ }
+</code></pre>
+<ul>
+<li><code>opx_tilemap_raycast</code> stops at the first tile with one of the flags you pass. <code>hit</code> has the tile, the open tile before it (where you would place a block), the exact point, the direction the surface faces and the distance.</li>
+<li><code>opx_tilemap_raycast_height</code> is for 2.5D maps: the line has a height at both ends and tiles are solid up to theirs, so it passes over low ground and stops at cliffs.</li>
+<li>A line exactly through the corner between four tiles passes one blocked tile but not between two, the same rule pathfinding uses.</li>
+<li><code>opx_tilemap_pick</code> allows for raised tiles: clicking a cliff face gives the cliff, not the ground hidden behind it. It works with every camera.</li>
+</ul>
+<p>To hit things that are not tiles, test them afterwards with <code>opx_shape_raycast</code> (see <a href="#gravity-shapes">2D shapes</a>).</p>
 <h2 id="world-pathfinding">Pathfinding</h2>
 <pre><code class="language-c">OPXTileCoord path[256];
 int n = opx_path_find(&amp;map, start, goal, NULL, path, 256);
@@ -1213,16 +1599,34 @@ int n = opx_path_find(&amp;map, start, goal, NULL, path, 256);
 <td><code>0.5</code></td>
 <td>Extra cost per level climbed or descended, so routes prefer flat ground</td>
 </tr>
+<tr>
+<td><code>jumpPoints</code></td>
+<td><code>false</code></td>
+<td>Jump-point search: equally short routes, found faster. On an open 512x512 map it took about 1 ms instead of 17; with many scattered obstacles the gain is small. Used only when all walkable tiles have the same height and diagonals are on</td>
+</tr>
 </tbody>
 </table></div>
 <p>Steps use the same rule as <code>opx_tilemap_can_step</code>, so a path is always walkable by a character using the same <code>maxStep</code>. Straight steps cost 1 and diagonals cost about 1.41. A call allocates working memory proportional to the map size, so cache long-lived routes instead of recomputing every frame.</p>
-<h2 id="world-fixed-timestep">Fixed timestep</h2>
-<p>Movement and AI should not depend on frame rate. Register a fixed update callback:</p>
-<pre><code class="language-c">opxium_engine_set_fixed_update_callback(&amp;engine, game_fixed_update, &amp;state);
+<h3 id="world-smoothing">Smoothing</h3>
+<p>Routes follow the grid, which looks robotic. Smoothing keeps only the turning points, so the character walks straight between them at any angle:</p>
+<pre><code class="language-c">n = opx_path_smooth(&amp;map, NULL, 0.3f, path, n);   // 0.3: half the character&#x27;s width, in tiles
 </code></pre>
+<p>Lines keep that distance from walls, obey <code>maxStep</code>, and are only used when they cost no more than the route they replace.</p>
+<h3 id="world-path-queue">Many requests at once</h3>
+<p>When a whole army asks for a route in the same frame, put the requests in a queue. It examines a fixed number of tiles per update, so the frame rate stays even:</p>
+<pre><code class="language-c">opx_path_queue_init(&amp;game-&gt;paths, 2000);                                      // once
+unit-&gt;ticket = opx_path_request(&amp;game-&gt;paths, &amp;map, unit-&gt;tile, goal, NULL);  // 0 if the queue is full
+
+opx_path_queue_update(&amp;game-&gt;paths);                                          // every update
+OPXPathStatus status = opx_path_poll(&amp;game-&gt;paths, unit-&gt;ticket, path, 256, &amp;count);
+if (status == OPX_PATH_FOUND) { /* follow path[0..count) */ }
+</code></pre>
+<p>Call <code>opx_path_cancel</code> when a unit disappears and <code>opx_path_queue_destroy</code> at the end. The queue holds 64 requests.</p>
+<h2 id="world-fixed-timestep">Fixed timestep</h2>
+<p>Movement and AI should not depend on frame rate. Put them in a fixed update function and hand it to the engine as <code>.fixedUpdate</code> of <a href="#getting-started-what-a-games-mainc-looks-like"><code>opx_game_run</code></a>.</p>
 <p>It runs zero or more times per frame with a constant <code>dt</code> (<code>config.fixedTimestep</code>, default <code>1/60</code>), right before the physics step, which now uses the same step. If a frame takes so long that more than 5 steps are owed, the backlog is dropped rather than letting the game spiral. The per-frame update callback still runs once per frame with the real frame time.</p>
 <h2 id="world-demo">Demo</h2>
-<p><code>examples/demo</code> generates an island, draws it as a minimap, and walks a marker to wherever you click using <code>opx_path_find</code> and a fixed-update callback. Press <code>R</code> for a new island.</p>
+<p><code>examples/demo</code> generates an island, draws it as a minimap, and walks a marker to wherever you click using <code>opx_path_find</code> and a fixed-update callback. Press <code>R</code> for a new island. <code>make features</code> has a page with caves, rooms and rivers that shows a route before and after smoothing and darkens what the walker cannot see.</p>
 </section>
 <section class="page narrow" id="ecs-section">
 <h1 id="ecs">Entity Component System</h1>
@@ -1364,7 +1768,7 @@ opx_world_each(&amp;engine-&gt;ecs, opx_mask(POS, -1, -1, -1, -1, -1, -1, -1), c
 <tr><td>Gravity pulls</td><td>along height (<code>z</code>, in tile levels)</td><td>down the screen (Y)</td></tr>
 <tr><td>Tile height</td><td>the ground height you stand on</td><td>not used</td></tr>
 <tr><td>Walls</td><td><code>OPX_TILE_BLOCKED</code> and tiles too tall to step onto</td><td><code>OPX_TILE_BLOCKED</code></td></tr>
-<tr><td>Special tiles</td><td>none</td><td><code>OPX_TILE_ONEWAY</code> jump-through platforms</td></tr>
+<tr><td>Special tiles</td><td>none</td><td><code>OPX_TILE_ONEWAY</code> jump-through platforms, <code>OPX_TILE_SLOPE_UP</code> and <code>OPX_TILE_SLOPE_DOWN</code>, <code>OPX_TILE_LADDER</code></td></tr>
 </tbody>
 </table></div>
 <h2 id="gravity-25d">2.5D bodies</h2>
@@ -1403,8 +1807,34 @@ opx_platformer_step(map, &amp;hero, &amp;physics, dt);
 <li><strong>Fast bodies</strong> are moved in pieces of at most half a tile, so they cannot pass through thin floors.</li>
 <li>Draw with <code>OPX_PROJ_FLAT</code>.</li>
 </ul>
-<h2 id="gravity-limits">Not included yet</h2>
-<p>Slopes, moving platforms, ladders and raycasts. Bodies do not collide with each other; check overlaps yourself (the tutorial game does this for coins). For rigid-body physics between objects use the 3D <a href="#physics">physics world</a>.</p>
+<h3 id="gravity-slopes">Slopes</h3>
+<p>Set <code>OPX_TILE_SLOPE_UP</code> on a tile for <code>/</code> and <code>OPX_TILE_SLOPE_DOWN</code> for <code>\</code>. Each is a ramp one tile high. The middle of the body's bottom edge follows the surface, and walking down stays on the ground instead of hopping. Chain them diagonally for longer hills, with solid ground underneath and at the high end. <code>onSlope</code> says whether the body stands on one, for example to play a different animation.</p>
+<h3 id="gravity-ladders">Ladders</h3>
+<p>Mark tiles with <code>OPX_TILE_LADDER</code> and set <code>climb</code> every step, the way you set <code>velocity.x</code>:</p>
+<pre><code class="language-c">hero.climb = opx_axis(&amp;engine-&gt;input, &quot;move_y&quot;);   // -1 up, 1 down, 0 hang on
+</code></pre>
+<p>The body grabs a ladder at its feet when <code>climb</code> is not 0, and lets go when it jumps, walks off the side or reaches the ground. The top of a ladder can be stood on like a one-way platform; pressing down climbs back onto it. <code>climbing</code> tells you when to show the climbing animation, and <code>climbSpeed</code> is in the config.</p>
+<h3 id="gravity-platforms">Moving platforms</h3>
+<pre><code class="language-c">static OPXMovingPlatform lifts[2];
+lifts[0] = opx_moving_platform_make(vec2(100, 200), vec2(300, 200), vec2(24, 4), 60);   // from, to, half size, speed
+
+// every fixed update: platforms first, then the bodies that may stand on them
+for (int i = 0; i &lt; 2; i++) opx_moving_platform_step(&amp;lifts[i], dt);
+opx_platformer_step_on(map, &amp;hero, &amp;physics, lifts, 2, dt);
+</code></pre>
+<p>A platform goes back and forth, resting <code>waitTime</code> seconds at each end, and carries whoever stands on it. It can be jumped up through, so it never squashes anyone, and a wall pushes a rider off. Draw it at <code>position</code>; <code>hero.platform</code> points at the one being ridden.</p>
+<h2 id="gravity-shapes">2D shapes: touching things</h2>
+<p>Bodies collide with the map, not with each other. For coins, enemies, bullets and crates use the shapes in <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/shape2d.h">shape2d.h</a>:</p>
+<pre><code class="language-c">OPXShape2D heroShape = opx_shape_box(hero.halfExtents), coin = opx_shape_circle(6);
+if (opx_shapes_touch(heroShape, hero.position, coin, coinPos)) collect();
+
+OPXContact2D c;   // how to push the crate out of the hero
+if (opx_shapes_contact(crate, cratePos, heroShape, hero.position, &amp;c))
+    cratePos = vec2_add(cratePos, vec2_scale(c.normal, c.depth));
+</code></pre>
+<p>There are boxes and circles. <code>opx_shape_raycast</code> tests a line against one, and <code>opx_shape_contains</code> a point.</p>
+<h2 id="gravity-limits">Not included</h2>
+<p>Slopes have one steepness, and 2.5D bodies have no ladders or moving platforms. Tile raycasts treat a slope as a full square. For rigid-body physics between objects use the 3D <a href="#physics">physics world</a>.</p>
 </section>
 <section class="page narrow" id="math-section">
 <h1 id="math">Math</h1>

@@ -8,9 +8,14 @@
 #define OPX_MAX_TEXTURES        256
 #define OPX_MAX_SPRITES         16384
 #define OPX_SPRITE_FRAMES       2   // frames in flight
+#define OPX_MAX_SHADERS         32
 
 typedef struct OPXTextureHandle { uint32_t id; } OPXTextureHandle;
 #define OPX_INVALID_TEXTURE ((OPXTextureHandle){UINT32_MAX})
+
+// How the pixels of a sprite are worked out. {0} is the plain one that just shows the texture.
+typedef struct OPXShaderHandle { uint32_t id; } OPXShaderHandle;
+#define OPX_DEFAULT_SHADER ((OPXShaderHandle){0})
 
 // Layers are drawn in this order; within a layer, sprites with a smaller `depth` are drawn first
 // (so they end up behind). Sprites that tie keep the order they were submitted in.
@@ -32,6 +37,8 @@ typedef struct {
     bool     flipX, flipY;
     int      layer;
     float    depth;
+    OPXShaderHandle shader;     // see opx_assets_shader in assets.h; {0} = the plain one
+    float    params[4];         // four numbers for the shader, opx_params in the GLSL
 } OPXSpriteDraw;
 
 typedef struct {
@@ -53,7 +60,9 @@ typedef struct OPXSpriteRenderer {
     VkDescriptorSetLayout descriptorLayout;
     VkDescriptorPool      descriptorPool;
     VkPipelineLayout      pipelineLayout;
-    VkPipeline            pipeline;
+    VkPipeline            pipelines[OPX_MAX_SHADERS];   // by shader handle; 0 is the plain one
+    VkRenderPass          renderPass;
+    char                  vertPath[1024];
 
     VkBuffer       vertexBuffers[OPX_SPRITE_FRAMES];
     VkDeviceMemory vertexMemory[OPX_SPRITE_FRAMES];
@@ -65,6 +74,7 @@ typedef struct OPXSpriteRenderer {
     OPXSpriteDraw* drawQueue;       // sprites submitted this frame
     uint32_t       count;
     uint32_t       frame;
+    float          time;            // seconds since the start, for shaders and animated tiles
     float          screenWidth, screenHeight;
     bool           srgbTarget;
 } OPXSpriteRenderer;
@@ -84,10 +94,25 @@ OPXTextureHandle opx_texture_load(OPXSpriteRenderer* r, const char* path);
 // Creates a texture from width * height RGBA pixels (4 bytes each)
 OPXTextureHandle opx_texture_create(OPXSpriteRenderer* r, int width, int height, const unsigned char* rgba);
 
+// Puts a new picture, of any size, in a texture that is already in use. The handle stays the same.
+bool opx_texture_replace(OPXSpriteRenderer* r, OPXTextureHandle texture, int width, int height, const unsigned char* rgba);
+
+// Reads the file again into a texture that is in use. If it cannot be read the old picture stays.
+bool opx_texture_reload(OPXSpriteRenderer* r, OPXTextureHandle texture, const char* path);
+
 void opx_texture_destroy(OPXSpriteRenderer* r, OPXTextureHandle texture);
 
 // False for an invalid handle
 bool opx_texture_size(const OPXSpriteRenderer* r, OPXTextureHandle texture, int* width, int* height);
+
+// ── Shaders ───────────────────────────────────────────────────────────────────
+
+// Makes a shader from a compiled fragment shader (.spv). Returns OPX_DEFAULT_SHADER if it cannot
+// be used. Most games should use opx_assets_shader() instead, which finds and compiles the file.
+OPXShaderHandle opx_shader_load(OPXSpriteRenderer* r, const char* fragSpvPath);
+
+// Reads a shader again. If the new one does not work the old one stays.
+bool opx_shader_reload(OPXSpriteRenderer* r, OPXShaderHandle shader, const char* fragSpvPath);
 
 // ── Drawing ───────────────────────────────────────────────────────────────────
 

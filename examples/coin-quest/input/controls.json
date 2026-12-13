@@ -3,22 +3,26 @@
     "left": [
       "A",
       "Left",
-      "Gamepad:DpadLeft"
+      "Gamepad:DpadLeft",
+      "Gamepad:LeftX-"
     ],
     "right": [
       "D",
       "Right",
-      "Gamepad:DpadRight"
+      "Gamepad:DpadRight",
+      "Gamepad:LeftX+"
     ],
     "up": [
       "W",
       "Up",
-      "Gamepad:DpadUp"
+      "Gamepad:DpadUp",
+      "Gamepad:LeftY-"
     ],
     "down": [
       "S",
       "Down",
-      "Gamepad:DpadDown"
+      "Gamepad:DpadDown",
+      "Gamepad:LeftY+"
     ],
     "jump": [
       "Space",

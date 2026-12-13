@@ -7,9 +7,12 @@ endif
 
 CC := gcc
 
-OPX_PKG_CFLAGS := $(shell pkg-config --cflags glfw3 vulkan)
+# Empty when something is missing; the build then stops with a hint (see deps-check in the Makefile)
+OPX_DEPS_OK := $(shell pkg-config --exists glfw3 vulkan 2>/dev/null && echo yes)
 
-OPX_LDLIBS := $(shell pkg-config --libs glfw3 vulkan) -lm
+OPX_PKG_CFLAGS := $(shell pkg-config --cflags glfw3 vulkan 2>/dev/null)
+
+OPX_LDLIBS := $(shell pkg-config --libs glfw3 vulkan 2>/dev/null) -lm
 ifeq ($(OS),Darwin)
   OPX_LDLIBS += -Wl,-rpath,$(HOMEBREW_PREFIX)/lib
   OPX_LDLIBS += -framework CoreAudio -framework AudioToolbox -framework CoreFoundation

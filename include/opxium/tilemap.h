@@ -8,6 +8,10 @@
 #define OPX_TILE_BLOCKED   0x01  // impassable (water, walls)
 #define OPX_TILE_ONEWAY    0x02  // side-view platforms: solid from above, passable from below and the sides
 #define OPX_TILE_HAZARD    0x04  // harmful to touch (spikes, lava); does not block movement, your game decides what it does
+// Side view only (see platformer.h); top-down movement and pathfinding ignore these
+#define OPX_TILE_SLOPE_UP   0x08  // "/" ground that rises to the right, one tile high
+#define OPX_TILE_SLOPE_DOWN 0x10  // "\" ground that falls to the right, one tile high
+#define OPX_TILE_LADDER     0x20  // can be climbed; the top of a ladder can be stood on
 
 // Tile id that draws nothing (use it for empty space in side-view maps)
 #define OPX_TILE_NONE      0xFFFF

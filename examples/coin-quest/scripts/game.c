@@ -3,16 +3,10 @@
 #include <stdio.h>
 #include <string.h>
 
-// Frame numbers in the two sprite sheets (see assets/)
-#define COIN_FIRST   151   // tiles.png: a spinning coin is frames 151 and 152
-#define FLAG_FIRST   111   // tiles.png: a waving flag is frames 111 and 112
-#define HERO_IDLE    9     // characters.png: the hero is frames 9 and 10
-#define HERO_WALK    9
-
 #define HERO_HALF_W  5.0f
 #define HERO_HALF_H  8.0f
 
-// ── Spawners: the scene file says "put a coin at tile (5, 7)", these make it so ──────
+// ── Spawners: the level says "a coin here", these make it so ─────────────────────────
 
 static void spawn_player(const OPXSpawnContext* ctx) {
     Game* game = ctx->userData;
@@ -22,11 +16,11 @@ static void spawn_player(const OPXSpawnContext* ctx) {
     game->spawn = vec2(p.x, p.y);
     game->hero.body25   = opx_body25_make(vec2(p.x, p.y), p.z, vec2(HERO_HALF_W, 4.0f));
     game->hero.platform = opx_platformer_make(vec2(p.x, p.y), vec2(HERO_HALF_W, HERO_HALF_H));
-    opx_anim_play(&game->hero.anim, opx_anim_clip(HERO_IDLE, 1, 1, true));
+    opx_art_play(&game->hero.anim, game->characters, "idle");
     game->changingScene = false;
 }
 
-static OPXEntity spawn_animated(const OPXSpawnContext* ctx, OPXComponentID tag, int firstFrame) {
+static OPXEntity spawn_animated(const OPXSpawnContext* ctx, OPXComponentID tag, const char* clip) {
     Game* game = ctx->userData;
     OPXEntity e = opx_entity_create(ctx->world);
 
@@ -34,18 +28,18 @@ static OPXEntity spawn_animated(const OPXSpawnContext* ctx, OPXComponentID tag, 
     transform->position = ctx->entity->position;
 
     TileSprite* sprite = opx_component_add(ctx->world, e, game->cTileSprite);
-    opx_anim_play(&sprite->anim, opx_anim_clip(firstFrame, 2, 4.0f, true));
+    opx_art_play(&sprite->anim, game->tiles, clip);
 
     opx_component_add(ctx->world, e, tag);
     return e;
 }
 
 static void spawn_coin(const OPXSpawnContext* ctx) {
-    spawn_animated(ctx, ((Game*)ctx->userData)->cCoin, COIN_FIRST);
+    spawn_animated(ctx, ((Game*)ctx->userData)->cCoin, "coin");
 }
 
 static void spawn_flag(const OPXSpawnContext* ctx) {
-    spawn_animated(ctx, ((Game*)ctx->userData)->cFlag, FLAG_FIRST);
+    spawn_animated(ctx, ((Game*)ctx->userData)->cFlag, "flag");
 }
 
 // ── A system: runs once per frame for every entity that has a TileSprite ─────────────
@@ -53,23 +47,24 @@ static void spawn_flag(const OPXSpawnContext* ctx) {
 static void animate_sprites(OPXWorld* world, OPXEntity entity, float dt, void* userData) {
     Game* game = userData;
     TileSprite* sprite = opx_component_get(world, entity, game->cTileSprite);
-    opx_anim_update(&sprite->anim, dt);
+    opx_art_update(&sprite->anim, dt);
 }
 
 // ── Setup ─────────────────────────────────────────────────────────────────────
 
-bool game_init(Game* game, OpxiumEngine* engine) {
-    // Files are loaded by name, relative to assets/ and audio/
-    // Pictures are cut into a grid of frames: tiles are 18 px, characters 24 px, no gaps
-    OPXTileset tileset;
-    if (!opx_assets_tileset(engine, "tilesets/tiles.png", 18, 18, 0, &tileset)) return false;
-    game->tiles     = tileset.texture;
-    game->tileSheet = tileset.sheet;
+bool game_start(OpxiumEngine* engine, void* userData) {
+    Game* game = userData;
 
-    game->characters = opx_assets_texture(engine, "sprites/characters.png");
-    int w, h;
-    if (!opx_texture_size(&engine->sprites, game->characters, &w, &h)) return false;
-    game->charSheet = opx_sheet_make(w, h, 24, 24, 0);
+    // Pictures are found by name under assets/ and cut into frames: tiles are 18 px, characters
+    // 24 px. A clip gives a run of frames a name: first frame, how many, frames per second.
+    // (`make art FILE=... CELL=18x18` shows a picture with its frames numbered.)
+    game->tiles = opx_assets_sheet(engine, "tilesets/tiles.png", 18, 18, 0);
+    opx_art_clip(game->tiles, "coin", 151, 2, 4);
+    opx_art_clip(game->tiles, "flag", 111, 2, 4);
+
+    game->characters = opx_assets_sheet(engine, "sprites/characters.png", 24, 24, 0);
+    opx_art_clip(game->characters, "idle", 9, 1, 1);
+    opx_art_clip(game->characters, "walk", 9, 2, 8);
 
     game->coinSound = opx_assets_sound(engine, "sfx/coin.ogg");
     game->jumpSound = opx_assets_sound(engine, "sfx/jump.ogg");
@@ -85,11 +80,12 @@ bool game_init(Game* game, OpxiumEngine* engine) {
     opx_system_add(&engine->ecs, OPX_PHASE_UPDATE, opx_mask(game->cTileSprite, -1, -1, -1, -1, -1, -1, -1),
                    animate_sprites, game);
 
-    // Tell the scene loader what "player", "coin" and "flag" mean in scene files
+    // Say what "player", "coin" and "flag" mean in a level
     opx_scene_register(engine, "player", spawn_player, game);
     opx_scene_register(engine, "coin", spawn_coin, game);
     opx_scene_register(engine, "flag", spawn_flag, game);
 
+    levels_register(engine);
     opx_scene_change(engine, "island");
     return true;
 }
@@ -135,8 +131,8 @@ void game_update(OpxiumEngine* engine, float dt, void* userData) {
     Hero* hero = &game->hero;
     bool moving = intent->moveX != 0.0f ||
                   (engine->scene.mode == OPX_SCENE_TOPDOWN_25D && intent->moveY != 0.0f);
-    opx_anim_play(&hero->anim, moving ? opx_anim_clip(HERO_WALK, 2, 8.0f, true) : opx_anim_clip(HERO_IDLE, 1, 1, true));
-    opx_anim_update(&hero->anim, dt);
+    opx_art_play(&hero->anim, game->characters, moving ? "walk" : "idle");
+    opx_art_update(&hero->anim, dt);
     if (intent->moveX < 0.0f) hero->facingLeft = true;
     if (intent->moveX > 0.0f) hero->facingLeft = false;
 
@@ -227,8 +223,7 @@ static bool draw_animated(OPXWorld* world, OPXEntity entity, void* userData) {
     const TileSprite* s = opx_component_get(world, entity, game->cTileSprite);
 
     Vec2 screen = opx_camera_world_to_screen(&engine->camera, t->position);
-    OPXSpriteDraw d = opx_sprite_frame(game->tiles, &game->tileSheet, opx_anim_frame(&s->anim),
-                                       roundf(screen.x), roundf(screen.y), engine->camera.zoom);
+    OPXSpriteDraw d = opx_art_sprite(&s->anim, roundf(screen.x), roundf(screen.y), engine->camera.zoom);
     d.depth = opx_camera_depth(&engine->camera, t->position);
     opx_sprite_draw(&engine->sprites, &d);
     return true;
@@ -238,7 +233,6 @@ static void draw_hero(Game* game, OpxiumEngine* engine) {
     const OPXCamera* cam = &engine->camera;
     const Hero* hero = &game->hero;
     Vec3 feet = hero_feet(game, engine);
-    Vec2 screen = opx_camera_world_to_screen(cam, feet);
 
     // In 2.5D a shadow on the ground shows how high the hero is in the air
     if (engine->scene.mode == OPX_SCENE_TOPDOWN_25D) {
@@ -249,11 +243,9 @@ static void draw_hero(Game* game, OpxiumEngine* engine) {
                          0, 0, 0, 130, OPX_LAYER_OBJECTS, opx_camera_depth(cam, vec3(feet.x, feet.y, ground)) - 0.5f);
     }
 
-    OPXSpriteDraw d = opx_sprite_frame(game->characters, &game->charSheet, opx_anim_frame(&hero->anim),
-                                       roundf(screen.x), roundf(screen.y), cam->zoom);
-    d.origin = vec2(0.5f, 0.92f);   // the feet are near the bottom of the picture
-    d.flipX  = hero->facingLeft;
-    d.depth  = opx_camera_depth(cam, feet);
+    OPXSpriteDraw d = opx_art_world_sprite(engine, &hero->anim, feet);
+    d.origin.y = 0.92f;   // the feet are a little above the bottom of the picture
+    d.flipX    = hero->facingLeft;
     opx_sprite_draw(&engine->sprites, &d);
 }
 

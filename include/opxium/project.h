@@ -39,9 +39,12 @@ bool opx_project_resolve(const OPXProject* project, OPXProjectDir dir, const cha
 char* opx_project_read_file(const OPXProject* project, OPXProjectDir dir, const char* relative,
                             size_t* outSize);
 
-// Applies config/game.json (title, width, height, validation) over `config`.
+// Applies config/game.json (title, width, height, fullscreen, hotReload, validation) over `config`.
 // A missing file keeps the defaults; an invalid one prints a warning and keeps them.
 void opx_project_load_config(OPXProject* project, OpxiumConfig* config);
+
+// Builds "<root>/build/<relative>", where `make` puts a game's compiled shaders. Same rules as above.
+bool opx_project_build_path(const OPXProject* project, const char* relative, char* out, size_t capacity);
 
 // Resolves a path inside the engine install (shaders, default font).
 // Uses $OPXIUM_ROOT if set, otherwise the directory the engine was built in.

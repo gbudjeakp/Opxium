@@ -13,13 +13,20 @@
 #include "engine.h"
 #include "tilemap.h"
 #include "terrain.h"
+#include "mapgen.h"
 #include "pathfinding.h"
+#include "raycast.h"
 #include "sprite.h"
 #include "camera.h"
 #include "sprite_renderer.h"
 #include "tilemap_draw.h"
 #include "body25.h"
+#include "save.h"
 #include "platformer.h"
+#include "shape2d.h"
+#include "art.h"
+#include "level.h"
+#include "run.h"
 
 // Version info
 #define OPXIUM_VERSION_MAJOR 0

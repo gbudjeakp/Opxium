@@ -58,12 +58,10 @@ VkPresentModeKHR opxium_choose_swap_present_mode(VkPresentModeKHR* modes, uint32
     // Prefer mailbox (triple buffering) for low latency
     for (uint32_t i = 0; i < count; i++) {
         if (modes[i] == VK_PRESENT_MODE_MAILBOX_KHR) {
-            printf("[Opxium] Present mode: Mailbox (triple buffering)\n");
             return modes[i];
         }
     }
     // FIFO is guaranteed to be available
-    printf("[Opxium] Present mode: FIFO (vsync)\n");
     return VK_PRESENT_MODE_FIFO_KHR;
 }
 
@@ -103,7 +101,14 @@ OpxiumResult opxium_swapchain_create(
     OpxiumWindow* window,
     OpxiumSwapchain* swapchain
 ) {
+    // When replacing one, the old swapchain is handed over so the window keeps its picture
+    VkSwapchainKHR old = swapchain->handle;
     SwapChainSupportDetails support = opxium_query_swapchain_support(physicalDevice, surface);
+    if (support.formatCount == 0 || !support.formats) {
+        fprintf(stderr, "[Opxium] The window surface offers no colour formats\n");
+        opxium_free_swapchain_support_details(&support);
+        return OPXIUM_ERROR_VULKAN_FAILED;
+    }
 
     VkSurfaceFormatKHR surfaceFormat = opxium_choose_swap_surface_format(support.formats, support.formatCount);
     VkPresentModeKHR presentMode = opxium_choose_swap_present_mode(support.presentModes, support.presentModeCount);
@@ -146,11 +151,14 @@ OpxiumResult opxium_swapchain_create(
     createInfo.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
     createInfo.presentMode = presentMode;
     createInfo.clipped = VK_TRUE;
-    createInfo.oldSwapchain = VK_NULL_HANDLE;
+    createInfo.oldSwapchain = old;
 
     opxium_free_swapchain_support_details(&support);
 
-    VkResult result = vkCreateSwapchainKHR(device, &createInfo, NULL, &swapchain->handle);
+    VkSwapchainKHR handle = VK_NULL_HANDLE;
+    VkResult result = vkCreateSwapchainKHR(device, &createInfo, NULL, &handle);
+    if (old != VK_NULL_HANDLE) opxium_swapchain_destroy(device, swapchain);
+    swapchain->handle = handle;
     if (result != VK_SUCCESS) {
         fprintf(stderr, "[Opxium] Failed to create swapchain (error: %d)\n", result);
         return OPXIUM_ERROR_VULKAN_FAILED;
@@ -168,7 +176,7 @@ OpxiumResult opxium_swapchain_create(
     swapchain->extent = extent;
 
     // Create image views
-    swapchain->imageViews = malloc(swapchain->imageCount * sizeof(VkImageView));
+    swapchain->imageViews = calloc(swapchain->imageCount, sizeof(VkImageView));
     if (!swapchain->imageViews) {
         return OPXIUM_ERROR_OUT_OF_MEMORY;
     }
@@ -196,7 +204,9 @@ OpxiumResult opxium_swapchain_create(
         }
     }
 
-    printf("[Opxium] Swapchain created: %dx%d, %d images\n", extent.width, extent.height, swapchain->imageCount);
+    if (old == VK_NULL_HANDLE)
+        printf("[Opxium] Swapchain created: %ux%u, %u images, %s\n", extent.width, extent.height, swapchain->imageCount,
+               presentMode == VK_PRESENT_MODE_MAILBOX_KHR ? "mailbox (triple buffering)" : "FIFO (vsync)");
     return OPXIUM_SUCCESS;
 }
 
@@ -218,6 +228,4 @@ void opxium_swapchain_destroy(VkDevice device, OpxiumSwapchain* swapchain) {
         vkDestroySwapchainKHR(device, swapchain->handle, NULL);
         swapchain->handle = VK_NULL_HANDLE;
     }
-
-    printf("[Opxium] Swapchain destroyed\n");
 }

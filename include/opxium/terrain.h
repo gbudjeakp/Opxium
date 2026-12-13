@@ -10,6 +10,10 @@ enum {
     OPX_TERRAIN_GRASS = 2,
     OPX_TERRAIN_ROCK  = 3,
     OPX_TERRAIN_SNOW  = 4,
+    // Written only by opx_biomes_apply with the default rules (see mapgen.h)
+    OPX_TERRAIN_FOREST = 5,
+    OPX_TERRAIN_SWAMP  = 6,
+    OPX_TERRAIN_DESERT = 7,
 };
 
 typedef struct {

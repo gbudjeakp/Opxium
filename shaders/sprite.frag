@@ -1,14 +1,9 @@
 #version 450
+#include "opxium.glsl"
 
-layout(set = 0, binding = 0) uniform sampler2D tex;
-
-layout(location = 0) in vec2 fragUV;
-layout(location = 1) in vec4 fragColor;
-
-layout(location = 0) out vec4 outColor;
-
+// The plain sprite shader: the picture, tinted
 void main() {
-    vec4 texel = texture(tex, fragUV);
-    if (texel.a < 0.01) discard;
-    outColor = texel * fragColor;
+    vec4 pixel = texture(opx_texture, uv);
+    if (pixel.a < 0.01) discard;
+    color = pixel * tint;
 }

@@ -78,9 +78,22 @@ static OpxiumResult create_framebuffers(VkDevice device, VkRenderPass renderPass
             return OPXIUM_ERROR_VULKAN_FAILED;
         }
     }
-
-    printf("[Opxium] %u framebuffers created\n", swapchain->imageCount);
     return OPXIUM_SUCCESS;
+}
+
+static void destroy_framebuffers(VkDevice device, OpxiumRenderer* renderer) {
+    for (uint32_t i = 0; renderer->framebuffers && i < renderer->framebufferCount; i++)
+        vkDestroyFramebuffer(device, renderer->framebuffers[i], NULL);
+    free(renderer->framebuffers);
+    renderer->framebuffers = NULL;
+    renderer->framebufferCount = 0;
+}
+
+OpxiumResult opxium_renderer_resize(VkDevice device, OpxiumSwapchain* swapchain, OpxiumRenderer* renderer) {
+    destroy_framebuffers(device, renderer);
+    OpxiumResult result = create_framebuffers(device, renderer->renderPass, swapchain, &renderer->framebuffers);
+    if (result == OPXIUM_SUCCESS) renderer->framebufferCount = swapchain->imageCount;
+    return result;
 }
 
 OpxiumResult opxium_renderer_create(VkDevice device, VkPhysicalDevice physicalDevice,
@@ -107,9 +120,7 @@ OpxiumResult opxium_renderer_create(VkDevice device, VkPhysicalDevice physicalDe
 
     if (vkCreateCommandPool(device, &poolInfo, NULL, &renderer->commandPool) != VK_SUCCESS) {
         fprintf(stderr, "[Opxium] Failed to create command pool\n");
-        for (uint32_t i = 0; i < renderer->framebufferCount; i++)
-            vkDestroyFramebuffer(device, renderer->framebuffers[i], NULL);
-        free(renderer->framebuffers);
+        destroy_framebuffers(device, renderer);
         vkDestroyRenderPass(device, renderer->renderPass, NULL);
         return OPXIUM_ERROR_VULKAN_FAILED;
     }
@@ -123,12 +134,7 @@ void opxium_renderer_destroy(VkDevice device, OpxiumRenderer* renderer) {
         vkDestroyCommandPool(device, renderer->commandPool, NULL);
         renderer->commandPool = VK_NULL_HANDLE;
     }
-    if (renderer->framebuffers) {
-        for (uint32_t i = 0; i < renderer->framebufferCount; i++)
-            vkDestroyFramebuffer(device, renderer->framebuffers[i], NULL);
-        free(renderer->framebuffers);
-        renderer->framebuffers = NULL;
-    }
+    destroy_framebuffers(device, renderer);
     if (renderer->renderPass != VK_NULL_HANDLE) {
         vkDestroyRenderPass(device, renderer->renderPass, NULL);
         renderer->renderPass = VK_NULL_HANDLE;

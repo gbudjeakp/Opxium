@@ -10,7 +10,7 @@ typedef struct {
 } Transform;
 
 typedef struct {
-    OPXAnimator anim;    // which frame of tiles.png to draw
+    OPXArtPlayer anim;   // which clip is playing, and how far along it is
 } TileSprite;
 
 // Entities with these have no data; they are tags that say what the entity is
@@ -23,7 +23,7 @@ typedef struct {
     // One body for each mode; the scene decides which one is used
     OPXBody25       body25;      // top-down 2.5D: walks, jumps in height
     OPXPlatformBody platform;    // side view: runs, jumps under gravity
-    OPXAnimator     anim;
+    OPXArtPlayer    anim;
     bool            facingLeft;
 } Hero;
 
@@ -39,8 +39,8 @@ typedef struct {
 // ── Everything the game keeps between frames ──────────────────────────────────
 
 typedef struct {
-    OPXTextureHandle tiles, characters;
-    OPXSpriteSheet   tileSheet, charSheet;
+    OPXArt*          tiles;
+    OPXArt*          characters;
     OPXSoundHandle   coinSound, jumpSound, landSound, winSound;
 
     OPXComponentID   cTransform, cTileSprite, cCoin, cFlag;
@@ -53,7 +53,10 @@ typedef struct {
 } Game;
 
 // Sets everything up: assets, components, systems, scene spawners. Returns false on failure.
-bool game_init(Game* game, OpxiumEngine* engine);
+bool game_start(OpxiumEngine* engine, void* userData);
+
+// Tells the engine about the two levels: levels.c
+void levels_register(OpxiumEngine* engine);
 
 // Engine callbacks (see main.c)
 void game_update(OpxiumEngine* engine, float dt, void* userData);        // once per frame

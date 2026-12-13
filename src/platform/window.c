@@ -10,6 +10,34 @@ static void framebuffer_resize_callback(GLFWwindow* handle, int width, int heigh
     }
 }
 
+static void add_typed(GLFWwindow* handle, uint32_t code) {
+    OpxiumWindow* window = (OpxiumWindow*)glfwGetWindowUserPointer(handle);
+    if (window && window->typedCount < OPX_TYPED_MAX) window->typed[window->typedCount++] = code;
+}
+
+static void char_callback(GLFWwindow* handle, unsigned int codepoint) { add_typed(handle, codepoint); }
+
+// Editing keys join the typed characters so their order is kept. Unlike reading the key state,
+// this also repeats while the key is held.
+static void key_callback(GLFWwindow* handle, int key, int scancode, int action, int mods) {
+    (void)scancode; (void)mods;
+    if (action == GLFW_RELEASE) return;
+    if (key == GLFW_KEY_BACKSPACE) add_typed(handle, 8);
+    else if (key == GLFW_KEY_ENTER || key == GLFW_KEY_KP_ENTER) add_typed(handle, 13);
+    else if (key == GLFW_KEY_ESCAPE) add_typed(handle, 27);
+}
+
+static void scroll_callback(GLFWwindow* handle, double dx, double dy) {
+    (void)dx;
+    OpxiumWindow* window = (OpxiumWindow*)glfwGetWindowUserPointer(handle);
+    if (window) window->scroll += (float)dy;
+}
+
+static void refresh_callback(GLFWwindow* handle) {
+    OpxiumWindow* window = (OpxiumWindow*)glfwGetWindowUserPointer(handle);
+    if (window && window->onRefresh) window->onRefresh(window->refreshUserData);
+}
+
 OpxiumResult opxium_window_create(OpxiumWindow* window, int width, int height, const char* title) {
     if (!glfwInit()) {
         fprintf(stderr, "[Opxium] Failed to initialize GLFW\n");
@@ -35,6 +63,10 @@ OpxiumResult opxium_window_create(OpxiumWindow* window, int width, int height, c
     // Set up user pointer for callbacks
     glfwSetWindowUserPointer(window->handle, window);
     glfwSetFramebufferSizeCallback(window->handle, framebuffer_resize_callback);
+    glfwSetCharCallback(window->handle, char_callback);
+    glfwSetKeyCallback(window->handle, key_callback);
+    glfwSetScrollCallback(window->handle, scroll_callback);
+    glfwSetWindowRefreshCallback(window->handle, refresh_callback);
 
     printf("[Opxium] Window created: %dx%d\n", width, height);
     return OPXIUM_SUCCESS;
@@ -55,6 +87,24 @@ bool opxium_window_should_close(OpxiumWindow* window) {
 
 void opxium_window_poll_events(void) {
     glfwPollEvents();
+}
+
+void opxium_window_set_fullscreen(OpxiumWindow* window, bool fullscreen) {
+    if (!window->handle || window->fullscreen == fullscreen) return;
+    if (fullscreen) {
+        GLFWmonitor* monitor = glfwGetPrimaryMonitor();
+        const GLFWvidmode* mode = monitor ? glfwGetVideoMode(monitor) : NULL;
+        if (!mode) {
+            fprintf(stderr, "[Opxium] No monitor found; staying in a window\n");
+            return;
+        }
+        glfwGetWindowPos(window->handle, &window->savedX, &window->savedY);
+        glfwGetWindowSize(window->handle, &window->savedW, &window->savedH);
+        glfwSetWindowMonitor(window->handle, monitor, 0, 0, mode->width, mode->height, mode->refreshRate);
+    } else {
+        glfwSetWindowMonitor(window->handle, NULL, window->savedX, window->savedY, window->savedW, window->savedH, 0);
+    }
+    window->fullscreen = fullscreen;
 }
 
 void opxium_window_get_framebuffer_size(OpxiumWindow* window, int* width, int* height) {

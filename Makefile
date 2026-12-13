@@ -6,7 +6,7 @@
 include mk/platform.mk
 
 CFLAGS := -Wall -Wextra -Wpedantic -std=c11 -MMD -MP
-CFLAGS += -I./include -I./vendor
+CFLAGS += -I./include -isystem ./vendor   # -isystem: no warnings from third-party code
 CFLAGS += $(OPX_PKG_CFLAGS)
 CFLAGS += -DOPXIUM_ROOT_DEFAULT=\"$(CURDIR)\"
 
@@ -76,7 +76,15 @@ $(LIB): $(OBJS)
 	@rm -f $@
 	@ar rcs $@ $(OBJS)
 
-$(OBJ_DIR)/%.o: %.c
+# Say what is wrong up front instead of failing on a missing header
+.PHONY: deps-check
+deps-check:
+	@[ -n "$(OPX_DEPS_OK)" ] || { \
+		echo "GLFW or Vulkan was not found, so the engine cannot be built."; \
+		echo "Install them with 'make deps', or run 'make doctor' to see what is missing."; \
+		exit 1; }
+
+$(OBJ_DIR)/%.o: %.c | deps-check
 	@mkdir -p $(dir $@)
 	@echo "[CC] $<"
 	@$(CC) $(CFLAGS) -c $< -o $@
@@ -91,7 +99,7 @@ $(SHADER_BUILD_DIR):
 define compile_shader
 	@command -v glslc >/dev/null 2>&1 || { echo "glslc not found. Run 'make deps' to install it."; exit 1; }
 	@echo "[SHADER] $<"
-	@glslc $< -o $@
+	@glslc -I$(SHADER_DIR)/include -MD -MF $@.d $< -o $@
 endef
 
 $(SHADER_BUILD_DIR)/%.vert.spv: $(SHADER_DIR)/%.vert | $(SHADER_BUILD_DIR)
@@ -110,11 +118,56 @@ run: lib
 	@echo "[RUN] $(PROJECT)"
 	@$(MAKE) --no-print-directory -C "$(PROJECT)" OPXIUM_DIR="$(CURDIR)" run
 
+# Run it and keep watching: saving a C file builds and starts it again, saving a shader, a picture or a
+# level file changes it while it runs
+.PHONY: live
+live: lib
+	@[ -d "$(PROJECT)" ] || { echo "Project '$(PROJECT)' not found. Create one with: make project <name>"; exit 1; }
+	@echo "[LIVE] $(PROJECT)"
+	@$(MAKE) --no-print-directory -C "$(PROJECT)" OPXIUM_DIR="$(CURDIR)" live
+
+# What is in a picture or animation, and which frame has which number:
+#   make art FILE=projects/my-game/assets/sprites/hero.aseprite
+#   make art FILE=tiles.png CELL=18x18
+.PHONY: art
+art: OUT ?= $(BUILD_DIR)/art.png
+art: $(LIB)
+	@[ -n "$(FILE)" ] || { echo "Usage: make art FILE=<picture or folder> [CELL=16x16]"; exit 1; }
+	@mkdir -p $(BUILD_DIR)/bin
+	@$(CC) $(CFLAGS) tools/art_info.c $(LIB) -o $(BUILD_DIR)/bin/art_info $(OPX_LDLIBS)
+	@mkdir -p "$(dir $(OUT))"
+	@# A path inside the active project is fine too
+	@file="$(FILE)"; [ -e "$$file" ] || [ ! -e "$(PROJECT)/$$file" ] || file="$(PROJECT)/$$file"; \
+	./$(BUILD_DIR)/bin/art_info "$$file" "$(OUT)" $(CELL)
+
+# A whole game in one C file: levels, pictures and all
+TINY_DIR := examples/tiny
+
+.PHONY: tiny tiny-check
+tiny: lib
+	@echo "[RUN] $(TINY_DIR)"
+	@$(MAKE) --no-print-directory -C $(TINY_DIR) OPXIUM_DIR="$(CURDIR)" run
+
+tiny-check: lib
+	@$(MAKE) --no-print-directory -C $(TINY_DIR) OPXIUM_DIR="$(CURDIR)" all
+
 # Run the feature demo (terrain, pathfinding, ECS, UI, sound)
 .PHONY: demo
 demo: lib
 	@echo "[RUN] $(DEMO_DIR)"
 	@$(MAKE) --no-print-directory -C $(DEMO_DIR) run
+
+# Run the showcase of slopes, ladders, moving platforms, raycasts, generators, rebinding and saves
+FEATURES_DIR := examples/features
+
+.PHONY: features features-check
+features: lib
+	@echo "[RUN] $(FEATURES_DIR)"
+	@$(MAKE) --no-print-directory -C $(FEATURES_DIR) OPXIUM_DIR="$(CURDIR)" run
+
+# Builds it without running it
+features-check: lib
+	@$(MAKE) --no-print-directory -C $(FEATURES_DIR) OPXIUM_DIR="$(CURDIR)" all
 
 # Unit tests (no GPU needed): every tests/test_*.c is built and run
 .PHONY: test
@@ -122,7 +175,7 @@ test: $(LIB)
 	@mkdir -p $(BUILD_DIR)/bin
 	@for t in tests/test_*.c; do \
 		name=$$(basename $$t .c); \
-		$(CC) $(CFLAGS) $$t $(LIB) -o $(BUILD_DIR)/bin/$$name $(OPX_LDLIBS) || exit 1; \
+		$(CC) $(CFLAGS) -iquote examples/coin-quest $$t $(LIB) -o $(BUILD_DIR)/bin/$$name $(OPX_LDLIBS) || exit 1; \
 		echo "[TEST] $$name"; \
 		./$(BUILD_DIR)/bin/$$name || exit 1; \
 	done
@@ -153,9 +206,10 @@ lessons-doc:
 
 # Create a game project in projects/<name> and make it the one `make run` runs:
 #   make project my-game        (or NAME=my-game, optionally DIR=<parent folder>)
+#   make project my-game FROM=tiny     start from the one-file game instead of an empty window
 .PHONY: project
 project:
-	@./tools/new-project.sh "$(PROJECT_NAME)" "$(DIR)"
+	@./tools/new-project.sh "$(PROJECT_NAME)" "$(DIR)" "$(FROM)"
 
 # The tutorial game (examples/coin-quest). `make tutorial` runs it.
 TUTORIAL_DIR := examples/coin-quest
@@ -169,12 +223,6 @@ tutorial: lib
 .PHONY: tutorial-check
 tutorial-check: lib
 	@$(MAKE) --no-print-directory -C $(TUTORIAL_DIR) OPXIUM_DIR="$(CURDIR)" all
-
-# Rebuild the tutorial game's maps and scenes from tools/coin_quest_maps.c
-.PHONY: tutorial-maps
-tutorial-maps: lib
-	@$(CC) $(CFLAGS) tools/coin_quest_maps.c $(LIB) -o $(BUILD_DIR)/bin/coin_quest_maps $(OPX_LDLIBS)
-	@./$(BUILD_DIR)/bin/coin_quest_maps
 
 # Regenerate the isometric island on the docs page from the engine's terrain generator
 .PHONY: island-art
@@ -197,7 +245,7 @@ docs:
 .PHONY: clean
 clean:
 	@echo "[CLEAN] Removing build directories"
-	@rm -rf $(BUILD_DIR) $(DEMO_DIR)/build $(STARTER_DIR)/build $(TUTORIAL_DIR)/build
+	@rm -rf $(BUILD_DIR) $(DEMO_DIR)/build $(STARTER_DIR)/build $(TUTORIAL_DIR)/build $(FEATURES_DIR)/build $(TINY_DIR)/build
 
 # Rebuild from scratch
 .PHONY: rebuild
@@ -219,6 +267,11 @@ else
 		glslc
 endif
 
+# Check that everything needed is installed, and say how to fix what is not
+.PHONY: doctor
+doctor:
+	@CC="$(CC)" ./tools/doctor.sh
+
 # Format source code
 .PHONY: format
 format:
@@ -232,28 +285,35 @@ help:
 	@echo "=========================="
 	@echo ""
 	@echo "Getting started:"
+	@echo "  make deps              - Install what the engine needs (once)"
+	@echo "  make doctor            - Check that everything is installed, and how to fix what is not"
 	@echo "  make run               - Run the active project (the empty starter until you make one)"
 	@echo "  make project my-game   - Create projects/my-game and make it the active project"
+	@echo "  make live              - Run it and start again whenever you save your C code"
+	@echo "  make art FILE=<file>   - Show the frames and clips in a picture, with their numbers"
+	@echo "  make tiny              - Run a whole game written in one C file (examples/tiny)"
 	@echo "  make demo              - Run the feature demo (terrain, pathfinding, ECS, UI)"
+	@echo "  make features          - Run the showcase (slopes, ladders, lifts, raycasts, caves, rebinding, saves)"
+	@echo "  make tutorial          - Run the tutorial game (examples/coin-quest)"
+	@echo "  make lesson N=1        - Learn C: run one of the fourteen lessons ('make lessons' for all)"
+	@echo "  make docs              - Open the docs in your browser"
 	@echo ""
 	@echo "Other targets:"
 	@echo "  all / release - Build the engine library and shaders (debug / optimized)"
 	@echo "  lib           - Build only libopxium.a and shaders"
-	@echo "  tutorial      - Run the tutorial game (examples/coin-quest)"
-	@echo "  tutorial-maps - Rebuild the tutorial game's maps from tools/coin_quest_maps.c"
 	@echo "  island-art    - Regenerate docs/images/island.svg from the terrain generator"
 	@echo "  factory-art   - Regenerate the roadmap factory art in docs/roadmap.html (needs Node)"
-	@echo "  docs          - Open the docs (docs/index.html) in your browser"
 	@echo "  test          - Run unit tests"
 	@echo "  shaders       - Compile GLSL shaders to SPIR-V"
 	@echo "  clean         - Remove build artifacts"
 	@echo "  rebuild       - Clean and rebuild"
-	@echo "  deps          - Install dependencies"
 	@echo "  format        - Format source code"
 	@echo "  help          - Show this help"
 	@echo ""
 	@echo "Options: PROJECT=<path> picks a project for one 'make run'; DIR=<folder> sets where"
-	@echo "'make project' creates it."
+	@echo "'make project' creates it;"
+	@echo "FROM=tiny starts it from the one-file game."
 
 # Dependency tracking
+-include $(SPV_SHADERS:=.d)
 -include $(OBJS:.o=.d)

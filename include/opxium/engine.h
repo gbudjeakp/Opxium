@@ -15,6 +15,7 @@
 #include "camera.h"
 #include "assets.h"
 #include "scene.h"
+#include "level.h"
 #include "project.h"
 #include "input.h"
 
@@ -72,10 +73,19 @@ struct OpxiumEngine {
     // Loaded files (see assets.h) and the current scene (see scene.h)
     OPXAssetMap       textureCache;
     OPXAssetMap       soundCache;
+    OPXAssetMap       shaderCache;
     OPXSpawnRegistry  spawnTypes;
     OPXScene          scene;
     bool              sceneLoaded;
     char              pendingScene[OPX_SCENE_NAME_MAX];
+    OPXLevelEntry     levels[OPX_MAX_LEVELS];   // written in C; see level.h
+    int               levelCount;
+    OPXArt**          arts;
+    int               artCount;
+    OPXAssetWatch*    watches;                  // files to read again when they change
+    int               watchCount;
+    uint64_t          sceneStamp;
+    double            nextReloadCheck;
 
     // Clay-driven UI + its Vulkan renderer
     OPXUIRenderer    uiRenderer;
@@ -99,6 +109,7 @@ struct OpxiumEngine {
 
     // State
     bool isRunning;
+    bool isDrawing;
     bool isInitialized;
 };
 
@@ -107,7 +118,8 @@ OpxiumResult opxium_engine_init(OpxiumEngine* engine, const OpxiumConfig* config
 void opxium_engine_run(OpxiumEngine* engine);
 void opxium_engine_shutdown(OpxiumEngine* engine);
 
-// Called once per frame after input is polled (game logic). dt is seconds since the last frame.
+// Called once per frame after input is polled (game logic). dt is seconds since the last frame, at
+// most 0.25.
 void opxium_engine_set_update_callback(OpxiumEngine* engine, OpxiumUpdateFn fn, void* userData);
 
 // Called zero or more times per frame at a constant step (config.fixedTimestep), just before the
@@ -128,6 +140,11 @@ void opxium_engine_set_ui_callback(OpxiumEngine* engine, OpxiumUIFn fn, void* us
 // Colour (RGB, 0-255) the window is cleared to each frame, behind sprites and UI.
 // A scene can set it with "background" in its JSON.
 void opxium_engine_set_clear_color(OpxiumEngine* engine, uint8_t r, uint8_t g, uint8_t b);
+
+// Fills the screen, or goes back to a window of the size it had before. Can be called any time;
+// start in fullscreen with "fullscreen": true in config/game.json.
+void opxium_engine_set_fullscreen(OpxiumEngine* engine, bool fullscreen);
+bool opxium_engine_is_fullscreen(const OpxiumEngine* engine);
 
 // Ends the main loop after the current frame
 void opxium_engine_request_quit(OpxiumEngine* engine);

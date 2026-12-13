@@ -1,6 +1,7 @@
 #include "opxium/scene.h"
 #include "opxium/engine.h"
 #include "opxium/assets.h"
+#include "opxium/level.h"
 #include "cJSON.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -128,6 +129,7 @@ bool opx_scene_parse(OPXScene* scene, const char* name, const char* json) {
         if (cJSON_IsNumber(z)) { e->hasZ = true; e->position.z = (float)z->valuedouble; }
         const cJSON* props = cJSON_GetObjectItemCaseSensitive(item, "props");
         e->props = cJSON_IsObject(props) ? (struct cJSON*)props : NULL;
+        e->value = number_or(cJSON_GetObjectItemCaseSensitive(props, "value"), 0.0f);
         scene->entityCount++;
     }
     place_entities(scene, 1.0f, NULL);
@@ -138,8 +140,24 @@ fail:
     return false;
 }
 
+OPXSceneEntity* opx_scene_add(OPXScene* scene, const char* type, int tileX, int tileY) {
+    if (!type || !*type || strlen(type) >= OPX_SCENE_TYPE_MAX) {
+        fprintf(stderr, "[Opxium Scene] %s: \"%s\" is not a usable entity type\n", scene->name, type ? type : "");
+        return NULL;
+    }
+    OPXSceneEntity* grown = realloc(scene->entities, sizeof(OPXSceneEntity) * (size_t)(scene->entityCount + 1));
+    if (!grown) return NULL;
+    scene->entities = grown;
+    OPXSceneEntity* e = &scene->entities[scene->entityCount++];
+    memset(e, 0, sizeof(*e));
+    snprintf(e->type, sizeof(e->type), "%s", type);
+    e->tileX = tileX;
+    e->tileY = tileY;
+    return e;
+}
+
 double opx_entity_prop_number(const OPXSceneEntity* entity, const char* name, double fallback) {
-    if (!entity->props) return fallback;
+    if (!entity->props) return entity->value != 0.0f && strcmp(name, "value") == 0 ? entity->value : fallback;
     const cJSON* item = cJSON_GetObjectItemCaseSensitive(entity->props, name);
     return cJSON_IsNumber(item) ? item->valuedouble : fallback;
 }
@@ -219,36 +237,48 @@ void opx_scene_change(OpxiumEngine* engine, const char* name) {
     snprintf(engine->pendingScene, sizeof(engine->pendingScene), "%s", name ? name : "");
 }
 
+void opx_scene_restart(OpxiumEngine* engine) {
+    if (engine->sceneLoaded) opx_scene_change(engine, engine->scene.name);
+}
+
 void opx_scene_draw(OpxiumEngine* engine) {
     const OPXScene* scene = &engine->scene;
     if (!engine->sceneLoaded || !scene->hasMap || !scene->hasTileset) return;
     opx_tilemap_draw(&engine->sprites, &scene->map, &scene->tileset, &engine->camera, NULL);
 }
 
-static bool load_scene(OpxiumEngine* engine, const char* name) {
+// A scene from scenes/<name>.json, with its map and tiles
+static bool read_scene_file(OpxiumEngine* engine, OPXScene* next, const char* name) {
     char file[OPX_SCENE_NAME_MAX + 8];
     snprintf(file, sizeof(file), "%s.json", name);
     char* text = opx_project_read_file(&engine->project, OPX_DIR_SCENES, file, NULL);
     if (!text) {
-        fprintf(stderr, "[Opxium Scene] scenes/%s not found\n", file);
+        fprintf(stderr, "[Opxium Scene] No level called \"%s\": none is registered with opx_level_register, and "
+                        "scenes/%s does not exist\n", name, file);
         return false;
     }
-
-    OPXScene* next = calloc(1, sizeof(OPXScene));
-    if (!next) { free(text); return false; }
     bool ok = opx_scene_parse(next, name, text);
     free(text);
-    if (!ok) { free(next); return false; }
-
-    if (!opx_tilemap_load(&next->map, &engine->project, next->tilemapFile)) {
-        opx_scene_free(next, NULL);
-        free(next);
-        return false;
-    }
+    if (!ok) return false;
+    if (!opx_tilemap_load(&next->map, &engine->project, next->tilemapFile)) return false;
     next->hasMap = true;
     if (next->tilesetFile[0] &&
         opx_assets_tileset(engine, next->tilesetFile, next->tileW, next->tileH, next->tileSpacing, &next->tileset))
         next->hasTileset = true;
+    return true;
+}
+
+static bool load_scene(OpxiumEngine* engine, const char* name) {
+    OPXScene* next = calloc(1, sizeof(OPXScene));
+    if (!next) return false;
+
+    // A level written in C comes before a file of the same name
+    const OPXLevelEntry* level = opx_level_find(engine, name);
+    if (level ? !opx_level_load(engine, next, level) : !read_scene_file(engine, next, name)) {
+        opx_scene_free(next, NULL);
+        free(next);
+        return false;
+    }
     place_entities(next, next->map.tileSize, &next->map);
 
     // The old scene goes only now that the new one has loaded
@@ -280,6 +310,8 @@ static bool load_scene(OpxiumEngine* engine, const char* name) {
             opx_sound_play(engine->audio, scene->music);
         }
     }
+
+    engine->sceneStamp = opx_assets_scene_stamp(engine);
 
     int spawned = opx_scene_spawn(scene, &engine->spawnTypes, engine, &engine->ecs);
     printf("[Opxium Scene] Loaded %s (%s, %dx%d tiles, %d entities)\n", scene->name,
