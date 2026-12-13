@@ -387,6 +387,7 @@ OpxiumResult opxium_engine_init(OpxiumEngine* engine, const OpxiumConfig* reques
     // Engine systems
     opx_world_init(&engine->ecs);
     opx_physics_init(&engine->physics);
+    engine->listenerFollowsCamera = true;
     opx_ui_init(&engine->ui, config->windowWidth, config->windowHeight);
     if (!opx_audio_init(&engine->audio)) {
         fprintf(stderr, "[Opxium] Audio init failed — continuing without audio\n");
@@ -488,6 +489,8 @@ void opxium_engine_run(OpxiumEngine* engine) {
             opx_world_run_systems(&engine->ecs, OPX_PHASE_FIXED_UPDATE, step);
             opx_physics_step(&engine->physics, step);
         }
+        if (engine->listenerFollowsCamera && engine->camera.viewW > 0.0f)
+            opx_audio_set_listener(engine->audio, opx_listener_from_camera(&engine->camera));
         draw_frame(engine);
     }
 

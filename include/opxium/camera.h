@@ -17,7 +17,7 @@ typedef enum {
     OPX_PROJ_ISO,
 } OPXProjection;
 
-typedef struct {
+typedef struct OPXCamera {
     OPXProjection projection;
     Vec2  position;     // world point shown at the centre of the screen
     float zoom;         // screen pixels per world unit (1 = pixel for pixel)

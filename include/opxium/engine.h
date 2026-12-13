@@ -59,6 +59,7 @@ struct OpxiumEngine {
     OPXWorld         ecs;
     OPXPhysicsWorld  physics;
     OPXAudio*        audio;
+    bool             listenerFollowsCamera;   // true to begin with; see "Sound with a place" in audio.h
     OPXUIContext     ui;
 
     // Project layout and named input actions (input/controls.json)

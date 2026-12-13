@@ -5,7 +5,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define OPX_MAX_SOUNDS 256
+// How many copies of sounds (opx_sound_play_once, opx_sound_play_at) are heard at the same time.
+// When all are busy a new one takes the place of the quietest, or is left out if it is quieter.
+#define OPX_MAX_VOICES 64
 
 typedef struct OPXSoundHandle { uint32_t id; } OPXSoundHandle;
 #define OPX_INVALID_SOUND ((OPXSoundHandle){UINT32_MAX})
@@ -17,18 +19,33 @@ typedef struct OPXAudio OPXAudio;
 bool opx_audio_init(OPXAudio** audio);
 void opx_audio_destroy(OPXAudio* audio);
 
+// The same without a sound card: nothing is heard, and opx_audio_render gives you what would have
+// been. For tests and for writing sound to a file. `frames` is the number of left/right pairs at
+// 48000 a second.
+bool opx_audio_init_silent(OPXAudio** audio);
+void opx_audio_render(OPXAudio* audio, float* stereo, uint32_t frames);
+
 // ── Sound loading / unloading ─────────────────────────────────────────────────
 
 // Load a sound file (WAV/MP3/FLAC/OGG). streaming=true for large music files.
 OPXSoundHandle opx_sound_load(OPXAudio* audio, const char* filePath, bool streaming);
 void           opx_sound_unload(OPXAudio* audio, OPXSoundHandle handle);
 
+// A second sound with the same audio data but its own position, volume and so on: one for every
+// torch, say. Streamed sounds cannot be copied.
+OPXSoundHandle opx_sound_copy(OPXAudio* audio, OPXSoundHandle handle);
+
 // Generate a short sine tone with a decaying envelope (no asset file needed).
 OPXSoundHandle opx_sound_create_tone(OPXAudio* audio, float frequencyHz, float durationSeconds);
 
 // ── Playback ──────────────────────────────────────────────────────────────────
 
+// Plays it, or does nothing if it is playing already. For music and anything you stop again.
 void  opx_sound_play(OPXAudio* audio, OPXSoundHandle handle);
+// Plays it from the start, over itself if it is still sounding. For coins, shots and footsteps.
+void  opx_sound_play_once(OPXAudio* audio, OPXSoundHandle handle);
+// The same, coming from a place in the world. Costs nothing when that is too far away to hear.
+void  opx_sound_play_at(OPXAudio* audio, OPXSoundHandle handle, Vec3 position);
 void  opx_sound_stop(OPXAudio* audio, OPXSoundHandle handle);
 void  opx_sound_pause(OPXAudio* audio, OPXSoundHandle handle);
 void  opx_sound_resume(OPXAudio* audio, OPXSoundHandle handle);
@@ -39,9 +56,40 @@ bool  opx_sound_is_playing(OPXAudio* audio, OPXSoundHandle handle);
 void  opx_sound_set_volume(OPXAudio* audio, OPXSoundHandle handle, float volume); // [0..1]
 void  opx_sound_set_pitch(OPXAudio* audio, OPXSoundHandle handle, float pitch);   // 1.0 = normal
 void  opx_sound_set_looping(OPXAudio* audio, OPXSoundHandle handle, bool loop);
-void  opx_sound_set_position(OPXAudio* audio, OPXSoundHandle handle, Vec3 pos); // 3D spatial
 
-// Master volume for all sounds
+// ── Sound with a place ────────────────────────────────────────────────────────
+//
+// A sound that was given a position is quieter further away and comes from the left or the right
+// speaker. One that was not is the same everywhere, which is what music and menus want.
+//
+// The engine puts the ears where the camera looks: near the middle of the screen a sound has its
+// full volume, and a whole screen's width from the middle there is silence. To decide that
+// yourself, for example to put the ears at the hero, set engine->listenerFollowsCamera to false
+// and call opx_audio_set_listener each frame, starting from opx_listener_from_camera if you like.
+
+void  opx_sound_set_position(OPXAudio* audio, OPXSoundHandle handle, Vec3 position);
+void  opx_sound_clear_position(OPXAudio* audio, OPXSoundHandle handle);   // everywhere again
+// How far this one carries, in world units: full volume up to `fullRange`, nothing from
+// `silentRange`. A waterfall carries further than a cricket. 0, 0 goes back to the listener's.
+void  opx_sound_set_range(OPXAudio* audio, OPXSoundHandle handle, float fullRange, float silentRange);
+
+typedef struct {
+    Vec3  position;
+    Vec3  right;         // the direction that is heard on the right
+    float fullRange;     // for sounds without a range of their own
+    float silentRange;
+} OPXListener;
+
+struct OPXCamera;
+OPXListener opx_listener_from_camera(const struct OPXCamera* camera);
+void        opx_audio_set_listener(OPXAudio* audio, OPXListener listener);
+OPXListener opx_audio_listener(const OPXAudio* audio);
+
+// How loud something would be there, from 0 to 1
+float       opx_audio_loudness(const OPXAudio* audio, Vec3 position);
+
+// ── Global ────────────────────────────────────────────────────────────────────
+
 void  opx_audio_set_master_volume(OPXAudio* audio, float volume);
 
 #endif // OPXIUM_AUDIO_H
