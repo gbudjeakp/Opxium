@@ -123,7 +123,7 @@
     <a class="el" href="#saves"><i>16</i><b>Sv</b><span>Saves</span><small>Keeping progress</small></a>
     <a class="el" href="#world"><i>17</i><b>Wo</b><span>World</span><small>Maps, generators, paths, rays</small></a>
     <a class="el" href="#ecs"><i>18</i><b>Ec</b><span>ECS</span><small>Entities and systems</small></a>
-    <a class="el" href="#physics"><i>19</i><b>Ph</b><span>Physics</span><small>3D bodies, colliders</small></a>
+    <a class="el" href="#physics"><i>19</i><b>Ph</b><span>Physics</span><small>Bodies, shapes, joints</small></a>
     <a class="el" href="#gravity"><i>20</i><b>Gm</b><span>Gravity modes</span><small>Jumping, slopes, ladders, lifts</small></a>
     <a class="el" href="#math"><i>21</i><b>Ma</b><span>Math</span><small>Vectors and matrices</small></a>
     <a class="el plan" href="roadmap.html"><i>22</i><b>Rm</b><span>Roadmap</span><small>Built and planned</small></a>
@@ -389,7 +389,7 @@ int main(void) {
 </tr>
 <tr>
 <td><code>engine-&gt;physics</code></td>
-<td>Rigid bodies: crates, balls and other loose objects</td>
+<td>Rigid bodies: crates, balls, chains, wheels and other loose objects</td>
 <td><a href="#physics">Physics</a></td>
 </tr>
 <tr>
@@ -1734,7 +1734,7 @@ opx_world_each(&amp;engine-&gt;ecs, opx_mask(POS, -1, -1, -1, -1, -1, -1, -1), c
 </section>
 <section class="page narrow" id="physics-section">
 <h1 id="physics">Physics and collision</h1>
-<p><a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/physics.h">physics.h</a> is for objects that fall, bounce, slide, tumble and stack. The world is <code>engine-&gt;physics</code> and the engine steps it at the fixed timestep, so all you do is add bodies and draw them. The Crates page of <code>make features</code> is a small example: <a href="https://github.com/gbudjeakp/Opxium/blob/main/examples/features/scripts/crates.c">crates.c</a>.</p>
+<p><a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/physics.h">physics.h</a> is for objects that fall, bounce, slide, tumble, stack and hang together. The world is <code>engine-&gt;physics</code> and the engine steps it at the fixed timestep, so all you do is add bodies and draw them. The Crates and Machines pages of <code>make features</code> are small examples: <a href="https://github.com/gbudjeakp/Opxium/blob/main/examples/features/scripts/crates.c">crates.c</a>.</p>
 <p>For a <strong>character</strong> on a tilemap use <a href="#gravity">gravity modes</a> instead. Those give you exact control over a jump; this gives you believable objects.</p>
 <pre><code class="language-c">OPXPhysicsWorld* world = &amp;engine-&gt;physics;
 
@@ -1748,7 +1748,7 @@ opx_collider_add_box(world, crate, vec3(0.5f, 0.5f, 0.5f));
 const OPXRigidBody* b = &amp;world-&gt;bodies[crate];                       // b-&gt;position, b-&gt;rotation
 </code></pre>
 <h2 id="physics-bodies">Bodies</h2>
-<p><code>opx_body_create(world, position, mass)</code> returns an id. There is no fixed number of bodies. <code>opx_body_destroy</code> takes the colliders along, and the id is used again later.</p>
+<p><code>opx_body_create(world, position, mass)</code> returns an id. There is no fixed number of bodies. <code>opx_body_destroy</code> takes the colliders and joints along, and the id is used again later.</p>
 <div class="table-wrap"><table>
 <thead><tr><th>Field</th><th>Meaning</th></tr></thead>
 <tbody>
@@ -1767,10 +1767,52 @@ const OPXRigidBody* b = &amp;world-&gt;bodies[crate];                       // b
 <tbody>
 <tr><td>Box</td><td><code>opx_collider_add_box(world, body, halfExtents)</code></td><td>Yes: it tips over and tumbles</td></tr>
 <tr><td>Sphere</td><td><code>opx_collider_add_sphere(world, body, radius)</code></td><td>Yes: it rolls</td></tr>
+<tr><td>Capsule</td><td><code>opx_collider_add_capsule(world, body, radius, halfLength)</code></td><td>Yes: a stick with round ends along the body's Y axis, for people, logs and chains</td></tr>
+<tr><td>Polygon</td><td><code>opx_collider_add_polygon(world, body, points, count, halfDepth)</code></td><td>Yes: a flat outline of 3 to 16 points, for 2D</td></tr>
+<tr><td>Hull</td><td><code>opx_collider_add_hull(world, body, points, count)</code></td><td>Yes: the shape you get by wrapping 4 to 32 points, such as a ramp or a rock</td></tr>
 <tr><td>Upright box</td><td><code>opx_collider_add_aabb(world, body, halfExtents)</code></td><td>Never, and neither does its body</td></tr>
 </tbody>
 </table></div>
-<p>A body can have several: set <code>world-&gt;colliders[id].offset</code> to place each one around the middle of the body, for a hammer or a table. <code>opx_collider_remove</code> takes one away.</p>
+<p>A body can have several, for a hammer, a table or any shape with a dent in it. Place each one around the middle of the body with its offset:</p>
+<pre><code class="language-c">uint32_t roof = opx_collider_add_box(world, car, vec3(0.5f, 0.2f, 0.5f));
+opx_collider_get(world, roof)-&gt;offset = vec3(0, 0.4f, 0);
+</code></pre>
+<p><code>opx_collider_remove</code> takes one away. A body balances on its position, so draw a polygon or hull around (0, 0). If yours starts at a corner, this puts it right:</p>
+<pre><code class="language-c">opx_collider_get(world, id)-&gt;offset = vec3_neg(opx_collider_centre(world, id));
+</code></pre>
+<h2 id="physics-joints">Joints</h2>
+<p>A joint holds two bodies the way they are when you make it, so place them first. Points and axes are in the world.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Make it with</th><th>What it does</th><th>For</th></tr></thead>
+<tbody>
+<tr><td><code>opx_joint_hinge(world, a, b, point, axis)</code></td><td>Turns around one axis</td><td>Doors, wheels, bridges</td></tr>
+<tr><td><code>opx_joint_ball(world, a, b, point)</code></td><td>Turns every way around a point</td><td>Chains, rag dolls</td></tr>
+<tr><td><code>opx_joint_slider(world, a, b, axis)</code></td><td>Moves along one axis</td><td>Lifts, pistons</td></tr>
+<tr><td><code>opx_joint_weld(world, a, b)</code></td><td>No movement at all</td><td>Glue that can break</td></tr>
+<tr><td><code>opx_joint_rod</code>, <code>opx_joint_rope</code> <code>(world, a, b, pointA, pointB)</code></td><td>Keeps the distance, or only stops it from growing</td><td>Sticks, ropes</td></tr>
+<tr><td><code>opx_joint_spring(world, a, b, pointA, pointB, frequency, damping)</code></td><td>Pulls back to the distance it started with</td><td>Springs, bouncy platforms</td></tr>
+</tbody>
+</table></div>
+<pre><code class="language-c">// A door that opens a quarter turn, hung from a static body
+uint32_t hinge = opx_joint_hinge(world, wall, door, vec3(0, 1, 0), vec3(0, 1, 0));
+opx_joint_set_limits(world, hinge, 0, 1.57f);
+
+// A wheel with a motor: 10 radians per second, with a torque of at most 12
+uint32_t axle = opx_joint_hinge(world, car, wheel, wheelPosition, vec3(0, 0, 1));
+opx_joint_set_motor(world, axle, 10, 12);
+
+// A shelf that comes off when it has to carry more than 150 newtons
+uint32_t glue = opx_joint_weld(world, wall, shelf);
+opx_joint_get(world, glue)-&gt;breakForce = 150;
+</code></pre>
+<ul>
+<li><strong>To hang something from the world,</strong> join it to a body with mass 0. That needs no collider.</li>
+<li><strong>In 2D</strong> the axis of every hinge is <code>vec3(0, 0, 1)</code>.</li>
+<li><strong>Limits, motors and springs</strong> work on hinges, sliders and distances. <code>opx_joint_value</code> tells you the angle, how far it has moved, or the distance. A motor with speed 0 is a brake.</li>
+<li><strong>A spring</strong> is set by how often it swings per second and how soon it stops: damping 0 swings for ever, 1 does not swing at all. The mass does not matter for this, and a spring that is far too stiff does not explode.</li>
+<li><strong>Joined bodies pass through each other.</strong> Set <code>bodiesCollide</code> on the joint if they should not.</li>
+<li><strong>Has it broken?</strong> Then <code>opx_joint_get</code> returns <code>NULL</code>. For drawing a rope, <code>opx_joint_points</code> gives both ends.</li>
+</ul>
 <h2 id="physics-callbacks">Finding out about hits</h2>
 <pre><code class="language-c">static void on_hit(OPXContact* c, void* userData) {
     Game* game = userData;
@@ -1780,7 +1822,16 @@ const OPXRigidBody* b = &amp;world-&gt;bodies[crate];                       // b
 world-&gt;onCollision = on_hit;
 world-&gt;collisionUserData = game;
 </code></pre>
-<p>It is called once for every pair that touches, each step, after everything has moved. You may create and destroy bodies in it. <code>OPXContact</code> has both bodies and colliders, the point, the direction from A to B and how fast they hit. Set <code>isTrigger</code> on a collider to be told about a touch without anything being pushed.</p>
+<p>It is called once for every pair that touches, each step, after everything has moved. You may create and destroy bodies in it. <code>OPXContact</code> has both bodies and colliders, the point, the direction from A to B and how fast they hit. Set <code>isTrigger</code> on a collider to be told about a touch without anything being pushed. Bodies that lie still against each other are reported every step as well, with a speed of 0.</p>
+<h2 id="physics-sleep">Sleeping</h2>
+<p>A group of bodies that has not moved for half a second falls asleep. From then on it takes next to no time, so a level can be full of crates. You hardly have to think about it: a push, a hit, a joint, or a change to what they lie on wakes them, and so does writing their position or speed directly.</p>
+<ul>
+<li>Other changes are not noticed. After changing the friction, the mass or a field of a joint, call <code>opx_body_wake(world, body)</code>.</li>
+<li><code>b-&gt;asleep</code> tells you whether a body sleeps. Only read it.</li>
+<li><code>world-&gt;sleepSpeed</code> is the speed below which a body counts as still (0.05). Make it smaller if things stop too soon in your game, or 0 to keep everything awake.</li>
+</ul>
+<h2 id="physics-fast">Fast bodies</h2>
+<p>A step moves a body in one jump, and a bullet could jump right over a wall. So the way of a body that jumps further than a quarter of its width is checked first, and it stops at the first thing it meets. This works by itself, for every shape and against things that move. Two exceptions: two small fast bodies can miss each other, and a fast body can skip a thin trigger, so make triggers thick.</p>
 <h2 id="physics-raycast">Raycasts</h2>
 <pre><code class="language-c">OPXPhysicsHit hit;
 if (opx_physics_raycast(world, gun, target, shooter, &amp;hit))   // ignores the body `shooter`
@@ -1797,16 +1848,18 @@ if (opx_physics_raycast(world, gun, target, shooter, &amp;hit))   // ignores the
 <h2 id="physics-step">What a step does</h2>
 <ol>
 <li>Forces and gravity change each body's speed.</li>
-<li>All colliders go into a tree of bounding boxes. Looking up what is near something only follows the branches that are near it, so no time is spent on pairs that are far apart.</li>
-<li>Pairs that touch give up to eight contact points. At each one the bodies may not move into each other, and may slide only as far as friction allows. Solving one point disturbs its neighbours, so all are solved <code>world-&gt;iterations</code> times (8), starting from the answer of the last step.</li>
-<li>Bodies move and turn, and those that still overlap are eased apart.</li>
+<li>All colliders go into two trees of bounding boxes: one for what moves, and one for what lies still, which is kept for as long as nothing in it changes. Looking up what is near something only follows the branches that are near it, so no time is spent on pairs that are far apart.</li>
+<li>Pairs that touch give up to eight contact points. At each one the bodies may not move into each other, and may slide only as far as friction allows. Solving one point disturbs its neighbours, so all are solved <code>world-&gt;iterations</code> times (8), starting from the answer of the last step. Joints take part in the same rounds, but all that hang together are solved at once (up to eight; more are taken in pieces), because a chain knows only as a whole what hangs on it. Joints that have come apart a little are pulled back without giving the bodies any speed.</li>
+<li>Bodies move and turn, and those that still overlap are eased apart. Fast ones stop at walls.</li>
+<li>Groups that have come to rest fall asleep.</li>
 </ol>
-<p>On an Apple laptop a step with 4,000 boxes and spheres lying on the ground takes about 3&nbsp;ms and one with 16,000 about 14&nbsp;ms. A raycast there takes less than a thousandth of a millisecond, except the first after a step, which brings the tree up to date. The overlap tests <code>opx_aabb_vs_aabb</code>, <code>opx_sphere_vs_sphere</code> and <code>opx_aabb_vs_sphere</code> can also be used on their own.</p>
+<p>On an Apple laptop a step with 4,000 boxes and spheres that move takes about 4&nbsp;ms and one with 16,000 about 16&nbsp;ms. Once they sleep it is 0.05 and 0.2&nbsp;ms. A raycast there takes less than a thousandth of a millisecond, except the first after a step, which brings the tree up to date. The overlap tests <code>opx_aabb_vs_aabb</code>, <code>opx_sphere_vs_sphere</code> and <code>opx_aabb_vs_sphere</code> can also be used on their own.</p>
 <h2 id="physics-known-limitations">Not included</h2>
 <ul>
-<li>Hinges, springs and other joints, and shapes other than boxes and spheres.</li>
-<li>Something small that moves further than its own size in one step can pass through a thin wall. Make the wall thicker, or raycast along its way as you would for a bullet.</li>
-<li>Bodies at rest are still worked on every step. With thousands of them, destroy what nobody can see.</li>
+<li>One collider cannot have a dent in it. Use several on one body.</li>
+<li>Only the way of a fast body is checked, not its turning: the end of a long stick that spins very fast can pass through something thin.</li>
+<li>Something more than about 50 times as heavy as the links of the chain it hangs on makes the chain stretch a little. Heavier links help.</li>
+<li>Joints that contradict each other, such as a weld that holds what a slider moves, give way instead of breaking. Set <code>breakForce</code> if they should.</li>
 </ul>
 </section>
 <section class="page narrow" id="gravity-section">

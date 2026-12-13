@@ -293,7 +293,7 @@ help:
 	@echo "  make art FILE=<file>   - Show the frames and clips in a picture, with their numbers"
 	@echo "  make tiny              - Run a whole game written in one C file (examples/tiny)"
 	@echo "  make demo              - Run the feature demo (terrain, pathfinding, ECS, UI)"
-	@echo "  make features          - Run the showcase (slopes, ladders, lifts, raycasts, caves, rebinding, saves)"
+	@echo "  make features          - Run the showcase (slopes, lifts, caves, crates, joints, rebinding, saves)"
 	@echo "  make tutorial          - Run the tutorial game (examples/coin-quest)"
 	@echo "  make lesson N=1        - Learn C: run one of the fourteen lessons ('make lessons' for all)"
 	@echo "  make docs              - Open the docs in your browser"

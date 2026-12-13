@@ -81,11 +81,13 @@ void hud_draw(OpxiumEngine* engine, const OPXUIInput* input, float dt, void* use
 
     static const char* const TITLES[PAGE_COUNT] = {
         "Movement: slopes, ladders, moving platforms, raycasts", "Worlds: generators and pathfinding",
-        "Heights: a ladder, a lift and a ferry seen from above", "Crates: rigid bodies, friction and raycasts"};
+        "Heights: a ladder, a lift and a ferry seen from above", "Crates: rigid bodies, friction and raycasts",
+        "Machines: hinges, motors, springs, ropes and glue"};
     static const char* const HINTS[PAGE_COUNT] = {
         "Move, jump, climb with up and down", "Hold the mouse to walk.  R: next world",
-        "Walk into the ladder to climb, off the top to go down", "Click to throw a ball.  R: build it up again"};
-    static char hint[128];
+        "Walk into the ladder to climb, off the top to go down", "Click to throw a ball.  R: build it up again",
+        "Left and right drive the car.  Click to throw a ball.  R: build it up again"};
+    static char hint[192];
     snprintf(hint, sizeof(hint), "%s.  Tab: next page  F1: menu  F11: fullscreen", HINTS[f->page]);
 
     const OPXPlatformBody* h = &f->movement.hero;
@@ -100,9 +102,17 @@ void hud_draw(OpxiumEngine* engine, const OPXUIInput* input, float dt, void* use
                                                                  : b->platform ? "riding" : "on the ground", b->z);
             break;
         case PAGE_CRATES:
-            snprintf(info, sizeof(info), "Balls thrown: %d. In the way: %s", f->crates.thrown,
-                     !f->crates.blocked ? "nothing" : engine->physics.bodies[f->crates.hit.body].isStatic ? "stone" : "wood");
-            break;
+        case PAGE_MACHINES: {
+            // Bodies at rest fall asleep and cost nothing. They are drawn darker.
+            int moving = 0, asleep = 0;
+            for (uint32_t i = 0; i < engine->physics.bodyCount; i++) {
+                const OPXRigidBody* body = &engine->physics.bodies[i];
+                if (body->active && !body->isStatic) { if (body->asleep) asleep++; else moving++; }
+            }
+            snprintf(info, sizeof(info), "Balls thrown: %d. In the way: %s. Awake: %d, asleep: %d", f->crates.thrown,
+                     !f->crates.blocked ? "nothing" : engine->physics.bodies[f->crates.hit.body].isStatic ? "stone" : "something loose",
+                     moving, asleep);
+        } break;
         default:
             snprintf(info, sizeof(info), "Hero: %s", h->climbing ? "climbing" : h->onSlope ? "on a slope" : h->platform ? "riding a platform"
                                                      : h->grounded ? "on the ground" : "in the air");
