@@ -20,14 +20,17 @@ static bool near(float a, float b, float tol) { return fabsf(a - b) <= tol; }
 #define DT (1.0f / 60.0f)
 #define TS 16.0f
 
-// '#' solid, '=' one-way, '/' and '\' slopes, 'H' ladder
+// '#' solid, '=' one-way, '/' and '\' slopes, 'aA' and 'Bb' gentle slopes up and down, 'H' ladder
 static OPXTilemap map_from(const char* const* rows, int h) {
     OPXTilemap map;
     opx_tilemap_create(&map, (int)strlen(rows[0]), h, TS);
     for (int y = 0; y < h; y++) {
         for (int x = 0; x < map.width; x++) {
             char c = rows[y][x];
-            opx_tilemap_at(&map, x, y)->flags = c == '#' ? OPX_TILE_BLOCKED : c == '=' ? OPX_TILE_ONEWAY
+            bool gentle = strchr("aABb", c) != NULL;
+            static const uint8_t halves[4] = {OPX_TILE_SLOPE_UP | OPX_TILE_SLOPE_LOW, OPX_TILE_SLOPE_UP | OPX_TILE_SLOPE_HIGH,
+                                              OPX_TILE_SLOPE_DOWN | OPX_TILE_SLOPE_HIGH, OPX_TILE_SLOPE_DOWN | OPX_TILE_SLOPE_LOW};
+            opx_tilemap_at(&map, x, y)->flags = gentle ? halves[c == 'a' ? 0 : c == 'A' ? 1 : c == 'B' ? 2 : 3] : c == '#' ? OPX_TILE_BLOCKED : c == '=' ? OPX_TILE_ONEWAY
                 : c == '/' ? OPX_TILE_SLOPE_UP : c == '\\' ? OPX_TILE_SLOPE_DOWN : c == 'H' ? OPX_TILE_LADDER : 0;
         }
     }
@@ -56,11 +59,28 @@ static float hill_surface(float x) {
     return (7 - up) * TS;
 }
 
-static void test_walk_over_hill(void) {
-    // Without the blocks on top: up three tiles, across and down again
-    const char* rows[8];
-    memcpy(rows, HILL, sizeof(rows));
-    rows[3] = "..................";
+// A gentle hill as long as HILL, half as steep, with a steep way down at its end
+static const char* const GENTLE[] = {
+    "..................",
+    "..................",
+    "..................",
+    "..................",
+    "..................",
+    "......aA#Bb.......",
+    "....aA#####\\......",
+    "##################",
+};
+
+static float gentle_surface(float x) {
+    float t = x / TS, up = 0;
+    if (t >= 4 && t < 8) up = (t - 4) / 2;
+    else if (t >= 8 && t < 9) up = 2;
+    else if (t >= 9 && t < 11) up = 2 - (t - 9) / 2;
+    else if (t >= 11 && t < 12) up = 12 - t;
+    return (7 - up) * TS;
+}
+
+static void walk_over(const char* const* rows, float (*surface)(float), float highest) {
     OPXTilemap map = map_from(rows, 8);
     OPXPlatformConfig cfg = opx_platformer_default_config(TS);
 
@@ -75,8 +95,7 @@ static void test_walk_over_hill(void) {
                 for (int i = 0; i < 2000 && (dir > 0 ? b.position.x < 250 : b.position.x > 24); i++) {
                     b.velocity.x = dir * speeds[s];
                     opx_platformer_step(&map, &b, &cfg, DT);
-                    float want = fminf(hill_surface(b.position.x), 7 * TS);
-                    if (want < 4 * TS) want = 4 * TS;
+                    float want = fmaxf(surface(b.position.x), highest);
                     if (!b.grounded) air++;
                     if (b.justLanded) landed++;
                     if (b.hitWallLeft || b.hitWallRight) walls++;
@@ -89,6 +108,62 @@ static void test_walk_over_hill(void) {
                 CHECK(off == 0);
             }
         }
+    }
+    opx_tilemap_destroy(&map);
+}
+
+static void test_walk_over_hill(void) {
+    // Without the blocks on top: up three tiles, across and down again
+    const char* rows[8];
+    memcpy(rows, HILL, sizeof(rows));
+    rows[3] = "..................";
+    walk_over(rows, hill_surface, 4 * TS);
+    walk_over(GENTLE, gentle_surface, 0);
+}
+
+static void test_gentle_slopes(void) {
+    OPXPlatformConfig cfg = opx_platformer_default_config(TS);
+    float left, right;
+    CHECK(!opx_tile_slope(OPX_TILE_BLOCKED | OPX_TILE_SLOPE_LOW, &left, &right));
+    CHECK(opx_tile_slope(OPX_TILE_SLOPE_UP, &left, &right) && left == 0.0f && right == 1.0f);
+    CHECK(opx_tile_slope(OPX_TILE_SLOPE_DOWN | OPX_TILE_SLOPE_HIGH, &left, &right) && left == 1.0f && right == 0.5f);
+
+    // A high half without its low half is a step: a wall at half a tile from its low side...
+    const char* const step[] = {"........", "........", "........", "....A##.", "########"};
+    OPXTilemap map = map_from(step, 5);
+    OPXPlatformBody b = opx_platformer_make(vec2(2 * TS, 3.5f * TS), vec2(5, 8));
+    for (int i = 0; i < 60; i++) { b.velocity.x = 100; opx_platformer_step(&map, &b, &cfg, DT); }
+    CHECK(b.hitWallRight && near(b.position.x, 4 * TS - 5, 0.01f) && near(bottom(&b), 4 * TS, 0.01f));
+    // ...which can be jumped over, after which it carries on up
+    opx_platformer_press_jump(&b, &cfg);
+    for (int i = 0; i < 40; i++) { b.velocity.x = 60; opx_platformer_step(&map, &b, &cfg, DT); }
+    CHECK(b.grounded && b.position.x > 5 * TS && near(bottom(&b), 3 * TS, 0.01f));
+    opx_tilemap_destroy(&map);
+
+    // A low half with a wall behind it: the wall still stands
+    const char* const wall[] = {"........", "........", "........", "....a##.", "########"};
+    map = map_from(wall, 5);
+    b = opx_platformer_make(vec2(2 * TS, 3.5f * TS), vec2(5, 8));
+    for (int i = 0; i < 60; i++) { b.velocity.x = 100; opx_platformer_step(&map, &b, &cfg, DT); }
+    CHECK(b.hitWallRight && b.onSlope && near(b.position.x, 5 * TS - 5, 0.01f));
+    opx_tilemap_destroy(&map);
+}
+
+static void test_slope_under_ceiling(void) {
+    // The way up is only a tile high at the top: a tall body stops on the slope, a small one passes
+    const char* const rows[] = {"..........", "..........", "....######", "..........", "..../#####", ".../######", "##########"};
+    OPXTilemap map = map_from(rows, 7);
+    OPXPlatformConfig cfg = opx_platformer_default_config(TS);
+    for (int tall = 0; tall < 2; tall++) {
+        OPXPlatformBody b = opx_platformer_make(vec2(24, 80), vec2(5, tall ? 10 : 7));
+        int stuck = 0;
+        for (int i = 0; i < 300; i++) {
+            b.velocity.x = 70;
+            opx_platformer_step(&map, &b, &cfg, DT);
+            if (b.position.x > 4 * TS && b.position.y - b.halfExtents.y < 3 * TS - 0.01f) stuck++;
+        }
+        CHECK(stuck == 0 && b.hitWallRight);
+        CHECK(tall ? b.position.x < 5 * TS : b.position.x > 9 * TS);
     }
     opx_tilemap_destroy(&map);
 }
@@ -273,7 +348,7 @@ static void test_soak(void) {
     const char* const rows[] = {
         "............................", "............................", "......====....../##\\........",
         "..H............/####\\.......", "..H####......./######\\...H..", "..H........##########...#H##",
-        "..H../\\..................H..", "..H./##\\....====.........H..", "############################",
+        "..H../\\........aABb......H..", "..H./##\\...aA######Bb....H..", "############################",
     };
     OPXTilemap map = map_from(rows, 9);
     OPXPlatformConfig cfg = opx_platformer_default_config(TS);
@@ -339,6 +414,8 @@ static void test_shapes(void) {
 
 int main(void) {
     test_walk_over_hill();
+    test_gentle_slopes();
+    test_slope_under_ceiling();
     test_slope_details();
     test_ladders();
     test_moving_platforms();

@@ -15,14 +15,15 @@ typedef struct {
     OPXTileCoord tile;      // the tile that stopped the ray
     OPXTileCoord before;    // the open tile the ray came from (equal to `tile` if it started inside)
     Vec3         point;     // where it was hit; z is height in levels (0 for opx_tilemap_raycast)
-    Vec3         normal;    // direction the hit face points; (0,0,1) is the top of a tile, and
-                            // (0,0,0) means the ray started inside the tile
+    Vec3         normal;    // direction the hit face points; (0,0,1) is the top of a tile, a slope
+                            // gives a slanted one, and (0,0,0) means the ray started inside the tile
     float        distance;  // from the start to `point` along the ground, in world units
 } OPXRayHit;
 
 // Flat ray, for side-view maps and for top-down maps where height does not matter. Stops at the
-// first tile with any of `stopFlags` set (for example OPX_TILE_BLOCKED | OPX_TILE_HAZARD). Tiles
-// count as full squares, slopes included. Outside the map is open space, and a ray that
+// first tile with any of `stopFlags` set (for example OPX_TILE_BLOCKED | OPX_TILE_HAZARD). A slope
+// (OPX_TILE_SLOPE_UP | OPX_TILE_SLOPE_DOWN) stops the ray at its surface; every other tile counts as
+// a full square. Outside the map is open space, and a ray that
 // ends exactly on a tile's edge has not reached it yet. Returns true on a hit; `hit` may be NULL if
 // you only need to know whether there was one.
 bool opx_tilemap_raycast(const OPXTilemap* map, Vec2 from, Vec2 to, uint8_t stopFlags, OPXRayHit* hit);

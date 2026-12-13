@@ -72,6 +72,85 @@ static void test_corners(void) {
     opx_tilemap_destroy(&map);
 }
 
+static const uint8_t SLOPES = OPX_TILE_SLOPE_UP | OPX_TILE_SLOPE_DOWN;
+
+static void test_slopes(void) {
+    OPXTilemap map;
+    opx_tilemap_create(&map, 10, 10, TS);
+    opx_tilemap_at(&map, 5, 5)->flags = OPX_TILE_SLOPE_UP;          // "/" from (50,60) to (60,50)
+    OPXRayHit hit;
+
+    // Straight down onto the middle, and along the row into the surface
+    CHECK(opx_tilemap_raycast(&map, vec2(55, 5), vec2(55, 95), SLOPES, &hit));
+    CHECK(near(hit.point.y, 55) && near(hit.normal.x, -0.70711f) && near(hit.normal.y, -0.70711f));
+    CHECK(opx_tilemap_raycast(&map, vec2(5, 52), vec2(95, 52), SLOPES, &hit));
+    CHECK(near(hit.point.x, 58) && near(hit.distance, 53) && hit.tile.x == 5 && hit.before.x == 4);
+    // Through the open corner, above the surface: nothing is hit. From the high side it is a wall.
+    CHECK(!opx_tilemap_raycast(&map, vec2(45, 56), vec2(56, 45), SLOPES, NULL));
+    CHECK(opx_tilemap_raycast(&map, vec2(95, 55), vec2(5, 55), SLOPES, &hit));
+    CHECK(near(hit.point.x, 60) && hit.normal.x == 1);
+    CHECK(opx_tilemap_raycast(&map, vec2(55, 95), vec2(55, 5), SLOPES, &hit) && near(hit.point.y, 60) && hit.normal.y == 1);
+    // Sliding exactly along the surface is not a hit, and neither is a flag that was not asked for
+    CHECK(!opx_tilemap_raycast(&map, vec2(45, 65), vec2(65, 45), SLOPES, NULL));
+    CHECK(!opx_tilemap_raycast(&map, vec2(55, 5), vec2(55, 95), OPX_TILE_BLOCKED, NULL));
+    // Starting in the ground
+    CHECK(opx_tilemap_raycast(&map, vec2(58, 58), vec2(58, 5), SLOPES, &hit) && hit.distance == 0);
+
+    // The high half of a gentle slope down: from 50 at its left to 55 at its right
+    opx_tilemap_at(&map, 5, 5)->flags = OPX_TILE_SLOPE_DOWN | OPX_TILE_SLOPE_HIGH;
+    CHECK(opx_tilemap_raycast(&map, vec2(58, 5), vec2(58, 95), SLOPES, &hit));
+    CHECK(near(hit.point.y, 54) && near(hit.normal.x, 0.44721f) && near(hit.normal.y, -0.89443f));
+    // Seen from above a slope is nothing special
+    CHECK(!opx_tilemap_raycast_height(&map, vec3(5, 55, 0.5f), vec3(95, 55, 0.5f), 0, NULL));
+    opx_tilemap_destroy(&map);
+}
+
+// Is this point in solid ground, slopes included?
+static bool in_ground(const OPXTilemap* map, float x, float y) {
+    int tx = (int)floorf(x), ty = (int)floorf(y);
+    const OPXTile* t = opx_tilemap_at(map, tx, ty);
+    float left, right;
+    if (!t) return false;
+    if (!opx_tile_slope(t->flags, &left, &right)) return (t->flags & OPX_TILE_BLOCKED) != 0;
+    return (float)(ty + 1) - y < left + (right - left) * (x - (float)tx) - 0.001f;
+}
+
+static void test_slopes_against_sampling(void) {
+    OPXTilemap map;
+    opx_tilemap_create(&map, 24, 24, 1.0f);
+    srand(11);
+    static const uint8_t kinds[] = {OPX_TILE_BLOCKED, OPX_TILE_SLOPE_UP, OPX_TILE_SLOPE_DOWN,
+        OPX_TILE_SLOPE_UP | OPX_TILE_SLOPE_LOW, OPX_TILE_SLOPE_UP | OPX_TILE_SLOPE_HIGH,
+        OPX_TILE_SLOPE_DOWN | OPX_TILE_SLOPE_LOW, OPX_TILE_SLOPE_DOWN | OPX_TILE_SLOPE_HIGH};
+    for (int i = 0; i < 24 * 24; i++) map.tiles[i].flags = rand() % 4 == 0 ? kinds[rand() % 7] : 0;
+    int late = 0, early = 0;
+    for (int r = 0; r < 4000; r++) {
+        Vec2 from = vec2(rand() % 2600 / 100.0f - 1, rand() % 2600 / 100.0f - 1);
+        Vec2 to = vec2(rand() % 2600 / 100.0f - 1, rand() % 2600 / 100.0f - 1), way = vec2_sub(to, from);
+        OPXRayHit hit;
+        bool got = opx_tilemap_raycast(&map, from, to, (uint8_t)(OPX_TILE_BLOCKED | SLOPES), &hit);
+        float length = vec2_len(way), first = -1;
+        for (int i = 0; i < 20000 && first < 0; i++) {
+            float t = i / 20000.0f;
+            if (in_ground(&map, from.x + way.x * t, from.y + way.y * t)) first = t * length;
+        }
+        if (first >= 0 && (!got || hit.distance > first + 0.01f)) late++;
+        // A hit must have ground right behind it
+        if (got && length > 0.1f) {
+            bool ground = false;
+            for (int i = 0; i <= 20; i++) {
+                Vec2 p = vec2_add(from, vec2_scale(way, (hit.distance + (float)i * 0.001f) / length));
+                for (int k = 0; k < 9; k++)   // and around it, for hits that only clip a corner
+                    ground = ground || in_ground(&map, p.x + (float)(k % 3 - 1) * 0.004f, p.y + (float)(k / 3 - 1) * 0.004f);
+            }
+            if (!ground) early++;
+        }
+    }
+    CHECK(late == 0);
+    CHECK(early == 0);
+    opx_tilemap_destroy(&map);
+}
+
 // Every ray must agree with simply sampling many points along it
 static void test_against_sampling(void) {
     OPXTilemap map;
@@ -173,6 +252,8 @@ int main(void) {
     test_flat();
     test_corners();
     test_against_sampling();
+    test_slopes();
+    test_slopes_against_sampling();
     test_heights();
     test_pick();
     if (failures) { fprintf(stderr, "%d check(s) failed\n", failures); return 1; }

@@ -6,7 +6,7 @@
 #define LADDER_TIME     0.2f
 #define MAX_SUBSTEPS    256
 
-typedef enum { TILE_OPEN, TILE_SOLID, TILE_ONEWAY, TILE_SLOPE_UP, TILE_SLOPE_DOWN } TileKind;
+typedef enum { TILE_OPEN, TILE_SOLID, TILE_ONEWAY, TILE_SLOPE } TileKind;
 
 // Everything a body can touch during one step
 typedef struct {
@@ -26,8 +26,7 @@ static TileKind tile_kind(const OPXTilemap* map, int x, int y) {
     if (y >= map->height) return TILE_OPEN;
     const OPXTile* t = &map->tiles[(size_t)y * (size_t)map->width + (size_t)x];
     if (t->flags & OPX_TILE_BLOCKED) return TILE_SOLID;
-    if (t->flags & OPX_TILE_SLOPE_UP) return TILE_SLOPE_UP;
-    if (t->flags & OPX_TILE_SLOPE_DOWN) return TILE_SLOPE_DOWN;
+    if (t->flags & (OPX_TILE_SLOPE_UP | OPX_TILE_SLOPE_DOWN)) return TILE_SLOPE;
     if (t->flags & OPX_TILE_ONEWAY) return TILE_ONEWAY;
     if ((t->flags & OPX_TILE_LADDER) && !is_ladder(map, x, y - 1)) return TILE_ONEWAY;   // its top
     return TILE_OPEN;
@@ -104,33 +103,46 @@ void opx_moving_platform_step(OPXMovingPlatform* p, float dt) {
 
 // ── Slopes ────────────────────────────────────────────────────────────────────
 // A slope holds the body up by the middle of its bottom edge. That means half the body sticks into
-// whatever is at the slope's high end before the middle gets there, so the tile next to the high
-// end must not act as a wall or a floor in that row.
+// whatever comes next on the way up before the middle gets there, so a tile that continues where a
+// slope ends must not act as a wall or a floor in that row.
 
-static bool behind_slope(const OPXTilemap* map, const OPXPlatformBody* b, int col, int row) {
-    int middle = tile_index(map, b->position.x);
-    if (col == middle) return false;
-    return col > middle ? tile_kind(map, col - 1, row) == TILE_SLOPE_UP
-                        : tile_kind(map, col + 1, row) == TILE_SLOPE_DOWN;
+// How high the ground in a tile is at its left or right side, as a part of the tile
+static float side_height(const OPXTilemap* map, int col, int row, bool rightSide) {
+    TileKind kind = tile_kind(map, col, row);
+    if (kind == TILE_SOLID) return 1.0f;
+    float left, right;
+    if (kind != TILE_SLOPE || !opx_tile_slope(opx_tilemap_at(map, col, row)->flags, &left, &right)) return 0.0f;
+    return rightSide ? right : left;
 }
 
-// Does the tile stop sideways movement in direction dir? Slopes are walls only at their high end.
-static bool blocks_sideways(const OPXTilemap* map, const OPXPlatformBody* b, int col, int row, int dir) {
+// Does the ground of the tile before this one, seen from the body, end as high as this one starts?
+static bool continues_slope(const OPXTilemap* map, const OPXPlatformBody* b, int col, int row) {
+    int middle = tile_index(map, b->position.x);
+    if (col == middle) return false;
+    int before = col > middle ? col - 1 : col + 1;
+    if (tile_kind(map, before, row) != TILE_SLOPE) return false;
+    return side_height(map, before, row, col > middle) >= side_height(map, col, row, col < middle) - EPS;
+}
+
+// Is the near side of the tile a wall for this body?
+static bool blocks_sideways(const OPXTilemap* map, const OPXPlatformBody* b, int col, int row) {
     TileKind kind = tile_kind(map, col, row);
-    bool wall = kind == TILE_SOLID || (kind == TILE_SLOPE_UP && dir < 0) || (kind == TILE_SLOPE_DOWN && dir > 0);
-    if (!wall || behind_slope(map, b, col, row)) return false;
-    // Already over this slope, for example walking down it
-    return kind == TILE_SOLID || tile_index(map, b->position.x) != col;
+    if (kind != TILE_SOLID && kind != TILE_SLOPE) return false;
+    if (continues_slope(map, b, col, row)) return false;
+    if (kind == TILE_SOLID) return true;
+    int middle = tile_index(map, b->position.x);
+    if (middle == col) return false;   // already over this slope, for example walking down it
+    float height = side_height(map, col, row, col < middle) * map->tileSize;
+    return height > 0.0f && b->position.y + b->halfExtents.y > (float)(row + 1) * map->tileSize - height + EPS;
 }
 
 // Height of the slope surface under the middle of the body in the given row, if there is one
 static bool slope_surface(const OPXTilemap* map, float x, int row, float* surface) {
     const float ts = map->tileSize;
     int col = tile_index(map, x);
-    TileKind kind = tile_kind(map, col, row);
-    if (kind != TILE_SLOPE_UP && kind != TILE_SLOPE_DOWN) return false;
-    float across = x - (float)col * ts;
-    *surface = kind == TILE_SLOPE_UP ? (float)(row + 1) * ts - across : (float)row * ts + across;
+    if (tile_kind(map, col, row) != TILE_SLOPE) return false;
+    float left = side_height(map, col, row, false), right = side_height(map, col, row, true);
+    *surface = (float)(row + 1) * ts - (left * ts + (right - left) * (x - (float)col * ts));
     return true;
 }
 
@@ -157,10 +169,9 @@ static void move_x(const Level* level, OPXPlatformBody* b, float dx) {
     int y1 = tile_index(map, b->position.y + b->halfExtents.y - EPS);
 
     // Only the column the leading edge moves into can be hit
-    int dir = dx > 0.0f ? 1 : -1;
     int col = dx > 0.0f ? tile_index(map, nx + b->halfExtents.x - EPS) : tile_index(map, nx - b->halfExtents.x);
     for (int y = y0; y <= y1; y++) {
-        if (!blocks_sideways(map, b, col, y, dir)) continue;
+        if (!blocks_sideways(map, b, col, y)) continue;
         if (dx > 0.0f) { nx = (float)col * ts - b->halfExtents.x; b->hitWallRight = true; }
         else           { nx = (float)(col + 1) * ts + b->halfExtents.x; b->hitWallLeft = true; }
         b->velocity.x = 0.0f;
@@ -201,7 +212,7 @@ static void move_y(const Level* level, OPXPlatformBody* b, float dy) {
         int row = tile_index(map, ny + b->halfExtents.y - EPS);
         for (int x = x0; x <= x1; x++) {
             TileKind kind = tile_kind(map, x, row);
-            bool lands = (kind == TILE_SOLID && !behind_slope(map, b, x, row)) ||
+            bool lands = (kind == TILE_SOLID && !continues_slope(map, b, x, row)) ||
                          (kind == TILE_ONEWAY && !ignoreOneWay && prevBottom <= (float)row * ts + EPS);
             if (!lands) continue;
             land(b, &ny, (float)row * ts, NULL);
@@ -213,10 +224,10 @@ static void move_y(const Level* level, OPXPlatformBody* b, float dy) {
         float underside = (float)(row + 1) * ts;
         for (int x = x0; x <= x1; x++) {
             TileKind kind = tile_kind(map, x, row);
-            bool slope = kind == TILE_SLOPE_UP || kind == TILE_SLOPE_DOWN;
+            bool slope = kind == TILE_SLOPE;
             if (kind != TILE_SOLID && !slope) continue;
             // Standing on a slope puts the head inside these tiles; they only stop it from below
-            if ((slope || behind_slope(map, b, x, row)) && prevTop < underside - EPS) continue;
+            if ((slope || continues_slope(map, b, x, row)) && prevTop < underside - EPS) continue;
             ny = underside + b->halfExtents.y;
             b->velocity.y = 0.0f;
             b->hitCeiling = true;
@@ -226,15 +237,31 @@ static void move_y(const Level* level, OPXPlatformBody* b, float dy) {
     b->position.y = ny;
 }
 
+// Is the top of the body in solid ground?
+static bool head_stuck(const OPXTilemap* map, const OPXPlatformBody* b) {
+    int row = tile_index(map, b->position.y - b->halfExtents.y + EPS);
+    int x1 = tile_index(map, b->position.x + b->halfExtents.x - EPS);
+    for (int x = tile_index(map, b->position.x - b->halfExtents.x); x <= x1; x++)
+        if (tile_kind(map, x, row) == TILE_SOLID && !continues_slope(map, b, x, row)) return true;
+    return false;
+}
+
 static void move(const Level* level, OPXPlatformBody* b, float dx, float dy) {
     // In pieces no bigger than half a tile so nothing slips through a thin floor
     int steps = (int)ceilf(fmaxf(fabsf(dx), fabsf(dy)) / (0.5f * level->map->tileSize));
     if (steps < 1) steps = 1;
     if (steps > MAX_SUBSTEPS) steps = MAX_SUBSTEPS;
     for (int i = 0; i < steps; i++) {
+        Vec2 before = b->position;
         move_x(level, b, dx / (float)steps);
         move_y(level, b, dy / (float)steps);
         rest_on_slope(level->map, b);
+        if (b->onSlope && b->position.x != before.x && head_stuck(level->map, b)) {
+            // The slope goes up under a ceiling that is too low: this is as far as it gets
+            if (b->position.x > before.x) b->hitWallRight = true; else b->hitWallLeft = true;
+            b->position   = before;
+            b->velocity.x = 0.0f;
+        }
     }
 }
 
@@ -359,9 +386,9 @@ void opx_platformer_step_on(const OPXTilemap* map, OPXPlatformBody* body, const 
     int left  = tile_index(map, body->position.x - body->halfExtents.x - probe);
     int above = tile_index(map, body->position.y - body->halfExtents.y - probe);
     for (int y = y0; y <= y1; y++) {
-        if (blocks_sideways(map, body, right, y, 1)) body->hitWallRight = true;
-        if (blocks_sideways(map, body, left, y, -1)) body->hitWallLeft = true;
+        if (blocks_sideways(map, body, right, y)) body->hitWallRight = true;
+        if (blocks_sideways(map, body, left, y)) body->hitWallLeft = true;
     }
     for (int x = x0; x <= x1; x++)
-        if (tile_kind(map, x, above) == TILE_SOLID && !behind_slope(map, body, x, above)) body->hitCeiling = true;
+        if (tile_kind(map, x, above) == TILE_SOLID && !continues_slope(map, body, x, above)) body->hitCeiling = true;
 }

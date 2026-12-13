@@ -4,6 +4,9 @@
 
 #define TIE_EPS    1e-9   // two grid lines crossed at once: the ray goes exactly through a corner
 #define HEIGHT_EPS 1e-4   // skimming along the top of flat ground is not a hit
+#define SLOPE_EPS  1e-6   // nor is skimming along a slope
+
+#define SLOPES (OPX_TILE_SLOPE_UP | OPX_TILE_SLOPE_DOWN)
 
 typedef struct {
     const OPXTilemap* map;
@@ -13,35 +16,63 @@ typedef struct {
     bool    useHeight;
 } Ray;
 
-// Does this tile stop the ray while it crosses it from t0 to t1? Sets *tHit to where.
-static bool tile_stops(const Ray* r, int x, int y, double t0, double t1, double* tHit, bool* onTop) {
+// Where a tile stopped the ray
+typedef struct {
+    double t;
+    bool   onSurface;   // came down onto the top or a slope, instead of through a side
+    Vec3   normal;      // of that surface
+} Stop;
+
+// The ground of a slope tile is everything under a slanted line. How far the ray is above that line
+// changes evenly on its way through the tile, so comparing both ends is enough.
+static bool slope_stops(const Ray* r, int x, int y, uint8_t flags, double t0, double t1, Stop* stop) {
+    float left, right;
+    if (!opx_tile_slope(flags, &left, &right)) return false;
+    double rise = right - left, above[2], t[2] = {t0, t1};
+    for (int i = 0; i < 2; i++) {
+        double across = r->x + r->dx * t[i] - x, up = (double)(y + 1) - (r->y + r->dy * t[i]);
+        above[i] = up - (left + rise * across);
+    }
+    if (above[0] < -SLOPE_EPS) return true;   // in through the side or from below
+    if (above[1] >= -SLOPE_EPS) return false;
+    stop->t = t0 + (t1 - t0) * fmax(0.0, above[0]) / (fmax(0.0, above[0]) - above[1]);
+    stop->onSurface = true;
+    stop->normal = vec3_norm(vec3((float)-rise, -1.0f, 0.0f));
+    return true;
+}
+
+// Does this tile stop the ray while it crosses it from t0 to t1?
+static bool tile_stops(const Ray* r, int x, int y, double t0, double t1, Stop* stop) {
     const OPXTile* tile = opx_tilemap_at(r->map, x, y);
     if (!tile) return false;
-    *tHit = t0;
-    *onTop = false;
-    if (tile->flags & r->stopFlags) return true;
+    *stop = (Stop){t0, false, {{0, 0, 0}}};
+    uint8_t flags = tile->flags;
+    if (!r->useHeight && (flags & SLOPES)) {
+        if ((flags & r->stopFlags & SLOPES) && slope_stops(r, x, y, flags, t0, t1, stop)) return true;
+        flags &= (uint8_t)~(SLOPES | OPX_TILE_SLOPE_LOW | OPX_TILE_SLOPE_HIGH);
+    }
+    if (flags & r->stopFlags) return true;
     if (!r->useHeight) return false;
 
     double top = (double)tile->height - HEIGHT_EPS;
     if (r->z + r->dz * t0 < top) return true;          // hits the side
     if (r->z + r->dz * t1 < top) {                     // comes down onto the top
-        *tHit = ((double)tile->height - r->z) / r->dz;
-        if (*tHit < t0) *tHit = t0;
-        if (*tHit > t1) *tHit = t1;
-        *onTop = true;
+        stop->t = fmax(t0, fmin(t1, ((double)tile->height - r->z) / r->dz));
+        stop->onSurface = true;
+        stop->normal = vec3(0, 0, 1);
         return true;
     }
     return false;
 }
 
-static void fill_hit(const Ray* r, OPXRayHit* hit, int x, int y, int px, int py, double t, bool onTop) {
+static void fill_hit(const Ray* r, OPXRayHit* hit, int x, int y, int px, int py, const Stop* stop) {
     if (!hit) return;
-    const double ts = r->map->tileSize;
+    const double ts = r->map->tileSize, t = stop->t;
     hit->tile     = (OPXTileCoord){x, y};
     hit->before   = (OPXTileCoord){px, py};
     hit->point    = vec3((float)((r->x + r->dx * t) * ts), (float)((r->y + r->dy * t) * ts),
                          (float)(r->z + r->dz * t));
-    hit->normal   = onTop ? vec3(0, 0, 1) : vec3((float)(px - x), (float)(py - y), 0);
+    hit->normal   = stop->onSurface ? stop->normal : vec3((float)(px - x), (float)(py - y), 0);
     hit->distance = (float)(sqrt(r->dx * r->dx + r->dy * r->dy) * t * ts);
 }
 
@@ -85,10 +116,9 @@ static bool cast(const Ray* r, OPXRayHit* hit) {
         double ty = sy ? ((double)(y + (sy > 0)) - r->y) / r->dy : INFINITY;
         double next = fmin(fmin(tx, ty), tEnd);
 
-        double tHit;
-        bool onTop;
-        if (tile_stops(r, x, y, t, next, &tHit, &onTop)) {
-            fill_hit(r, hit, x, y, px, py, tHit, onTop);
+        Stop stop;
+        if (tile_stops(r, x, y, t, next, &stop)) {
+            fill_hit(r, hit, x, y, px, py, &stop);
             return true;
         }
         if (fmin(tx, ty) >= tEnd) return false;
@@ -97,12 +127,10 @@ static bool cast(const Ray* r, OPXRayHit* hit) {
         py = y;
         if (fabs(tx - ty) < TIE_EPS) {
             // Exactly through a corner: it squeezes past one blocked side tile but not between two
-            double hx, hy;
-            bool topX, topY;
-            bool sideX = tile_stops(r, x + sx, y, next, next, &hx, &topX);
-            bool sideY = tile_stops(r, x, y + sy, next, next, &hy, &topY);
-            if (sideX && sideY) {
-                fill_hit(r, hit, x + sx, y, px, py, hx, false);
+            Stop stopX, stopY;
+            if (tile_stops(r, x + sx, y, next, next, &stopX) && tile_stops(r, x, y + sy, next, next, &stopY)) {
+                stopX.onSurface = false;
+                fill_hit(r, hit, x + sx, y, px, py, &stopX);
                 return true;
             }
             x += sx;

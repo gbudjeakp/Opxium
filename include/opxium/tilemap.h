@@ -8,10 +8,15 @@
 #define OPX_TILE_BLOCKED   0x01  // impassable (water, walls)
 #define OPX_TILE_ONEWAY    0x02  // side-view platforms: solid from above, passable from below and the sides
 #define OPX_TILE_HAZARD    0x04  // harmful to touch (spikes, lava); does not block movement, your game decides what it does
+#define OPX_TILE_LADDER    0x20  // can be climbed. Side view: see platformer.h. Seen from above: every side of this
+                                 // raised tile is a ladder (see body25.h).
 // Side view only (see platformer.h); top-down movement and pathfinding ignore these
 #define OPX_TILE_SLOPE_UP   0x08  // "/" ground that rises to the right, one tile high
 #define OPX_TILE_SLOPE_DOWN 0x10  // "\" ground that falls to the right, one tile high
-#define OPX_TILE_LADDER     0x20  // can be climbed; the top of a ladder can be stood on
+// With one of the above: a gentle slope, two tiles long and one high. LOW is the half at the foot
+// and HIGH the half at the top, so from left to right "/" is LOW, HIGH and "\" is HIGH, LOW.
+#define OPX_TILE_SLOPE_LOW  0x40
+#define OPX_TILE_SLOPE_HIGH 0x80
 
 // Tile id that draws nothing (use it for empty space in side-view maps)
 #define OPX_TILE_NONE      0xFFFF
@@ -49,6 +54,10 @@ OPXTile* opx_tilemap_at(const OPXTilemap* map, int x, int y); // NULL when out o
 
 OPXTileCoord opx_tilemap_world_to_tile(const OPXTilemap* map, Vec2 position);
 Vec2         opx_tilemap_tile_center(const OPXTilemap* map, OPXTileCoord tile);
+
+// The shape of a slope tile: how high its surface is at the left and right edge, from 0 (the bottom
+// of the tile) to 1 (the top). In between it is a straight line. False if it is not a slope.
+bool opx_tile_slope(uint8_t flags, float* left, float* right);
 
 // ── Collision queries ─────────────────────────────────────────────────────────
 

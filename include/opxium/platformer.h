@@ -10,9 +10,10 @@
 // Tile flags:
 //   OPX_TILE_BLOCKED      solid
 //   OPX_TILE_ONEWAY       a platform you can jump up through and stand on
-//   OPX_TILE_SLOPE_UP     "/" and OPX_TILE_SLOPE_DOWN "\": ramps one tile high. The middle of the
-//                         body's bottom edge follows the surface. Put solid ground under them and at
-//                         their high end
+//   OPX_TILE_SLOPE_UP     "/" and OPX_TILE_SLOPE_DOWN "\": ramps one tile high. Add _LOW and _HIGH for
+//                         the two halves of a gentle one, two tiles long. The middle of the body's
+//                         bottom edge follows the surface. Put solid ground under them and at their
+//                         high end
 //   OPX_TILE_LADDER       climb by setting body.climb; standing on the top tile works like ONEWAY
 // Outside the map the left, right and top are walls and the
 // bottom is open: a body that falls past the last row keeps falling, so your game can notice

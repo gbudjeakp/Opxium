@@ -44,6 +44,17 @@ Vec2 opx_tilemap_tile_center(const OPXTilemap* map, OPXTileCoord tile) {
 
 // ── Collision ─────────────────────────────────────────────────────────────────
 
+bool opx_tile_slope(uint8_t flags, float* left, float* right) {
+    bool up = flags & OPX_TILE_SLOPE_UP;
+    if (!up && !(flags & OPX_TILE_SLOPE_DOWN)) return false;
+    bool lowHalf = flags & OPX_TILE_SLOPE_LOW, highHalf = flags & OPX_TILE_SLOPE_HIGH;
+    float foot = highHalf && !lowHalf ? 0.5f : 0.0f;
+    float top  = lowHalf && !highHalf ? 0.5f : 1.0f;
+    *left  = up ? foot : top;
+    *right = up ? top : foot;
+    return true;
+}
+
 bool opx_tilemap_is_blocked(const OPXTilemap* map, int x, int y) {
     const OPXTile* t = opx_tilemap_at(map, x, y);
     return !t || (t->flags & OPX_TILE_BLOCKED);
