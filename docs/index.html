@@ -183,7 +183,7 @@
 </tr>
 <tr>
 <td><a href="#ecs">ECS</a></td>
-<td>Sparse-set entity component system; the engine runs registered systems each frame and at the fixed timestep</td>
+<td>Entity component system without fixed limits; the engine runs your systems each frame and at the fixed timestep</td>
 </tr>
 <tr>
 <td><a href="#world">World</a></td>
@@ -191,11 +191,11 @@
 </tr>
 <tr>
 <td><a href="#physics">Physics</a></td>
-<td>3D AABB/sphere collision with impulse resolution (not yet fed any bodies)</td>
+<td>Boxes and spheres that fall, roll, tumble and stack, in 3D or 2D, with friction, raycasts and hit callbacks</td>
 </tr>
 <tr>
 <td><a href="#gravity">Gravity modes</a></td>
-<td>2.5D bodies (jump, fall off ledges) and 2D platformer bodies (one-way and moving platforms, slopes, ladders, coyote time) on a tilemap, and 2D shapes for touching things</td>
+<td>2.5D bodies (jumping, ledges, ladders, lifts and ferries) and 2D platformer bodies (one-way and moving platforms, slopes, ladders, coyote time) on a tilemap, and 2D shapes for touching things</td>
 </tr>
 <tr>
 <td><a href="#math">Math</a></td>
@@ -247,7 +247,7 @@ make live              # run it, and start it again whenever you save your C cod
 make run PROJECT=path  # run a specific project once, without changing the active one
 make art FILE=hero.png # show the frames and clips in a picture, with their numbers
 make tiny              # run a whole game written in one C file
-make features          # run the showcase (slopes, ladders, lifts, raycasts, caves, rebinding, saves)
+make features          # run the showcase (slopes, ladders, lifts, crates, raycasts, caves, rebinding, saves)
 make demo              # run the feature demo (terrain, pathfinding, ECS, UI, sound)
 make tutorial          # run the tutorial game (Coin Quest: a 2.5D island and a 2D tower)
 make test              # unit tests
@@ -389,7 +389,7 @@ int main(void) {
 </tr>
 <tr>
 <td><code>engine-&gt;physics</code></td>
-<td>3D rigid-body world</td>
+<td>Rigid bodies: crates, balls and other loose objects</td>
 <td><a href="#physics">Physics</a></td>
 </tr>
 <tr>
@@ -1376,7 +1376,7 @@ opx_camera_clamp(&amp;engine-&gt;camera, vec2(0, 0), mapSizeInWorldUnits);    //
 <h1 id="audio">Audio</h1>
 <p>Audio uses <a href="https://miniaud.io">miniaudio</a> (<code>vendor/miniaudio.h</code>, implemented once in <code>src/audio/audio.c</code>). The API is in <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/audio.h">audio.h</a>.</p>
 <h2 id="audio-handles">Handles</h2>
-<p>Sounds are referenced by <code>OPXSoundHandle</code>, an index into a fixed table of <code>OPX_MAX_SOUNDS</code> (256). <code>OPX_INVALID_SOUND</code> is returned on failure, and every call is a no-op on an invalid handle.</p>
+<p>A sound is an <code>OPXSoundHandle</code>, and you can load as many as you like. <code>OPX_INVALID_SOUND</code> is returned on failure, and every call is a no-op on an invalid handle.</p>
 <h2 id="audio-lifecycle">Lifecycle</h2>
 <pre><code class="language-c">OPXAudio* audio;
 if (!opx_audio_init(&amp;audio)) { /* continue without sound */ }
@@ -1388,7 +1388,8 @@ opx_audio_destroy(audio);   // also unloads remaining sounds
 <pre><code class="language-c">OPXSoundHandle music = opx_sound_load(audio, &quot;assets/music.ogg&quot;, true);  // stream
 OPXSoundHandle beep  = opx_sound_create_tone(audio, 660.0f, 0.18f);       // generated
 
-opx_sound_play(audio, beep);
+opx_sound_play(audio, music);
+opx_sound_play_once(audio, beep);         // again and again, over itself
 opx_sound_set_volume(audio, music, 0.5f);
 opx_sound_set_looping(audio, music, true);
 opx_audio_set_master_volume(audio, 0.7f);
@@ -1396,12 +1397,31 @@ opx_audio_set_master_volume(audio, 0.7f);
 <ul>
 <li>Formats: WAV, MP3, FLAC, OGG. Pass <code>streaming = true</code> for long music.</li>
 <li><code>opx_sound_create_tone</code> makes a mono sine with a linear decay and keeps its own PCM copy.</li>
-<li><code>opx_sound_play</code> rewinds a sound that has finished, so one-shots can be replayed.</li>
-<li>Also available: stop, pause, resume, <code>is_playing</code>, pitch, and 3D position.</li>
+<li><code>opx_sound_play</code> does nothing if the sound is playing already. That is right for music and anything you stop again.</li>
+<li><code>opx_sound_play_once</code> always plays, over itself if need be. That is right for coins, shots and footsteps.</li>
+<li><code>opx_sound_copy</code> gives a second sound with its own volume and position that shares the file's data.</li>
+<li>Also available: stop, pause, resume, <code>is_playing</code> and pitch.</li>
 </ul>
-<div class="callout note">
-<p><code>opx_sound_set_position</code> sets a 3D position but there is no listener update yet, so spatialization is not meaningful until a camera drives the listener.</p>
-</div>
+<h2 id="audio-places">Sounds with a place</h2>
+<pre><code class="language-c">opx_sound_play_at(engine-&gt;audio, game-&gt;explosion, vec3(enemy.x, enemy.y, 0));   // once, over there
+
+OPXSoundHandle fall = opx_assets_sound(engine, &quot;sfx/waterfall.ogg&quot;);            // all the time
+opx_sound_set_looping(engine-&gt;audio, fall, true);
+opx_sound_set_position(engine-&gt;audio, fall, vec3(640, 200, 0));
+opx_sound_play(engine-&gt;audio, fall);
+</code></pre>
+<p>Such a sound gets quieter further away and comes from the left or the right speaker. The engine moves the ears along with the camera every frame, so this works with nothing else to set up, in every projection: near the middle of the screen a sound has its full volume, and a whole screen's width from the middle there is silence. A sound without a position is the same everywhere, which is what music and menus want.</p>
+<ul>
+<li><code>opx_sound_set_range(audio, sound, 200, 900)</code> makes one sound carry further, or less far, than the rest: full volume up to 200 world units and silent from 900.</li>
+<li>To put the ears somewhere else, set <code>engine-&gt;listenerFollowsCamera = false</code> and call this every frame:</li>
+</ul>
+<pre><code class="language-c">OPXListener ears = opx_listener_from_camera(&amp;engine-&gt;camera);
+ears.position = vec3(hero.x, hero.y, 0);
+opx_audio_set_listener(engine-&gt;audio, ears);
+</code></pre>
+<h2 id="audio-scale">Many sounds at once</h2>
+<p>Play a sound for every one of a thousand enemies if you like. One that is too far away to hear costs nothing, and of the rest the 64 loudest are heard (<code>OPX_MAX_VOICES</code>). <code>opx_audio_loudness(audio, position)</code> tells you how loud something would be, for example to skip other work for things nobody notices.</p>
+<p><code>opx_audio_init_silent</code> starts audio without a sound card, and <code>opx_audio_render</code> gives you the samples. The engine's own tests use it to check what is really heard.</p>
 </section>
 <section class="page narrow" id="saves-section">
 <h1 id="saves">Saves</h1>
@@ -1453,7 +1473,7 @@ void load_game(Game* game, OpxiumEngine* engine) {
 </tr>
 <tr>
 <td><code>flags</code></td>
-<td>Bit flags: <code>OPX_TILE_BLOCKED</code> (1) is impassable, <code>OPX_TILE_ONEWAY</code> (2) is a side-view platform you can jump up through, <code>OPX_TILE_HAZARD</code> (4) is harmful to touch but does not block, <code>OPX_TILE_SLOPE_UP</code> (8), <code>OPX_TILE_SLOPE_DOWN</code> (16) and <code>OPX_TILE_LADDER</code> (32) are for <a href="#gravity-2d">side-view bodies</a>. Test one with <code>opx_tilemap_touches_flag(map, centre, halfSize, flag)</code></td>
+<td>Bit flags: <code>OPX_TILE_BLOCKED</code> (1) is impassable, <code>OPX_TILE_ONEWAY</code> (2) is a side-view platform you can jump up through, <code>OPX_TILE_HAZARD</code> (4) is harmful to touch but does not block, <code>OPX_TILE_SLOPE_UP</code> (8), <code>OPX_TILE_SLOPE_DOWN</code> (16), <code>OPX_TILE_SLOPE_LOW</code> (64) and <code>OPX_TILE_SLOPE_HIGH</code> (128) are <a href="#gravity-slopes">slopes</a> for side-view bodies, and <code>OPX_TILE_LADDER</code> (32) is for <a href="#gravity">both kinds of body</a>. Test one with <code>opx_tilemap_touches_flag(map, centre, halfSize, flag)</code></td>
 </tr>
 </tbody>
 </table></div>
@@ -1563,7 +1583,7 @@ OPXTileCoord tile;
 if (opx_tilemap_pick(&amp;map, &amp;engine-&gt;camera, engine-&gt;input.mouse, &amp;tile)) { /* ... */ }
 </code></pre>
 <ul>
-<li><code>opx_tilemap_raycast</code> stops at the first tile with one of the flags you pass. <code>hit</code> has the tile, the open tile before it (where you would place a block), the exact point, the direction the surface faces and the distance.</li>
+<li><code>opx_tilemap_raycast</code> stops at the first tile with one of the flags you pass. <code>hit</code> has the tile, the open tile before it (where you would place a block), the exact point, the direction the surface faces and the distance. Pass <code>OPX_TILE_SLOPE_UP | OPX_TILE_SLOPE_DOWN</code> as well and it stops at the surface of <a href="#gravity-slopes">slopes</a>.</li>
 <li><code>opx_tilemap_raycast_height</code> is for 2.5D maps: the line has a height at both ends and tiles are solid up to theirs, so it passes over low ground and stops at cliffs.</li>
 <li>A line exactly through the corner between four tiles passes one blocked tile but not between two, the same rule pathfinding uses.</li>
 <li><code>opx_tilemap_pick</code> allows for raised tiles: clicking a cliff face gives the cliff, not the ground hidden behind it. It works with every camera.</li>
@@ -1633,10 +1653,10 @@ if (status == OPX_PATH_FOUND) { /* follow path[0..count) */ }
 <p><a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/ecs.h">ecs.h</a> provides a sparse-set ECS. The world is <code>engine-&gt;ecs</code>. The engine creates it and <strong>runs your registered systems every frame</strong>: once per frame in the update phase, and at the fixed timestep in the fixed-update phase.</p>
 <h2 id="ecs-model">Model</h2>
 <ul>
-<li><strong>Entity:</strong> a <code>uint32_t</code> index. <code>OPX_MAX_ENTITIES</code> is 4096; freed indices are reused.</li>
+<li><strong>Entity:</strong> a <code>uint32_t</code> id. There is no fixed number of them; the id of a destroyed entity is used again.</li>
 <li><strong>Component:</strong> any plain struct. Register its size once to get an <code>OPXComponentID</code> (up to 64 types).</li>
 <li><strong>System:</strong> a function the engine calls for every entity that has a given set of components.</li>
-<li><strong>Storage:</strong> one packed array per component type plus sparse and dense index tables, so add, get and remove are O(1) and iteration over a type is cache friendly.</li>
+<li><strong>Storage:</strong> each component type keeps a list of its owners and stores the data in pages of 256 that are added when needed. Add, get and remove take the same time however many there are, and a component never moves.</li>
 <li><strong>Mask:</strong> each entity has a 64-bit mask of the components it owns.</li>
 </ul>
 <h2 id="ecs-usage">Usage</h2>
@@ -1692,68 +1712,101 @@ void opx_system_set_enabled(world, id, enabled);
 </table></div>
 <p>Use the fixed phase for movement, AI and anything that must not depend on frame rate; use the update phase for animation and presentation. Systems in the same phase run in registration order, up to <code>OPX_MAX_SYSTEMS</code> (64). A mask of <code>0</code> matches every alive entity.</p>
 <p>Per frame the loop is: input, update callback, update-phase systems, then for each fixed step: fixed-update callback, fixed-phase systems, physics. Then drawing.</p>
-<p>Systems may create components, remove components and destroy entities while running. Each entity is re-checked as iteration reaches it, so a destroyed entity is skipped.</p>
+<p>Systems may create and destroy entities and add and remove components while running. Whatever no longer matches is skipped, and whatever is added is first seen by the next system.</p>
 <h2 id="ecs-iterating-by-hand">Iterating by hand</h2>
 <p>For one-off queries outside the frame loop, <code>opx_world_each</code> visits matching entities and can stop early:</p>
 <pre><code class="language-c">static bool count(OPXWorld* w, OPXEntity e, void* user) { (*(int*)user)++; return true; }
 int n = 0;
 opx_world_each(&amp;engine-&gt;ecs, opx_mask(POS, -1, -1, -1, -1, -1, -1, -1), count, &amp;n);
 </code></pre>
-<h2 id="ecs-cautions">Cautions</h2>
+<h2 id="ecs-scale">How it scales</h2>
+<p>Memory is only used for what exists, and a system only looks at the owners of the <strong>rarest</strong> component in its mask. If 100,000 entities have a <code>Position</code> and 100 of those also a <code>Burning</code>, a system for both visits 100. On an Apple laptop, moving 100,000 entities with two components takes about 0.6&nbsp;ms.</p>
+<p>So give rare things their own component, even an empty one: <code>opx_component_register(world, 0)</code> makes a tag without data.</p>
+<h2 id="ecs-cautions">Good to know</h2>
 <ul>
-<li>Component pointers are invalidated when another component of the same type is removed (the last element is swapped in).</li>
-<li><code>opx_component_get</code> returns <code>NULL</code> when the entity lacks the component.</li>
-<li>Systems and <code>opx_world_each</code> scan all 4096 entity slots; fine for now, not for large worlds.</li>
-<li>Pools allocate <code>4096 * componentSize</code> bytes per registered type, so keep components small.</li>
-<li>Components must be registered before use; register order is your component id.</li>
+<li>A pointer from <code>opx_component_add</code> or <code>opx_component_get</code> stays good until that component is removed or its entity destroyed. What happens to other entities does not matter.</li>
+<li><code>opx_component_get</code> returns <code>NULL</code> when the entity has no such component. <code>opx_component_ensure</code> adds it in that case, so it always gives you one.</li>
+<li>Register a component type before you use it. If you forget, <code>opx_component_add</code> says so in the terminal and returns <code>NULL</code>. There is room for 64 types.</li>
+<li><code>opx_component_count(world, COIN)</code> says how many entities have a component, without visiting them.</li>
+<li>Ids are used again. If you keep one for a long time, keep <code>opx_entity_birth(world, e)</code> next to it: that number is never used twice, so if it has changed, your entity is gone.</li>
+<li>Entities are visited in no particular order.</li>
 </ul>
 </section>
 <section class="page narrow" id="physics-section">
 <h1 id="physics">Physics and collision</h1>
-<p><a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/physics.h">physics.h</a> implements a small 3D rigid-body world. It is stepped from the main loop (<code>opx_physics_step</code>) but the engine does not create any bodies yet, so nothing moves until game code adds some.</p>
+<p><a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/physics.h">physics.h</a> is for objects that fall, bounce, slide, tumble and stack. The world is <code>engine-&gt;physics</code> and the engine steps it at the fixed timestep, so all you do is add bodies and draw them. The Crates page of <code>make features</code> is a small example: <a href="https://github.com/gbudjeakp/Opxium/blob/main/examples/features/scripts/crates.c">crates.c</a>.</p>
+<p>For a <strong>character</strong> on a tilemap use <a href="#gravity">gravity modes</a> instead. Those give you exact control over a jump; this gives you believable objects.</p>
+<pre><code class="language-c">OPXPhysicsWorld* world = &amp;engine-&gt;physics;
+
+uint32_t floor = opx_body_create(world, vec3(0, -1, 0), 0);          // mass 0: never moves
+opx_collider_add_box(world, floor, vec3(50, 1, 50));                 // half sizes
+
+uint32_t crate = opx_body_create(world, vec3(0, 5, 0), 1);
+opx_collider_add_box(world, crate, vec3(0.5f, 0.5f, 0.5f));
+
+// when drawing
+const OPXRigidBody* b = &amp;world-&gt;bodies[crate];                       // b-&gt;position, b-&gt;rotation
+</code></pre>
 <h2 id="physics-bodies">Bodies</h2>
-<p><code>opx_body_create(world, position, mass)</code> returns a body id. A mass of <code>0</code> makes a static body. Dynamic bodies get gravity (<code>OPX_GRAVITY</code>, -9.81 on Y), restitution 0.3 and light linear damping. Limits: <code>OPX_MAX_BODIES</code> = 1024.</p>
-<p>Use <code>opx_body_apply_force</code> (accumulated per step) and <code>opx_body_apply_impulse</code> (instant velocity change).</p>
-<h2 id="physics-colliders">Colliders</h2>
+<p><code>opx_body_create(world, position, mass)</code> returns an id. There is no fixed number of bodies. <code>opx_body_destroy</code> takes the colliders along, and the id is used again later.</p>
 <div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Shape</th>
-<th>Add with</th>
-</tr>
-</thead>
+<thead><tr><th>Field</th><th>Meaning</th></tr></thead>
 <tbody>
-<tr>
-<td>Axis-aligned box</td>
-<td><code>opx_collider_add_aabb(world, body, halfExtents)</code></td>
-</tr>
-<tr>
-<td>Sphere</td>
-<td><code>opx_collider_add_sphere(world, body, radius)</code></td>
-</tr>
+<tr><td><code>position</code>, <code>rotation</code></td><td>Where it is. To put it somewhere else call <code>opx_body_move</code></td></tr>
+<tr><td><code>velocity</code>, <code>angularVel</code></td><td>Units and radians per second; set them freely</td></tr>
+<tr><td><code>friction</code></td><td>0 is ice, 0.5 is wood (the default), 1 is rubber</td></tr>
+<tr><td><code>restitution</code></td><td>Bounciness, 0 to 1 (default 0.3). The less bouncy of two bodies counts</td></tr>
+<tr><td><code>linearDamping</code>, <code>angularDamping</code></td><td>Part of the speed lost each step, like drag</td></tr>
+<tr><td><code>moveAxes</code>, <code>turnAxes</code></td><td>1 or 0 for each axis: what it is allowed to do</td></tr>
 </tbody>
 </table></div>
-<p>Set <code>isTrigger</code> on a collider to get collision callbacks without any physical response. Register <code>world-&gt;onCollision</code> to receive an <code>OPXContact</code> (bodies, normal from A to B, penetration depth, contact point).</p>
-<h2 id="physics-step">Step</h2>
-<ol>
-<li>Integrate forces into velocity and velocity into position (semi-implicit Euler).</li>
-<li>Test every collider pair (O(n²) broadphase), AABB/AABB, sphere/sphere and AABB/sphere.</li>
-<li>For hits: call the callback, then unless either side is a trigger apply positional correction (with a small slop) and an impulse using the lower restitution of the pair.</li>
-</ol>
-<p>The test functions <code>opx_aabb_vs_aabb</code>, <code>opx_sphere_vs_sphere</code> and <code>opx_aabb_vs_sphere</code> are public and usable on their own, for example for queries.</p>
-<h2 id="physics-known-limitations">Known limitations</h2>
-<ul>
-<li>The collider-to-body link is stored in <code>collider.offset.x</code>, so collider <code>offset</code> cannot be used as a local offset.</li>
-<li>No rotation response (angular velocity is stored but not integrated), no friction, no raycasts.</li>
-<li>Broadphase is quadratic, so it suits a few hundred colliders.</li>
-<li>Shapes are 3D. For a 2.5D game, characters on the grid should use <a href="#world-tile-collision">tile collision</a> instead, and keep this world for dynamic objects.</li>
-</ul>
+<p>Push with <code>opx_body_apply_force</code> and <code>opx_body_apply_torque</code> (over the next step), <code>opx_body_apply_impulse</code> (at once) or <code>opx_body_apply_impulse_at</code>, which hits a body at a point and makes it spin when that is off centre.</p>
+<h2 id="physics-colliders">Colliders</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Shape</th><th>Add with</th><th>Turns?</th></tr></thead>
+<tbody>
+<tr><td>Box</td><td><code>opx_collider_add_box(world, body, halfExtents)</code></td><td>Yes: it tips over and tumbles</td></tr>
+<tr><td>Sphere</td><td><code>opx_collider_add_sphere(world, body, radius)</code></td><td>Yes: it rolls</td></tr>
+<tr><td>Upright box</td><td><code>opx_collider_add_aabb(world, body, halfExtents)</code></td><td>Never, and neither does its body</td></tr>
+</tbody>
+</table></div>
+<p>A body can have several: set <code>world-&gt;colliders[id].offset</code> to place each one around the middle of the body, for a hammer or a table. <code>opx_collider_remove</code> takes one away.</p>
+<h2 id="physics-callbacks">Finding out about hits</h2>
+<pre><code class="language-c">static void on_hit(OPXContact* c, void* userData) {
+    Game* game = userData;
+    if (c-&gt;speed &gt; 2) opx_sound_play_at(game-&gt;engine-&gt;audio, game-&gt;thud, c-&gt;contactPoint);
+}
+
+world-&gt;onCollision = on_hit;
+world-&gt;collisionUserData = game;
+</code></pre>
+<p>It is called once for every pair that touches, each step, after everything has moved. You may create and destroy bodies in it. <code>OPXContact</code> has both bodies and colliders, the point, the direction from A to B and how fast they hit. Set <code>isTrigger</code> on a collider to be told about a touch without anything being pushed.</p>
+<h2 id="physics-raycast">Raycasts</h2>
+<pre><code class="language-c">OPXPhysicsHit hit;
+if (opx_physics_raycast(world, gun, target, shooter, &amp;hit))   // ignores the body `shooter`
+    opx_body_apply_impulse_at(world, hit.body, vec3_scale(hit.normal, -5), hit.point);
+</code></pre>
+<p>Finds the first collider between two points, with the place, the direction the surface faces and the distance. Pass <code>OPX_INVALID_BODY</code> to ignore nobody. Triggers are never hit.</p>
 <h2 id="physics-using-it-for-25d">Using it for 2D and 2.5D</h2>
-<p>This world is a general 3D toolbox and does not understand tilemaps. For characters that walk, jump and fall on a tilemap use <a href="#gravity">gravity modes</a> instead: <code>OPXBody25</code> for top-down maps with height and <code>OPXPlatformBody</code> for side-view platformers. Keep this world for things the tilemap cannot do.</p>
 <ul>
-<li><strong>Axes do not line up.</strong> Gravity here is <code>-9.81</code> on Y (Y is up), but the tilemap uses X and Y as the ground plane with Y pointing down the screen, and height is a separate per-tile value. If you use both, pick a mapping yourself.</li>
-<li><strong>No terrain contact.</strong> Bodies do not collide with tile heights or blocked tiles.</li>
-<li><strong>Good fits today:</strong> trigger volumes (pickups, damage zones), sphere projectiles and simple dynamic props, where you supply the ground yourself.</li>
+<li><strong>2D:</strong> call <code>opx_body_set_2d(world, body)</code> on every body and leave Z at 0. They then move along X and Y and turn around Z. The angle for drawing is <code>2 * atan2f(b-&gt;rotation.z, b-&gt;rotation.w)</code>.</li>
+<li><strong>Y down:</strong> gravity starts as <code>-9.81</code> on Y, with Y up. If Y grows down your screen, set <code>world-&gt;gravity = vec3(0, 9.81f, 0)</code>.</li>
+<li><strong>Sizes:</strong> think in metres. A crate is 1, not 64; use the camera's <code>zoom</code> to make it look 64 pixels wide. Very large numbers make things look as if they float.</li>
+<li><strong>Tilemaps:</strong> bodies do not know about tiles. Add a static box for each stretch of ground they can reach.</li>
+</ul>
+<h2 id="physics-step">What a step does</h2>
+<ol>
+<li>Forces and gravity change each body's speed.</li>
+<li>All colliders go into a tree of bounding boxes. Looking up what is near something only follows the branches that are near it, so no time is spent on pairs that are far apart.</li>
+<li>Pairs that touch give up to eight contact points. At each one the bodies may not move into each other, and may slide only as far as friction allows. Solving one point disturbs its neighbours, so all are solved <code>world-&gt;iterations</code> times (8), starting from the answer of the last step.</li>
+<li>Bodies move and turn, and those that still overlap are eased apart.</li>
+</ol>
+<p>On an Apple laptop a step with 4,000 boxes and spheres lying on the ground takes about 3&nbsp;ms and one with 16,000 about 14&nbsp;ms. A raycast there takes less than a thousandth of a millisecond, except the first after a step, which brings the tree up to date. The overlap tests <code>opx_aabb_vs_aabb</code>, <code>opx_sphere_vs_sphere</code> and <code>opx_aabb_vs_sphere</code> can also be used on their own.</p>
+<h2 id="physics-known-limitations">Not included</h2>
+<ul>
+<li>Hinges, springs and other joints, and shapes other than boxes and spheres.</li>
+<li>Something small that moves further than its own size in one step can pass through a thin wall. Make the wall thicker, or raycast along its way as you would for a bullet.</li>
+<li>Bodies at rest are still worked on every step. With thousands of them, destroy what nobody can see.</li>
 </ul>
 </section>
 <section class="page narrow" id="gravity-section">
@@ -1768,7 +1821,8 @@ opx_world_each(&amp;engine-&gt;ecs, opx_mask(POS, -1, -1, -1, -1, -1, -1, -1), c
 <tr><td>Gravity pulls</td><td>along height (<code>z</code>, in tile levels)</td><td>down the screen (Y)</td></tr>
 <tr><td>Tile height</td><td>the ground height you stand on</td><td>not used</td></tr>
 <tr><td>Walls</td><td><code>OPX_TILE_BLOCKED</code> and tiles too tall to step onto</td><td><code>OPX_TILE_BLOCKED</code></td></tr>
-<tr><td>Special tiles</td><td>none</td><td><code>OPX_TILE_ONEWAY</code> jump-through platforms, <code>OPX_TILE_SLOPE_UP</code> and <code>OPX_TILE_SLOPE_DOWN</code>, <code>OPX_TILE_LADDER</code></td></tr>
+<tr><td>Special tiles</td><td><code>OPX_TILE_LADDER</code> on raised ground</td><td><code>OPX_TILE_ONEWAY</code> jump-through platforms, <code>OPX_TILE_SLOPE_UP</code> and <code>OPX_TILE_SLOPE_DOWN</code>, steep or gentle, <code>OPX_TILE_LADDER</code></td></tr>
+<tr><td>Moving platforms</td><td><code>OPXMovingPlatform25</code>: lifts and ferries</td><td><code>OPXMovingPlatform</code></td></tr>
 </tbody>
 </table></div>
 <h2 id="gravity-25d">2.5D bodies</h2>
@@ -1788,6 +1842,19 @@ if (hero.justLanded) { /* play a landing sound */ }
 <li><code>opx_body25_ground_height</code> gives the height under the body, for drawing a shadow.</li>
 <li>Draw with <code>OPX_PROJ_TOPDOWN_25D</code> so height shows as screen offset.</li>
 </ul>
+<h3 id="gravity-25d-ladders">Ladders</h3>
+<p>Set <code>OPX_TILE_LADDER</code> on a raised tile and its sides can be climbed. There is nothing to call: walk into it to go up, and off its top to go down instead of falling. On the ladder, towards it is up and away from it is down, and a jump lets go. <code>climbing</code> tells you when to show the climbing animation, <code>ladder</code> which way it is, and <code>climbSpeed</code> is in the config.</p>
+<h3 id="gravity-25d-platforms">Lifts and ferries</h3>
+<pre><code class="language-c">static OPXMovingPlatform25 platforms[2];
+// from, to (x, y and height), half size, seconds for the trip
+platforms[0] = opx_moving_platform25_make(vec3(200, 96, 0), vec3(264, 96, 0), vec2(24, 14), 3);   // a ferry
+platforms[1] = opx_moving_platform25_make(vec3(136, 48, 0), vec3(136, 48, 3), vec2(9, 10), 2);    // a lift
+
+// every fixed update: platforms first, then the bodies that may stand on them
+for (int i = 0; i &lt; 2; i++) opx_moving_platform25_step(&amp;platforms[i], dt);
+opx_body25_step_on(&amp;engine-&gt;scene.map, &amp;hero, &amp;physics, platforms, 2, dt);
+</code></pre>
+<p>A platform carries whoever stands on it and rests <code>waitTime</code> seconds at each end. On it a body can cross <code>OPX_TILE_BLOCKED</code> tiles that are not higher than itself, such as water, and it cannot walk off into them. Walls along the route need a height. A body passes through it from below, so it never squashes anyone. Paths from <code>opx_path_find</code> use neither ladders nor platforms. The Heights page of <code>make features</code> has a ladder, a lift and a ferry: <a href="https://github.com/gbudjeakp/Opxium/blob/main/examples/features/scripts/heights.c">heights.c</a>.</p>
 <h2 id="gravity-2d">2D platformer bodies</h2>
 <p>An <code>OPXPlatformBody</code> runs and jumps. World X grows right and Y grows <strong>down</strong> (rows go down the screen), so gravity is positive. Set <code>velocity.x</code> to run; the step handles gravity, jumping and collision.</p>
 <pre><code class="language-c">OPXPlatformConfig physics = opx_platformer_default_config(map-&gt;tileSize);
@@ -1809,6 +1876,13 @@ opx_platformer_step(map, &amp;hero, &amp;physics, dt);
 </ul>
 <h3 id="gravity-slopes">Slopes</h3>
 <p>Set <code>OPX_TILE_SLOPE_UP</code> on a tile for <code>/</code> and <code>OPX_TILE_SLOPE_DOWN</code> for <code>\</code>. Each is a ramp one tile high. The middle of the body's bottom edge follows the surface, and walking down stays on the ground instead of hopping. Chain them diagonally for longer hills, with solid ground underneath and at the high end. <code>onSlope</code> says whether the body stands on one, for example to play a different animation.</p>
+<p>For a gentle slope, two tiles long and one high, add <code>OPX_TILE_SLOPE_LOW</code> to the half at the foot and <code>OPX_TILE_SLOPE_HIGH</code> to the half at the top. In a level's legend:</p>
+<pre><code class="language-c">{'a', .tile = 10, .flags = OPX_TILE_SLOPE_UP   | OPX_TILE_SLOPE_LOW},     //        aA##Bb
+{'A', .tile = 11, .flags = OPX_TILE_SLOPE_UP   | OPX_TILE_SLOPE_HIGH},    //      aA######Bb
+{'B', .tile = 12, .flags = OPX_TILE_SLOPE_DOWN | OPX_TILE_SLOPE_HIGH},    //    ############
+{'b', .tile = 13, .flags = OPX_TILE_SLOPE_DOWN | OPX_TILE_SLOPE_LOW},
+</code></pre>
+<p>Steep and gentle ones can follow each other. <code>opx_tile_slope</code> gives the height of both ends of any slope tile, for drawing one or placing something on it. Where a slope leads under a ceiling that is too low, the body stops.</p>
 <h3 id="gravity-ladders">Ladders</h3>
 <p>Mark tiles with <code>OPX_TILE_LADDER</code> and set <code>climb</code> every step, the way you set <code>velocity.x</code>:</p>
 <pre><code class="language-c">hero.climb = opx_axis(&amp;engine-&gt;input, &quot;move_y&quot;);   // -1 up, 1 down, 0 hang on
@@ -1834,7 +1908,7 @@ if (opx_shapes_contact(crate, cratePos, heroShape, hero.position, &amp;c))
 </code></pre>
 <p>There are boxes and circles. <code>opx_shape_raycast</code> tests a line against one, and <code>opx_shape_contains</code> a point.</p>
 <h2 id="gravity-limits">Not included</h2>
-<p>Slopes have one steepness, and 2.5D bodies have no ladders or moving platforms. Tile raycasts treat a slope as a full square. For rigid-body physics between objects use the 3D <a href="#physics">physics world</a>.</p>
+<p>Slopes come in two steepnesses, 45 degrees and half that, and only in side view. Characters do not push each other or objects by themselves: use <a href="#gravity-shapes">2D shapes</a> for that, or the <a href="#physics">physics world</a> for crates that tumble and stack.</p>
 </section>
 <section class="page narrow" id="math-section">
 <h1 id="math">Math</h1>

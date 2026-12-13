@@ -47,12 +47,50 @@ void worlds_update(Worlds* w, OpxiumEngine* engine, bool mouseFree);
 void worlds_fixed_update(Worlds* w, float dt);
 void worlds_draw(Worlds* w, OpxiumEngine* engine);
 
-// ── Everything ────────────────────────────────────────────────────────────────
+// ── Page 3: heights seen from above ───────────────────────────────────────────
 
 typedef struct {
-    int          page;         // 0 movement, 1 worlds
+    OPXTilemap          map;
+    OPXBody25           hero;
+    OPXMovingPlatform25 platforms[2];   // a ferry and a lift
+    bool                jumpPressed;
+    OPXSoundHandle      thud;
+} Heights;
+
+bool heights_init(Heights* h, OpxiumEngine* engine);
+void heights_update(Heights* h, OpxiumEngine* engine);
+void heights_fixed_update(Heights* h, OpxiumEngine* engine, float dt);
+void heights_draw(Heights* h, OpxiumEngine* engine);
+
+// ── Page 4: rigid bodies ──────────────────────────────────────────────────────
+
+#define BALL_COUNT 12
+
+typedef struct {
+    uint32_t       balls[BALL_COUNT];   // the last few thrown; the oldest goes when a new one comes
+    int            thrown;
+    Vec2           aim;                 // under the mouse, in metres
+    OPXPhysicsHit  hit;                 // what is in the way, if anything
+    bool           blocked;
+    OpxiumEngine*  engine;              // for the collision callback
+    OPXSoundHandle knock;
+} Crates;
+
+void crates_init(Crates* c, OpxiumEngine* engine);
+void crates_reset(Crates* c, OpxiumEngine* engine);
+void crates_update(Crates* c, OpxiumEngine* engine, bool mouseFree);
+void crates_draw(Crates* c, OpxiumEngine* engine);
+
+// ── Everything ────────────────────────────────────────────────────────────────
+
+typedef enum { PAGE_MOVEMENT, PAGE_WORLDS, PAGE_HEIGHTS, PAGE_CRATES, PAGE_COUNT } Page;
+
+typedef struct {
+    Page         page;
     Movement     movement;
     Worlds       worlds;
+    Heights      heights;
+    Crates       crates;
     bool         menuOpen;
     char         rebinding[OPX_ACTION_NAME_MAX];   // the action waiting for a key, or ""
     char         message[96];  // last thing the menu did

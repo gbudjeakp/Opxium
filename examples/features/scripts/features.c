@@ -5,12 +5,14 @@
 #include <string.h>
 
 bool features_init(Features* f, OpxiumEngine* engine) {
-    if (!movement_init(&f->movement) || !worlds_init(&f->worlds)) return false;
+    if (!movement_init(&f->movement) || !worlds_init(&f->worlds) || !heights_init(&f->heights, engine)) return false;
+    crates_init(&f->crates, engine);
 
     // Carry on from last time, or start with the fallbacks if there is no save yet
     OPXSave* save = opx_save_load(&engine->project, "progress");
     f->visits = (int)opx_save_number(save, "visits", 0) + 1;
-    f->page   = (int)opx_save_number(save, "page", 0) == 1;
+    int page  = (int)opx_save_number(save, "page", 0);
+    f->page   = page >= 0 && page < PAGE_COUNT ? (Page)page : PAGE_MOVEMENT;
     snprintf(f->name.text, sizeof(f->name.text), "%s", opx_save_string(save, "name", "Player"));
     opx_save_free(save);
     features_save(f, engine);
@@ -21,6 +23,7 @@ bool features_init(Features* f, OpxiumEngine* engine) {
 
 void features_shutdown(Features* f) {
     opx_tilemap_destroy(&f->movement.map);
+    opx_tilemap_destroy(&f->heights.map);
     worlds_shutdown(&f->worlds);
 }
 
@@ -61,25 +64,37 @@ void features_update(OpxiumEngine* engine, float dt, void* userData) {
     if (opx_action_pressed(in, "menu")) f->menuOpen = !f->menuOpen;
     if (opx_action_pressed(in, "fullscreen")) opxium_engine_set_fullscreen(engine, !opxium_engine_is_fullscreen(engine));
     if (opx_action_pressed(in, "page")) {
-        f->page = !f->page;
+        f->page = (Page)((f->page + 1) % PAGE_COUNT);
         features_save(f, engine);
     }
 
-    if (f->page == 0) movement_update(&f->movement, engine);
-    else worlds_update(&f->worlds, engine, !f->menuOpen);
+    switch (f->page) {
+        case PAGE_WORLDS:  worlds_update(&f->worlds, engine, !f->menuOpen); break;
+        case PAGE_HEIGHTS: heights_update(&f->heights, engine); break;
+        case PAGE_CRATES:  crates_update(&f->crates, engine, !f->menuOpen); break;
+        default:           movement_update(&f->movement, engine); break;
+    }
 }
 
 void features_fixed_update(OpxiumEngine* engine, float dt, void* userData) {
     Features* f = userData;
-    if (f->page == 0) movement_fixed_update(&f->movement, engine, dt);
-    else worlds_fixed_update(&f->worlds, dt);
+    switch (f->page) {
+        case PAGE_WORLDS:  worlds_fixed_update(&f->worlds, dt); break;
+        case PAGE_HEIGHTS: heights_fixed_update(&f->heights, engine, dt); break;
+        case PAGE_CRATES:  break;   // the engine steps its physics world by itself
+        default:           movement_fixed_update(&f->movement, engine, dt); break;
+    }
 }
 
 void features_draw(OpxiumEngine* engine, float dt, void* userData) {
     (void)dt;
     Features* f = userData;
-    if (f->page == 0) movement_draw(&f->movement, engine);
-    else worlds_draw(&f->worlds, engine);
+    switch (f->page) {
+        case PAGE_WORLDS:  worlds_draw(&f->worlds, engine); break;
+        case PAGE_HEIGHTS: heights_draw(&f->heights, engine); break;
+        case PAGE_CRATES:  crates_draw(&f->crates, engine); break;
+        default:           movement_draw(&f->movement, engine); break;
+    }
 }
 
 void draw_world_rect(OpxiumEngine* engine, float x, float y, float w, float h, const uint8_t color[3], int layer) {

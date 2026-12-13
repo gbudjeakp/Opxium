@@ -5,7 +5,7 @@
 #define TILE 16.0f
 #define RUN_SPEED (8.0f * TILE)
 
-//  # solid   = one-way platform   / \ slopes   H ladder
+//  # solid   = one-way platform   / \ slopes   aA Bb gentle slopes up and down   H ladder
 static const char* const LEVEL[] = {
     "#..............................................#",
     "#..............................................#",
@@ -13,11 +13,11 @@ static const char* const LEVEL[] = {
     "#....=====H====................................#",
     "#.........H....................................#",
     "#.........H....................................#",
-    "#.........H.......................####.........#",
-    "#.........H....................../####\\........#",
-    "#.........H...../\\............../######\\.......#",
-    "#.........H..../##\\............/########\\......#",
-    "#.........H.../####\\..........################.#",
+    "#.........H......................aA#\\..........#",
+    "#.........H....................aA####\\.........#",
+    "#.........H...../\\...........aA#######Bb.......#",
+    "#.........H..../##\\........./###########Bb.....#",
+    "#.........H.../####\\........##############.....#",
     "#.........H../######\\..........................#",
     "#####################.....................######",
     "#####################.....................######",
@@ -33,6 +33,10 @@ bool movement_init(Movement* m) {
             switch (LEVEL[y][x]) {
                 case '#':  flags = OPX_TILE_BLOCKED; break;
                 case '=':  flags = OPX_TILE_ONEWAY; break;
+                case 'a':  flags = OPX_TILE_SLOPE_UP | OPX_TILE_SLOPE_LOW; break;
+                case 'A':  flags = OPX_TILE_SLOPE_UP | OPX_TILE_SLOPE_HIGH; break;
+                case 'B':  flags = OPX_TILE_SLOPE_DOWN | OPX_TILE_SLOPE_HIGH; break;
+                case 'b':  flags = OPX_TILE_SLOPE_DOWN | OPX_TILE_SLOPE_LOW; break;
                 case '/':  flags = OPX_TILE_SLOPE_UP; break;
                 case '\\': flags = OPX_TILE_SLOPE_DOWN; break;
                 case 'H':  flags = OPX_TILE_LADDER; break;
@@ -92,16 +96,16 @@ void movement_fixed_update(Movement* m, OpxiumEngine* engine, float dt) {
 static void draw_tile(const Movement* m, OpxiumEngine* engine, int x, int y) {
     static const uint8_t ground[3] = {72, 86, 122}, grass[3] = {112, 190, 120}, wood[3] = {186, 140, 92}, rung[3] = {214, 176, 112};
     uint8_t flags = opx_tilemap_at(&m->map, x, y)->flags;
-    float px = (float)x * TILE, py = (float)y * TILE;
+    float px = (float)x * TILE, py = (float)y * TILE, left, right;
 
     if (flags & OPX_TILE_BLOCKED) {
         draw_world_rect(engine, px, py, TILE, TILE, ground, OPX_LAYER_GROUND);
         const OPXTile* above = opx_tilemap_at(&m->map, x, y - 1);
         if (above && !(above->flags & (OPX_TILE_BLOCKED | OPX_TILE_SLOPE_UP | OPX_TILE_SLOPE_DOWN)))
             draw_world_rect(engine, px, py, TILE, 3, grass, OPX_LAYER_OBJECTS);
-    } else if (flags & (OPX_TILE_SLOPE_UP | OPX_TILE_SLOPE_DOWN)) {
+    } else if (opx_tile_slope(flags, &left, &right)) {
         for (int i = 0; i < (int)TILE; i++) {   // one thin column for each step of the ramp
-            float top = (flags & OPX_TILE_SLOPE_UP) ? TILE - 1 - (float)i : (float)i;
+            float top = TILE * (1 - left - (right - left) * ((float)i + 0.5f) / TILE);
             draw_world_rect(engine, px + (float)i, py + top, 1, TILE - top, ground, OPX_LAYER_GROUND);
             draw_world_rect(engine, px + (float)i, py + top, 1, 3, grass, OPX_LAYER_OBJECTS);
         }

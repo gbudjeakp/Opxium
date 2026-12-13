@@ -22,7 +22,7 @@ Everything the engine owns is a field on the `OpxiumEngine` struct, and every ca
 | `engine->input` | Named actions from `input/controls.json` | [Input](https://gbudjeakp.github.io/Opxium/#input) |
 | `engine->audio` | Sound playback | [Audio](https://gbudjeakp.github.io/Opxium/#audio) |
 | `engine->ecs` | Entities, components and systems | [ECS](https://gbudjeakp.github.io/Opxium/#ecs) |
-| `engine->physics` | 3D rigid-body world | [Physics](https://gbudjeakp.github.io/Opxium/#physics) |
+| `engine->physics` | Rigid bodies: crates, balls and other loose objects | [Physics](https://gbudjeakp.github.io/Opxium/#physics) |
 | `engine->uiRenderer` | Draws rectangles and text | [Renderer](https://gbudjeakp.github.io/Opxium/#renderer) |
 | `engine->sprites`, `engine->camera` | Draws sprites; turns world positions into screen positions | [Sprites and camera](https://gbudjeakp.github.io/Opxium/#sprites) |
 | `engine->scene` | The loaded level: its map, mode and entities | [Assets and levels](https://gbudjeakp.github.io/Opxium/#scenes) |

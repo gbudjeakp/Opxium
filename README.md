@@ -105,7 +105,7 @@ make live              # runs my-game, and starts it again every time you save y
 
 New to programming? [Learn C](https://gbudjeakp.github.io/Opxium/learn-c.html) has fourteen short lessons that run in your terminal (`make lesson N=1`, or `make lessons` for all of them) and use the engine's own code as examples. Then build a small game step by step in the [tutorial](https://gbudjeakp.github.io/Opxium/tutorial.html); it also teaches the C you need. `make tutorial` runs the finished game (a 2.5D island and a 2D platformer tower).
 
-Other commands: `make tiny` (the one-file game), `make art FILE=hero.png` (shows the frames and clips in a picture), `make features` (slopes, ladders, moving platforms, raycasts, generated worlds, rebinding and saves), `make demo` (2.5D terrain, ECS and UI), `make tutorial`, `make test`, `make release`, `make clean`, `make help`. Start with [docs/how-it-works.md](docs/how-it-works.md) (how the pieces connect, plus a complete small game), then see the [docs site](https://gbudjeakp.github.io/Opxium/).
+Other commands: `make tiny` (the one-file game), `make art FILE=hero.png` (shows the frames and clips in a picture), `make features` (slopes, ladders, moving platforms, tumbling crates, raycasts, generated worlds, rebinding and saves), `make demo` (2.5D terrain, ECS and UI), `make tutorial`, `make test`, `make release`, `make clean`, `make help`. Start with [docs/how-it-works.md](docs/how-it-works.md) (how the pieces connect, plus a complete small game), then see the [docs site](https://gbudjeakp.github.io/Opxium/).
 
 ## License
 

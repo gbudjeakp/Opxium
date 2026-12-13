@@ -163,7 +163,7 @@ static bool collect_coin(OPXWorld* world, OPXEntity entity, void* userData) {
     if (touching(t, touch->hero, 11.0f)) {
         opx_entity_destroy(world, entity);
         touch->game->score++;
-        opx_sound_play(touch->engine->audio, touch->game->coinSound);
+        opx_sound_play_once(touch->engine->audio, touch->game->coinSound);
     }
     return true;   // keep looking at the other coins
 }

@@ -79,24 +79,42 @@ void hud_draw(OpxiumEngine* engine, const OPXUIInput* input, float dt, void* use
     static const char* const WORLD_NAMES[WORLD_KINDS] = {"island with rivers and biomes", "cave", "rooms and corridors"};
     static char info[128];
 
-    const char* title = f->page == 0 ? "Movement: slopes, ladders, moving platforms, raycasts" : "Worlds: generators and pathfinding";
-    if (f->page == 0) {
-        const OPXPlatformBody* h = &f->movement.hero;
-        snprintf(info, sizeof(info), "Hero: %s", h->climbing ? "climbing" : h->onSlope ? "on a slope" : h->platform ? "riding a platform"
-                                                 : h->grounded ? "on the ground" : "in the air");
-    } else {
-        snprintf(info, sizeof(info), "%s. Path: %d tiles, %d after smoothing", WORLD_NAMES[f->worlds.kind], f->worlds.routeLength,
-                 f->worlds.pathLength);
+    static const char* const TITLES[PAGE_COUNT] = {
+        "Movement: slopes, ladders, moving platforms, raycasts", "Worlds: generators and pathfinding",
+        "Heights: a ladder, a lift and a ferry seen from above", "Crates: rigid bodies, friction and raycasts"};
+    static const char* const HINTS[PAGE_COUNT] = {
+        "Move, jump, climb with up and down", "Hold the mouse to walk.  R: next world",
+        "Walk into the ladder to climb, off the top to go down", "Click to throw a ball.  R: build it up again"};
+    static char hint[128];
+    snprintf(hint, sizeof(hint), "%s.  Tab: next page  F1: menu  F11: fullscreen", HINTS[f->page]);
+
+    const OPXPlatformBody* h = &f->movement.hero;
+    const OPXBody25* b = &f->heights.hero;
+    switch (f->page) {
+        case PAGE_WORLDS:
+            snprintf(info, sizeof(info), "%s. Path: %d tiles, %d after smoothing", WORLD_NAMES[f->worlds.kind], f->worlds.routeLength,
+                     f->worlds.pathLength);
+            break;
+        case PAGE_HEIGHTS:
+            snprintf(info, sizeof(info), "Hero: %s, height %.1f", b->climbing ? "climbing" : !b->grounded ? "in the air"
+                                                                 : b->platform ? "riding" : "on the ground", b->z);
+            break;
+        case PAGE_CRATES:
+            snprintf(info, sizeof(info), "Balls thrown: %d. In the way: %s", f->crates.thrown,
+                     !f->crates.blocked ? "nothing" : engine->physics.bodies[f->crates.hit.body].isStatic ? "stone" : "wood");
+            break;
+        default:
+            snprintf(info, sizeof(info), "Hero: %s", h->climbing ? "climbing" : h->onSlope ? "on a slope" : h->platform ? "riding a platform"
+                                                     : h->grounded ? "on the ground" : "in the air");
+            break;
     }
-    const char* hint = f->page == 0 ? "Move, jump, climb with up and down.  Tab: next page  F1: menu  F11: fullscreen"
-                                    : "Hold the mouse to walk.  R: next world  Tab: next page  F1: menu  F11: fullscreen";
 
     CLAY(CLAY_ID("Root"), {.layout = {.sizing = {CLAY_SIZING_GROW(0), CLAY_SIZING_GROW(0)}, .padding = CLAY_PADDING_ALL(16),
                                       .childGap = 12, .layoutDirection = CLAY_TOP_TO_BOTTOM}}) {
         CLAY(CLAY_ID("Info"), {.layout = {.sizing = {CLAY_SIZING_FIT(0), CLAY_SIZING_FIT(0)}, .padding = CLAY_PADDING_ALL(12),
                                           .childGap = 4, .layoutDirection = CLAY_TOP_TO_BOTTOM},
                                .backgroundColor = PANEL}) {
-            label(title, 20, TEXT);
+            label(TITLES[f->page], 20, TEXT);
             label(info, 16, TEXT);
             label(hint, 14, MUTED);
         }

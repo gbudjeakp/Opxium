@@ -7,6 +7,7 @@
     "jump":       ["Space", "Gamepad:A"],
     "page":       ["Tab", "Gamepad:Back"],
     "regenerate": ["R", "Gamepad:X"],
+    "throw":      ["Mouse:Left", "Gamepad:B"],
     "menu":       ["F1", "Gamepad:Start"],
     "fullscreen": "F11",
     "quit":       "Escape"

@@ -519,7 +519,7 @@ opx_system_add(&amp;engine-&gt;ecs, OPX_PHASE_UPDATE, opx_mask(game-&gt;cTileSpr
     if (touching(t, touch-&gt;hero, 11.0f)) {
         opx_entity_destroy(world, entity);
         touch-&gt;game-&gt;score++;
-        opx_sound_play(touch-&gt;engine-&gt;audio, touch-&gt;game-&gt;coinSound);
+        opx_sound_play_once(touch-&gt;engine-&gt;audio, touch-&gt;game-&gt;coinSound);
     }
     return true;                                      // true = keep looking at the other coins
 }
@@ -772,7 +772,7 @@ bool opx_tilemap_touches_flag(const OPXTilemap* map, Vec2 position, Vec2 halfExt
 <li>Read <a href="index.html#how-it-works">How it works</a> for the complete picture of one frame.</li>
 <li>Read the reference pages for <a href="index.html#sprites">sprites</a>, <a href="index.html#scenes">scenes</a>, <a href="index.html#gravity">gravity</a> and <a href="index.html#ecs">the ECS</a>.</li>
 <li>Build your own: <code>make project my-game</code>, copy the tilesets and sprites you want, and type a level. <code>make project my-game FROM=tiny</code> starts you off with a small platformer in one C file, pictures included. The <a href="roadmap.html">roadmap</a> lists what the engine does not do yet; each is a good first engine contribution.</li>
-<li>Run <code>make features</code> and read <code>examples/features</code>: slopes, ladders, moving platforms, raycasts, generated caves and rooms, changing the controls in-game, and saving. Adding a ladder or a save file to Coin Quest is a good next exercise.</li>
+<li>Run <code>make features</code> and read <code>examples/features</code>: slopes, ladders, moving platforms, tumbling crates, raycasts, generated caves and rooms, changing the controls in-game, and saving. Adding a ladder or a save file to Coin Quest is a good next exercise.</li>
 <li>Make Coin Quest yours: an enemy that walks back and forth, a key and a door, a title screen. Each is a new component plus a system, a scene entity and maybe one new tile.</li>
 </ul>
 </section>
