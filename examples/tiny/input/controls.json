@@ -1,0 +1,8 @@
+{
+  "actions": {
+    "left":  ["A", "Left", "Gamepad:DpadLeft", "Gamepad:LeftX-"],
+    "right": ["D", "Right", "Gamepad:DpadRight", "Gamepad:LeftX+"],
+    "jump":  ["Space", "W", "Up", "Gamepad:A"],
+    "quit":  ["Escape", "Gamepad:Start"]
+  }
+}

@@ -1,5 +1,5 @@
 #define CLAY_IMPLEMENTATION
-#include "../../vendor/clay.h"
+#include <clay.h>
 
 #include "opxium/clay_ui.h"
 #include <stdio.h>

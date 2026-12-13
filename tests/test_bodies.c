@@ -362,11 +362,205 @@ static void test_platformer_no_tunnelling_and_pit(void) {
     opx_tilemap_destroy(&map);
 }
 
+static void walk25(const OPXTilemap* map, OPXBody25* b, const OPXBody25Config* cfg, Vec2 v, int steps) {
+    b->velocity = v;
+    run25(map, b, cfg, steps);
+}
+
+static void test_body25_ladder(void) {
+    OPXTilemap map = make_map25();                            // a plateau of height 2 on tiles 4 to 6
+    opx_tilemap_at(&map, 5, 6)->flags = OPX_TILE_LADDER;      // its south side, x 80 to 96, edge at y 112
+    OPXBody25Config cfg = opx_body25_default_config();
+
+    // Next to the ladder the cliff is a wall as always
+    OPXBody25 b = opx_body25_make(vec2(72, 130), 0, vec2(5, 5));
+    walk25(&map, &b, &cfg, vec2(0, -60), 60);
+    CHECK(!b.climbing && near(b.position.y, 117, 0.01f) && b.z == 0.0f);
+
+    // Into the ladder: up at climbSpeed, hang on when nothing is pressed, then over the top
+    b = opx_body25_make(vec2(88, 130), 0, vec2(5, 5));
+    walk25(&map, &b, &cfg, vec2(0, -60), 20);
+    CHECK(b.climbing && b.ladder.y == -1.0f && !b.grounded);
+    walk25(&map, &b, &cfg, vec2(0, 0), 60);
+    float z = b.z;
+    CHECK(b.climbing && z > 0.0f && z < 2.0f);
+    walk25(&map, &b, &cfg, vec2(40, 0), 30);                  // sideways does nothing
+    CHECK(b.climbing && b.z == z && b.position.x == 88);
+    int steps = 0;
+    while (b.climbing && steps++ < 200) walk25(&map, &b, &cfg, vec2(0, -60), 1);
+    CHECK(near((float)steps * DT, (2.0f - z) / cfg.climbSpeed, 0.05f));
+    CHECK(b.grounded && b.z == 2.0f);
+    walk25(&map, &b, &cfg, vec2(0, -60), 20);
+    CHECK(b.grounded && b.z == 2.0f && b.position.y < 100);
+
+    // Back over the edge: turns around and climbs down instead of falling
+    bool fell = false;
+    steps = 0;
+    while (b.position.y < 125 && steps++ < 300) {
+        walk25(&map, &b, &cfg, vec2(0, 60), 1);
+        if (!b.grounded && !b.climbing) fell = true;
+        if (b.justLanded) fell = true;
+    }
+    CHECK(!fell && b.grounded && b.z == 0.0f && b.position.y >= 125);
+
+    // Over an edge without a ladder it falls
+    b = opx_body25_make(vec2(72, 100), 2, vec2(5, 5));
+    walk25(&map, &b, &cfg, vec2(0, 60), 20);
+    CHECK(!b.climbing && !b.grounded);
+
+    // Jumping lets go, and the ladder is not grabbed again at once
+    b = opx_body25_make(vec2(88, 130), 0, vec2(5, 5));
+    walk25(&map, &b, &cfg, vec2(0, -60), 30);
+    CHECK(b.climbing && opx_body25_jump(&b, &cfg, 0.5f) && !b.climbing);
+    walk25(&map, &b, &cfg, vec2(0, 60), 5);
+    CHECK(!b.climbing && b.position.y > 117);
+    // A jump against it grabs it in the air
+    b = opx_body25_make(vec2(88, 117), 0, vec2(5, 5));
+    b.ladderTimer = 0.1f;
+    run25(&map, &b, &cfg, 1);
+    CHECK(opx_body25_jump(&b, &cfg, 1.2f));
+    walk25(&map, &b, &cfg, vec2(0, -60), 12);
+    CHECK(b.climbing && b.z > 0.5f);
+    opx_tilemap_destroy(&map);
+}
+
+static void ride(const OPXTilemap* map, OPXBody25* b, const OPXBody25Config* cfg, OPXMovingPlatform25* p, Vec2 v, int steps) {
+    b->velocity = v;
+    for (int i = 0; i < steps; i++) {
+        opx_moving_platform25_step(p, DT);
+        opx_body25_step_on(map, b, cfg, p, 1, DT);
+    }
+}
+
+static void test_body25_ferry(void) {
+    // Water from tile 4 to 11; land on both sides
+    OPXTilemap map;
+    opx_tilemap_create(&map, 16, 5, 16.0f);
+    for (int y = 0; y < 5; y++)
+        for (int x = 4; x < 12; x++) opx_tilemap_at(&map, x, y)->flags = OPX_TILE_BLOCKED;
+    OPXBody25Config cfg = opx_body25_default_config();
+    OPXMovingPlatform25 ferry = opx_moving_platform25_make(vec3(80, 40, 0), vec3(176, 40, 0), vec2(16, 12), 2.0f);
+    ferry.waiting = 1.0f;                                     // docked at x 64, the edge of the water
+    OPXBody25 b = opx_body25_make(vec2(50, 40), 0, vec2(5, 5));
+
+    ride(&map, &b, &cfg, &ferry, vec2(60, 0), 30);
+    CHECK(b.platform == &ferry && b.grounded && near(b.position.x, 80, 1.5f));
+    ride(&map, &b, &cfg, &ferry, vec2(0, 0), 90);             // under way
+    CHECK(ferry.position.x > 100 && b.platform == &ferry && near(b.position.x - ferry.position.x, 0, 1.5f));
+
+    // It cannot walk into the water, and a jump comes down on the ferry
+    ride(&map, &b, &cfg, &ferry, vec2(0, 200), 10);
+    CHECK(b.platform == &ferry && b.position.y <= ferry.position.y + 12.2f);
+    CHECK(opx_body25_jump(&b, &cfg, 1.0f));
+    ride(&map, &b, &cfg, &ferry, vec2(0, 0), 40);
+    CHECK(b.grounded && b.platform == &ferry);
+
+    // Waits at the other side, where it walks off; then the ferry leaves without it
+    while (ferry.waiting <= 0.0f) ride(&map, &b, &cfg, &ferry, vec2(0, 0), 1);
+    CHECK(ferry.position.x == 176);
+    ride(&map, &b, &cfg, &ferry, vec2(80, 0), 40);
+    CHECK(b.platform == NULL && b.grounded && b.position.x > 197);
+    ride(&map, &b, &cfg, &ferry, vec2(0, 0), 90);
+    float x = b.position.x;
+    ride(&map, &b, &cfg, &ferry, vec2(-80, 0), 60);
+    CHECK(b.position.x < x && near(b.position.x, 197, 0.1f));  // stopped at the water
+    opx_tilemap_destroy(&map);
+}
+
+static void test_body25_lift(void) {
+    OPXTilemap map = make_map25();                            // plateau of height 2 from x 64
+    OPXBody25Config cfg = opx_body25_default_config();
+    OPXMovingPlatform25 lift = opx_moving_platform25_make(vec3(56, 80, 0), vec3(56, 80, 2), vec2(8, 8), 1.0f);
+    lift.waiting = 0.2f;
+    OPXBody25 b = opx_body25_make(vec2(56, 80), 0, vec2(5, 5));
+    int air = 0;
+    for (int i = 0; i < 100; i++) {                           // up
+        ride(&map, &b, &cfg, &lift, vec2(0, 0), 1);
+        if (!b.grounded) air++;
+        CHECK(near(b.z, lift.z, 1e-4f));
+    }
+    CHECK(lift.z == 2.0f && air == 0);
+    ride(&map, &b, &cfg, &lift, vec2(60, 0), 20);             // off it, onto the plateau
+    CHECK(b.z == 2.0f && b.platform == NULL && b.position.x > 70);
+    ride(&map, &b, &cfg, &lift, vec2(0, 0), 200);             // it has gone down and come back
+    CHECK(b.z == 2.0f);
+
+    // Down with it, without leaving it
+    b = opx_body25_make(vec2(56, 80), 2, vec2(5, 5));
+    lift = opx_moving_platform25_make(vec3(56, 80, 2), vec3(56, 80, 0), vec2(8, 8), 0.5f);
+    lift.waiting = 0.1f;
+    ride(&map, &b, &cfg, &lift, vec2(0, 0), 2);
+    for (int i = 0; i < 60; i++) {
+        ride(&map, &b, &cfg, &lift, vec2(0, 0), 1);
+        CHECK(b.grounded && near(b.z, lift.z, 1e-4f));
+    }
+    // Coming down over a body that is below it, it passes through
+    b = opx_body25_make(vec2(56, 80), 0, vec2(5, 5));
+    lift = opx_moving_platform25_make(vec3(56, 80, 2), vec3(56, 80, 1), vec2(8, 8), 0.5f);
+    ride(&map, &b, &cfg, &lift, vec2(0, 0), 60);
+    CHECK(b.z == 0.0f && b.platform == NULL);
+    opx_tilemap_destroy(&map);
+}
+
+// Random walks on an island with ladders, a lift and a ferry: never in a cliff, never in the water
+static void soak_map(unsigned seed) {
+    OPXTilemap map;
+    opx_tilemap_create(&map, 20, 12, 16.0f);
+    srand(seed);
+    for (int i = 0; i < 20 * 12; i++) {
+        OPXTile* t = &map.tiles[i];
+        int x = i % 20;
+        if (x >= 9 && x < 14) t->flags = OPX_TILE_BLOCKED;
+        else if (rand() % 4 == 0) t->height = (uint8_t)(1 + rand() % 3);
+        if (t->height && rand() % 3 == 0) t->flags = OPX_TILE_LADDER;
+    }
+    for (int y = 4; y < 8; y++)
+        for (int x = 7; x < 17; x++) opx_tilemap_at(&map, x, y)->height = 0;
+    OPXBody25Config cfg = opx_body25_default_config();
+    int wet = 0, inside = 0, broken = 0, climbed = 0, crossed = 0;
+    for (int run = 0; run < 60; run++) {
+        OPXMovingPlatform25 p[2] = {
+            opx_moving_platform25_make(vec3(160, 96, 0), vec3(208, 96, 0), vec2(16, 14), 1.5f),
+            opx_moving_platform25_make(vec3(60, 60, 0), vec3(60, 90, 3), vec2(14, 14), 2.0f)};
+        OPXBody25 b = opx_body25_make(vec2(120, 90), 0, vec2(5, 5));
+        Vec2 v = vec2(60, 0);
+        bool startedWest = true;
+        for (int i = 0; i < 2000; i++) {
+            if (rand() % 25 == 0) v = vec2((float)(rand() % 3 - 1) * 70, (float)(rand() % 3 - 1) * 70);
+            if (rand() % 50 == 0) opx_body25_jump(&b, &cfg, 1.4f);
+            b.velocity = v;
+            for (int k = 0; k < 2; k++) opx_moving_platform25_step(&p[k], DT);
+            opx_body25_step_on(&map, &b, &cfg, p, 2, DT);
+
+            OPXTileCoord c = opx_tilemap_world_to_tile(&map, b.position);
+            const OPXTile* t = opx_tilemap_at(&map, c.x, c.y);
+            if (!t || !isfinite(b.z)) { broken++; break; }
+            if (b.z < (float)t->height - 0.001f) inside++;
+            if ((t->flags & OPX_TILE_BLOCKED) && b.platform != &p[0]) wet++;
+            if (b.climbing) climbed++;
+            if (startedWest && c.x >= 14) { crossed++; startedWest = false; }
+        }
+    }
+    CHECK(broken == 0);
+    CHECK(inside == 0);
+    CHECK(wet == 0);
+    CHECK(climbed > 100 && crossed > 3);
+    opx_tilemap_destroy(&map);
+}
+
+static void test_body25_soak(void) {
+    for (unsigned seed = 1; seed <= 10; seed++) soak_map(seed);
+}
+
 int main(void) {
     test_body25_falls_and_lands();
     test_body25_jump_height();
     test_body25_walls_and_ledges();
     test_body25_step_height();
+    test_body25_ladder();
+    test_body25_ferry();
+    test_body25_lift();
+    test_body25_soak();
     test_platformer_gravity_and_floor();
     test_platformer_walls();
     test_platformer_jump();

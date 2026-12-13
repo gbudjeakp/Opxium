@@ -1,8 +1,6 @@
 # Opxium Game Engine
 
 A lightweight Vulkan-based game engine written in C.
-<img width="1384" height="794" alt="Screenshot 2026-12-10 at 7 45 12 PM" src="https://github.com/user-attachments/assets/6b7887db-e981-4455-99b6-ea6580093be8" />
-
 
 ## Supports 2D and 2.5D
 
@@ -12,14 +10,44 @@ A lightweight Vulkan-based game engine written in C.
     <td align="center"><strong>2.5D</strong></td>
   </tr>
   <tr>
-    <td><img src="https://github.com/user-attachments/assets/a77d7506-c4ae-400e-bb4b-28875bbbefbd" width="100%" /></td>
-    <td><img src="https://github.com/user-attachments/assets/991a29ec-88c4-415e-b68e-f9a4d2623e18" width="100%" /></td>
+    <td><img src="docs/images/tiny.gif" width="100%" alt="A pixel-art character jumps between platforms over water and spikes, collects every coin and goes through a door into a cave" /></td>
+    <td><img src="docs/images/coin-quest.gif" width="100%" alt="A character walks around a generated island seen from above, hops up and down ledges and collects coins" /></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>One C file, levels typed as text. Run it with <code>make tiny</code></sub></td>
+    <td align="center"><sub>Generated terrain with height. Run it with <code>make tutorial</code></sub></td>
   </tr>
 </table>
 
 <p align="center">
-  <sub>Both examples built with <strong>Oxium Engine</strong>.</sub>
+  <sub>Both examples built with <strong>Opxium Engine</strong>.</sub>
 </p>
+
+## What it looks like
+
+```c
+static const OPXLevel MEADOW = {
+    .mode  = OPX_SCENE_SIDEVIEW_2D,
+    .tiles = "tilesets/tiles_18x18.png",
+    .zoom  = 3,
+    .rows  = {
+        "..........o.o...",
+        ".........=====..",
+        "..P............F",
+        "########..######",
+    },
+    .legend = {
+        {'#', .tile = 4, .top = 22, .flags = OPX_TILE_BLOCKED},   // dirt, with grass on top
+        {'=', .tile = 49,           .flags = OPX_TILE_ONEWAY},    // jump up through it
+        {'o', .spawn = "coin"}, {'P', .spawn = "player"}, {'F', .spawn = "flag"},
+    },
+};
+
+hero = opx_assets_art(engine, "sprites/hero.aseprite");           // frames, timings and tags
+opx_art_play(&heroAnim, hero, moving ? "walk" : "idle");
+```
+
+[`examples/tiny/main.c`](examples/tiny/main.c) is a whole game in one file. Run it with `make tiny`.
 
 ## Requirements
 
@@ -65,17 +93,19 @@ sudo dnf install glfw-devel vulkan-devel glslc
 
 ```bash
 make deps              # once: installs the dependencies
+make doctor            # checks they are all there, and says how to fix what is not
 make run               # builds the engine and runs the empty starter project
 make project my-game   # creates projects/my-game and makes it the active project
-make run               # now runs my-game
+make live              # runs my-game, and starts it again every time you save your C code
 ```
+
+`make project my-game FROM=tiny` starts from the one-file game instead.
 
 `make run` runs the active project: the one you created last, or the built-in empty starter. Every project follows one standard layout (`assets/`, `audio/`, `input/`, `scenes/`, `scripts/`, `ui/`, `config/`) and the engine refuses to start without it.
 
 New to programming? [Learn C](https://gbudjeakp.github.io/Opxium/learn-c.html) has fourteen short lessons that run in your terminal (`make lesson N=1`, or `make lessons` for all of them) and use the engine's own code as examples. Then build a small game step by step in the [tutorial](https://gbudjeakp.github.io/Opxium/tutorial.html); it also teaches the C you need. `make tutorial` runs the finished game (a 2.5D island and a 2D platformer tower).
 
-Other commands: `make demo` (feature showcase), `make tutorial`, `make test`, `make release`, `make clean`, `make help`. Start with [docs/how-it-works.md](docs/how-it-works.md) (how the pieces connect, plus a complete small game), then see the [docs site](https://gbudjeakp.github.io/Opxium/).
-
+Other commands: `make tiny` (the one-file game), `make art FILE=hero.png` (shows the frames and clips in a picture), `make features` (slopes, ladders, moving platforms, tumbling crates, raycasts, generated worlds, rebinding and saves), `make demo` (2.5D terrain, ECS and UI), `make tutorial`, `make test`, `make release`, `make clean`, `make help`. Start with [docs/how-it-works.md](docs/how-it-works.md) (how the pieces connect, plus a complete small game), then see the [docs site](https://gbudjeakp.github.io/Opxium/).
 
 ## License
 

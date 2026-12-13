@@ -1,4 +1,5 @@
 #include "opxium/terrain.h"
+#include "noise.h"
 #include <math.h>
 
 OPXTerrainParams opx_terrain_default_params(void) {
@@ -13,38 +14,7 @@ OPXTerrainParams opx_terrain_default_params(void) {
     };
 }
 
-// Integer hash to [0,1]; identical on every platform
-static float lattice(int x, int y, uint32_t seed) {
-    uint32_t h = (uint32_t)x * 374761393u + (uint32_t)y * 668265263u + seed * 2246822519u;
-    h = (h ^ (h >> 13)) * 1274126177u;
-    h ^= h >> 16;
-    return (float)(h & 0xFFFFFFu) / 16777215.0f;
-}
-
-static float fade(float t) { return t * t * (3.0f - 2.0f * t); }
-
-static float value_noise(float x, float y, uint32_t seed) {
-    int   x0 = (int)floorf(x), y0 = (int)floorf(y);
-    float fx = fade(x - (float)x0), fy = fade(y - (float)y0);
-    float a = lattice(x0, y0, seed),     b = lattice(x0 + 1, y0, seed);
-    float c = lattice(x0, y0 + 1, seed), d = lattice(x0 + 1, y0 + 1, seed);
-    float top = a + (b - a) * fx;
-    float bottom = c + (d - c) * fx;
-    return top + (bottom - top) * fy;
-}
-
 static float clamp01(float v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v); }
-
-static float elevation(const OPXTerrainParams* p, int octaves, float scale, int x, int y) {
-    float sum = 0.0f, amplitude = 1.0f, total = 0.0f, frequency = 1.0f / scale;
-    for (int o = 0; o < octaves; o++) {
-        sum += value_noise((float)x * frequency, (float)y * frequency, p->seed + (uint32_t)o * 101u) * amplitude;
-        total += amplitude;
-        amplitude *= p->persistence;
-        frequency *= 2.0f;
-    }
-    return sum / total;
-}
 
 void opx_terrain_generate(OPXTilemap* map, const OPXTerrainParams* params) {
     OPXTerrainParams p = params ? *params : opx_terrain_default_params();
@@ -56,7 +26,7 @@ void opx_terrain_generate(OPXTilemap* map, const OPXTerrainParams* params) {
 
     for (int y = 0; y < map->height; y++) {
         for (int x = 0; x < map->width; x++) {
-            float e = elevation(&p, octaves, scale, x, y);
+            float e = opx_noise_fractal((float)x, (float)y, p.seed, octaves, scale, p.persistence);
 
             // Distance from the centre, 0 in the middle and 1 at the edge
             float nx = 2.0f * ((float)x + 0.5f) / (float)map->width - 1.0f;

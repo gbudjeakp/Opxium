@@ -83,6 +83,11 @@ bool opx_project_resolve(const OPXProject* project, OPXProjectDir dir, const cha
     return join_path(out, capacity, base, relative, NULL);
 }
 
+bool opx_project_build_path(const OPXProject* project, const char* relative, char* out, size_t capacity) {
+    if (!project || !relative || !relative_path_is_safe(relative)) return false;
+    return join_path(out, capacity, project->root, "build", relative);
+}
+
 static char* read_whole_file(const char* path, size_t* outSize) {
     FILE* f = fopen(path, "rb");
     if (!f) return NULL;
@@ -131,6 +136,10 @@ void opx_project_load_config(OPXProject* project, OpxiumConfig* config) {
     }
     if (cJSON_IsNumber(width) && width->valuedouble >= 1) config->windowWidth = (int)width->valuedouble;
     if (cJSON_IsNumber(height) && height->valuedouble >= 1) config->windowHeight = (int)height->valuedouble;
+    const cJSON* fullscreen = cJSON_GetObjectItemCaseSensitive(json, "fullscreen");
+    if (cJSON_IsBool(fullscreen)) config->fullscreen = cJSON_IsTrue(fullscreen);
+    const cJSON* hotReload = cJSON_GetObjectItemCaseSensitive(json, "hotReload");
+    if (cJSON_IsBool(hotReload)) config->hotReload = cJSON_IsTrue(hotReload);
     if (cJSON_IsBool(validation)) config->enableValidation = cJSON_IsTrue(validation);
 
     cJSON_Delete(json);

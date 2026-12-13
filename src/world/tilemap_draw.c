@@ -53,6 +53,16 @@ static void draw_one(OPXSpriteRenderer* r, const OPXTilemap* map, const OPXTiles
                      const OPXCamera* cam, int x, int y, float level, int frame, uint8_t shade,
                      int layer) {
     OPXSpriteDraw s = opx_sprite(ts->texture, 0, 0);
+    for (int i = 0; i < ts->effectCount; i++) {
+        const OPXTileEffect* e = &ts->effects[i];
+        if (e->id != frame) continue;
+        s.shader = e->shader;
+        if (e->frames > 1) {
+            int moved = frame + (int)fmodf(r->time * e->fps, (float)e->frames);
+            if (moved < opx_sheet_frame_count(&ts->sheet)) frame = moved;
+        }
+        break;
+    }
     s.src   = opx_sheet_frame(&ts->sheet, frame);
     s.layer = layer;
     // Same depth scale as objects (see opx_camera_depth) so both can share a layer

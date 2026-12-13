@@ -4,7 +4,7 @@
 #     OPXIUM_DIR ?= /path/to/Opxium
 #     include $(OPXIUM_DIR)/mk/game.mk
 #
-# Sources compiled automatically: main.c, scripts/**/*.c, ui/**/*.c
+# Compiled automatically: main.c, scripts/**/*.c, ui/**/*.c and the shaders assets/shaders/*.frag
 
 ifndef OPXIUM_DIR
   $(error Set OPXIUM_DIR to the Opxium engine directory)
@@ -21,12 +21,18 @@ ENGINE_LIB := $(OPXIUM_DIR)/build/lib/libopxium.a
 SRCS := $(wildcard main.c) $(shell find scripts ui -name '*.c' 2>/dev/null)
 OBJS := $(SRCS:%.c=$(OBJ_DIR)/%.o)
 
+# assets/shaders/water.frag becomes build/shaders/water.frag.spv
+SHADERS := $(wildcard assets/shaders/*.frag)
+SPV     := $(SHADERS:assets/shaders/%=$(BUILD_DIR)/shaders/%.spv)
+
 CFLAGS += -Wall -Wextra -std=c11 -g -O0 -MMD -MP
-CFLAGS += -I. -I$(OPXIUM_DIR)/include -I$(OPXIUM_DIR)/vendor $(OPX_PKG_CFLAGS)
+CFLAGS += -I. -I$(OPXIUM_DIR)/include -isystem $(OPXIUM_DIR)/vendor $(OPX_PKG_CFLAGS)
 
-.PHONY: all run clean engine
+.PHONY: all run live art shaders clean engine
 
-all: $(TARGET)
+all: $(TARGET) shaders
+
+shaders: $(SPV)
 
 # Always ask the engine Makefile; it only rebuilds what changed
 engine:
@@ -44,10 +50,25 @@ $(OBJ_DIR)/%.o: %.c
 	@echo "[CC] $<"
 	@$(CC) $(CFLAGS) -c $< -o $@
 
+$(BUILD_DIR)/shaders/%.spv: assets/shaders/%
+	@mkdir -p $(dir $@)
+	@echo "[SHADER] $<"
+	@glslc -I$(OPXIUM_DIR)/shaders/include -MD -MF $@.d $< -o $@
+
 run: all
 	@./$(TARGET)
+
+# Run it and keep watching: save a C file and the game builds and starts again, save a shader and it
+# changes while you play. (Art and level files are picked up by the game itself.)
+live: all
+	@MAKE="$(MAKE)" OPXIUM_DIR="$(OPXIUM_DIR)" $(OPXIUM_DIR)/tools/live.sh "./$(TARGET)"
+
+# Show what is in a picture: make art FILE=assets/sprites/hero.aseprite [CELL=16x16]
+art:
+	@[ -n "$(FILE)" ] || { echo "Usage: make art FILE=<picture or folder> [CELL=16x16]"; exit 1; }
+	@$(MAKE) --no-print-directory -C $(OPXIUM_DIR) art FILE="$(abspath $(FILE))" CELL="$(CELL)" OUT="$(CURDIR)/$(BUILD_DIR)/art.png"
 
 clean:
 	@rm -rf $(BUILD_DIR)
 
--include $(OBJS:.o=.d)
+-include $(OBJS:.o=.d) $(SPV:=.d)

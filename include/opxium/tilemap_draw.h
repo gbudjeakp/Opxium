@@ -5,10 +5,22 @@
 #include "camera.h"
 #include "sprite_renderer.h"
 
+// Something special about how one tile id is drawn: water that moves, lava that glows
+typedef struct {
+    uint16_t        id;
+    int             frames;   // shows tiles id, id + 1, ... id + frames - 1 in turn; 0 or 1 = stands still
+    float           fps;
+    OPXShaderHandle shader;   // {0} = the plain one
+} OPXTileEffect;
+
+#define OPX_TILESET_MAX_EFFECTS 32
+
 // A texture plus how it is cut into tiles. A tile's `id` is its frame number in the sheet.
 typedef struct {
     OPXTextureHandle texture;
     OPXSpriteSheet   sheet;
+    OPXTileEffect    effects[OPX_TILESET_MAX_EFFECTS];
+    int              effectCount;
 } OPXTileset;
 
 typedef struct {

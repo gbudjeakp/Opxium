@@ -1,7 +1,7 @@
 Coin Quest is the game built in the [Opxium tutorial](https://gbudjeakp.github.io/Opxium/tutorial.html).
 It is one project with two levels that show both ways Opxium can run a game:
 
-| Scene | Mode | What it shows |
+| Level | Mode | What it shows |
 |-------|------|---------------|
 | `island` | `topdown25d` | a top-down map with height: walk, jump up ledges, land |
 | `tower` | `sideview2d` | a side-view level with gravity, one-way platforms and pits |
@@ -10,6 +10,7 @@ Collect coins, then touch the flag to travel to the other level.
 
 ```bash
 make run        # build and run (from this folder)
+make live       # the same, and start again every time you save the code
 ```
 
 From the Opxium engine folder, `make tutorial` does the same.
@@ -20,15 +21,14 @@ From the Opxium engine folder, `make tutorial` does the same.
 |------|--------------|
 | `main.c` | starts the engine and hands it the game's functions |
 | `scripts/game.c` | assets, entities, input, animation, coins and the flag |
+| `scripts/levels.c` | the two levels: the tower is drawn with text, the island is generated |
 | `scripts/island.c` | hero movement in the 2.5D scene (`OPXBody25`) |
 | `scripts/tower.c` | hero movement in the side-view scene (`OPXPlatformBody`) |
 | `ui/hud.c` | the score panel, drawn with Clay |
-| `scenes/*.json` | one file per level: mode, map, tileset, entities |
-| `assets/tilemaps/*.json` | the maps, made by `tools/coin_quest_maps.c` in the engine folder |
 | `input/controls.json` | which keys do what |
 
-To change a level, edit `tools/coin_quest_maps.c` (the tower is ASCII art) and run
-`make tutorial-maps` in the engine folder.
+To change the tower, edit the picture in `scripts/levels.c` and save. For another island, change
+`params.seed` in the same file.
 
 ## Art and sound
 

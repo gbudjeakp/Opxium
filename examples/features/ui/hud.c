@@ -1,0 +1,123 @@
+#include "ui/hud.h"
+#include "scripts/features.h"
+#include <clay.h>
+#include <stdio.h>
+#include <string.h>
+
+static const Clay_Color PANEL  = {16, 20, 34, 225};
+static const Clay_Color BUTTON = {44, 54, 84, 255};
+static const Clay_Color HOVER  = {70, 86, 130, 255};
+static const Clay_Color TEXT   = {236, 240, 250, 255};
+static const Clay_Color MUTED  = {168, 180, 208, 255};
+
+// Clay reads text after this file is done with it, so it must point at memory that stays put
+static Clay_String str(const char* text) {
+    return (Clay_String){.isStaticallyAllocated = false, .length = (int32_t)strlen(text), .chars = text};
+}
+
+static void label(const char* text, uint16_t size, Clay_Color color) {
+    CLAY_TEXT(str(text), CLAY_TEXT_CONFIG({.fontSize = size, .textColor = color}));
+}
+
+static bool button(int id, const char* text, float width, const OPXUIInput* input) {
+    bool clicked = false;
+    CLAY(CLAY_IDI("Button", (uint32_t)id), {
+        .layout = {.sizing = {CLAY_SIZING_FIXED(width), CLAY_SIZING_FIT(0)}, .padding = {10, 10, 6, 6}},
+        .backgroundColor = Clay_Hovered() ? HOVER : BUTTON,
+    }) {
+        clicked = Clay_Hovered() && input->mouseClicked;
+        label(text, 16, TEXT);
+    }
+    return clicked;
+}
+
+static void draw_menu(Features* f, OpxiumEngine* engine, const OPXUIInput* input) {
+    static const char* const ACTIONS[] = {"left", "right", "up", "down", "jump"};
+    static char keys[5][32], name[OPX_TEXT_FIELD_MAX + 16], greeting[64];
+    OPXInput* in = &engine->input;
+
+    CLAY(CLAY_ID("Menu"), {
+        .layout = {.sizing = {CLAY_SIZING_FIT(0), CLAY_SIZING_FIT(0)}, .padding = CLAY_PADDING_ALL(16), .childGap = 8,
+                   .layoutDirection = CLAY_TOP_TO_BOTTOM},
+        .backgroundColor = PANEL,
+    }) {
+        snprintf(greeting, sizeof(greeting), "Started %d time%s", f->visits, f->visits == 1 ? "" : "s");
+        label("Controls: click one, then press a key", 18, TEXT);
+        for (int i = 0; i < 5; i++) {
+            CLAY(CLAY_IDI("Row", (uint32_t)i), {.layout = {.childGap = 10, .childAlignment = {.y = CLAY_ALIGN_Y_CENTER}}}) {
+                CLAY(CLAY_IDI("Action", (uint32_t)i), {.layout = {.sizing = {CLAY_SIZING_FIXED(80), CLAY_SIZING_FIT(0)}}}) {
+                    label(ACTIONS[i], 16, MUTED);
+                }
+                bool waiting = strcmp(f->rebinding, ACTIONS[i]) == 0;
+                for (int a = 0; a < in->actionCount; a++)
+                    if (strcmp(in->actions[a].name, ACTIONS[i]) == 0 && in->actions[a].bindingCount > 0)
+                        opx_input_binding_name(&in->actions[a].bindings[0], keys[i], sizeof(keys[i]));
+                if (button(i, waiting ? "press a key..." : keys[i], 180, input) && !f->editingName &&
+                    opx_input_rebind(in, ACTIONS[i], 0))
+                    snprintf(f->rebinding, sizeof(f->rebinding), "%s", ACTIONS[i]);
+            }
+        }
+        if (button(10, "Back to the defaults", 270, input) && !f->rebinding[0]) {
+            bool ok = opx_input_reset_player_map(in, &engine->project);
+            snprintf(f->message, sizeof(f->message), "%s", ok ? "Controls reset" : "Could not reset the controls");
+        }
+
+        label("Name: click, type, press Enter", 18, TEXT);
+        snprintf(name, sizeof(name), "%s%s", f->name.text, f->editingName ? "_" : "");
+        if (button(11, name, 270, input) && !f->editingName && !f->rebinding[0]) {
+            f->editingName = true;
+            opx_input_text_begin(in, &f->name);
+        }
+        label(greeting, 16, MUTED);
+        label(f->message, 16, MUTED);
+    }
+}
+
+void hud_draw(OpxiumEngine* engine, const OPXUIInput* input, float dt, void* userData) {
+    (void)dt;
+    Features* f = userData;
+    static const char* const WORLD_NAMES[WORLD_KINDS] = {"island with rivers and biomes", "cave", "rooms and corridors"};
+    static char info[128];
+
+    static const char* const TITLES[PAGE_COUNT] = {
+        "Movement: slopes, ladders, moving platforms, raycasts", "Worlds: generators and pathfinding",
+        "Heights: a ladder, a lift and a ferry seen from above", "Crates: rigid bodies, friction and raycasts"};
+    static const char* const HINTS[PAGE_COUNT] = {
+        "Move, jump, climb with up and down", "Hold the mouse to walk.  R: next world",
+        "Walk into the ladder to climb, off the top to go down", "Click to throw a ball.  R: build it up again"};
+    static char hint[128];
+    snprintf(hint, sizeof(hint), "%s.  Tab: next page  F1: menu  F11: fullscreen", HINTS[f->page]);
+
+    const OPXPlatformBody* h = &f->movement.hero;
+    const OPXBody25* b = &f->heights.hero;
+    switch (f->page) {
+        case PAGE_WORLDS:
+            snprintf(info, sizeof(info), "%s. Path: %d tiles, %d after smoothing", WORLD_NAMES[f->worlds.kind], f->worlds.routeLength,
+                     f->worlds.pathLength);
+            break;
+        case PAGE_HEIGHTS:
+            snprintf(info, sizeof(info), "Hero: %s, height %.1f", b->climbing ? "climbing" : !b->grounded ? "in the air"
+                                                                 : b->platform ? "riding" : "on the ground", b->z);
+            break;
+        case PAGE_CRATES:
+            snprintf(info, sizeof(info), "Balls thrown: %d. In the way: %s", f->crates.thrown,
+                     !f->crates.blocked ? "nothing" : engine->physics.bodies[f->crates.hit.body].isStatic ? "stone" : "wood");
+            break;
+        default:
+            snprintf(info, sizeof(info), "Hero: %s", h->climbing ? "climbing" : h->onSlope ? "on a slope" : h->platform ? "riding a platform"
+                                                     : h->grounded ? "on the ground" : "in the air");
+            break;
+    }
+
+    CLAY(CLAY_ID("Root"), {.layout = {.sizing = {CLAY_SIZING_GROW(0), CLAY_SIZING_GROW(0)}, .padding = CLAY_PADDING_ALL(16),
+                                      .childGap = 12, .layoutDirection = CLAY_TOP_TO_BOTTOM}}) {
+        CLAY(CLAY_ID("Info"), {.layout = {.sizing = {CLAY_SIZING_FIT(0), CLAY_SIZING_FIT(0)}, .padding = CLAY_PADDING_ALL(12),
+                                          .childGap = 4, .layoutDirection = CLAY_TOP_TO_BOTTOM},
+                               .backgroundColor = PANEL}) {
+            label(TITLES[f->page], 20, TEXT);
+            label(info, 16, TEXT);
+            label(hint, 14, MUTED);
+        }
+        if (f->menuOpen) draw_menu(f, engine, input);
+    }
+}

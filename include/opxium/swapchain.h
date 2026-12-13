@@ -17,7 +17,9 @@ typedef struct {
 SwapChainSupportDetails opxium_query_swapchain_support(VkPhysicalDevice device, VkSurfaceKHR surface);
 void opxium_free_swapchain_support_details(SwapChainSupportDetails* details);
 
-// Swapchain functions
+// Creates the swapchain at the window's current size. If `swapchain` already holds one (the window
+// was resized) it is replaced; wait until the device is idle first. Zero the struct before the
+// first call.
 OpxiumResult opxium_swapchain_create(
     VkPhysicalDevice physicalDevice,
     VkDevice device,

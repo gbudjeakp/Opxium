@@ -7,7 +7,8 @@
 #include "tilemap_draw.h"
 
 // A scene is one level: a tilemap, a tileset to draw it with, a list of things to spawn and
-// optional music. It lives in scenes/<name>.json:
+// optional music. You can write one in two ways: as a picture made of text in your C code (see
+// level.h, the easiest), or as a file, scenes/<name>.json:
 //
 //   {
 //     "mode": "topdown25d",                         // or "sideview2d"
@@ -26,7 +27,6 @@
 
 #define OPX_SCENE_NAME_MAX    64
 #define OPX_SCENE_TYPE_MAX    32
-#define OPX_SCENE_MAX_SPAWNED 1024
 #define OPX_SCENE_MAX_TYPES   32
 
 typedef enum {
@@ -39,6 +39,7 @@ typedef struct {
     Vec3         position;     // world position (tile centre; z is height in levels)
     int          tileX, tileY;
     bool         hasZ;         // the file gave an explicit "z"; otherwise z is the tile's height
+    float        value;        // the "value" of its props or legend entry, 0 if it has none
     struct cJSON* props;       // the entity's "props" object, or NULL. Owned by the scene.
 } OPXSceneEntity;
 
@@ -65,9 +66,9 @@ typedef struct OPXScene {
     bool           hasMap, hasTileset;
     OPXSoundHandle music;
 
-    // ECS entities created while spawning; destroyed again when the scene unloads
-    OPXEntity      spawned[OPX_SCENE_MAX_SPAWNED];
-    int            spawnedCount;
+    // ECS entities created while spawning: the ones whose opx_entity_birth is in this range. They
+    // are destroyed again when the scene unloads.
+    uint64_t       firstSpawned, lastSpawned;
 
     struct cJSON*  document;   // owns the strings that entities point into
 } OPXScene;
@@ -95,6 +96,10 @@ typedef struct {
 // Registering a type again replaces it. False if the registry is full or `type` is too long.
 bool opx_spawn_register(OPXSpawnRegistry* registry, const char* type, OPXSpawnFn fn, void* userData);
 
+// Adds an entity at a tile to a scene that is being built (see OPXLevel.build). Returns NULL if
+// the type name is too long or memory runs out. The pointer is good until the next call.
+OPXSceneEntity* opx_scene_add(OPXScene* scene, const char* type, int tileX, int tileY);
+
 // ── Entity properties ─────────────────────────────────────────────────────────
 
 double      opx_entity_prop_number(const OPXSceneEntity* entity, const char* name, double fallback);
@@ -118,13 +123,16 @@ void opx_scene_free(OPXScene* scene, OPXWorld* world);
 // Registers a spawner on the engine's registry. Do this before the first opx_scene_change.
 bool opx_scene_register(OpxiumEngine* engine, const char* type, OPXSpawnFn fn, void* userData);
 
-// Switches to scenes/<name>.json at the start of the next frame (never in the middle of a
+// Switches to the level registered as `name`, or else scenes/<name>.json, at the start of the next frame (never in the middle of a
 // system, so it is safe to call from update code). The old scene's entities are destroyed.
 void opx_scene_change(OpxiumEngine* engine, const char* name);
 
 // Draws the scene's tilemap with the engine camera. The engine already does this every frame
 // before your draw callback, so you only call it yourself for custom ordering.
 void opx_scene_draw(OpxiumEngine* engine);
+
+// Starts the current scene again from the beginning
+void opx_scene_restart(OpxiumEngine* engine);
 
 // Called by the engine at the start of every frame to carry out a pending opx_scene_change
 void opx_scene_apply_pending(OpxiumEngine* engine);

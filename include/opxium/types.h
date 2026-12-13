@@ -36,6 +36,8 @@ typedef struct {
     bool enableValidation;
     const char* projectRoot; // game project directory (default ".")
     float fixedTimestep;     // seconds per simulation step (default 1/60)
+    bool fullscreen;         // start filling the screen (default false)
+    bool hotReload;          // read art, shaders and levels again when their files change (default true)
 } OpxiumConfig;
 
 // Result codes

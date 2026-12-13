@@ -1,0 +1,19 @@
+{
+  "actions": {
+    "left":       ["A", "Left", "Gamepad:DpadLeft"],
+    "right":      ["D", "Right", "Gamepad:DpadRight"],
+    "up":         ["W", "Up", "Gamepad:DpadUp"],
+    "down":       ["S", "Down", "Gamepad:DpadDown"],
+    "jump":       ["Space", "Gamepad:A"],
+    "page":       ["Tab", "Gamepad:Back"],
+    "regenerate": ["R", "Gamepad:X"],
+    "throw":      ["Mouse:Left", "Gamepad:B"],
+    "menu":       ["F1", "Gamepad:Start"],
+    "fullscreen": "F11",
+    "quit":       "Escape"
+  },
+  "axes": {
+    "move_x": [["Action:left", "Action:right"], "Gamepad:LeftX"],
+    "move_y": [["Action:up", "Action:down"], "Gamepad:LeftY"]
+  }
+}

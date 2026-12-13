@@ -36,6 +36,12 @@ jobs:
       - name: Build the tutorial game
         run: make tutorial-check
 
+      - name: Build the one-file game
+        run: make tiny-check
+
+      - name: Build the feature showcase
+        run: make features-check
+
   macos:
     name: Build and test (macOS)
     runs-on: macos-latest
@@ -54,3 +60,9 @@ jobs:
 
       - name: Build the tutorial game
         run: make tutorial-check
+
+      - name: Build the one-file game
+        run: make tiny-check
+
+      - name: Build the feature showcase
+        run: make features-check
