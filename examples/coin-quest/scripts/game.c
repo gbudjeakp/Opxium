@@ -183,11 +183,7 @@ static bool reach_flag(OPXWorld* world, OPXEntity entity, void* userData) {
 }
 
 int game_coins_left(Game* game, OpxiumEngine* engine) {
-    int count = 0;
-    OPXWorld* world = &engine->ecs;
-    for (uint32_t e = 0; e < OPX_MAX_ENTITIES; e++)
-        if (world->alive[e] && opx_component_has(world, e, game->cCoin)) count++;
-    return count;
+    return (int)opx_component_count(&engine->ecs, game->cCoin);
 }
 
 // ── At a constant 60 steps a second: move the hero ───────────────────────────────

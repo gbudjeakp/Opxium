@@ -187,7 +187,7 @@ bool opx_spawn_register(OPXSpawnRegistry* registry, const char* type, OPXSpawnFn
 
 int opx_scene_spawn(OPXScene* scene, const OPXSpawnRegistry* registry, OpxiumEngine* engine, OPXWorld* world) {
     int created = 0;
-    static bool before[OPX_MAX_ENTITIES]; // snapshot of which entities were alive; spawning is single-threaded
+    scene->firstSpawned = world->births + 1;   // every entity made from here on belongs to the scene
 
     for (int i = 0; i < scene->entityCount; i++) {
         const OPXSceneEntity* e = &scene->entities[i];
@@ -201,25 +201,24 @@ int opx_scene_spawn(OPXScene* scene, const OPXSpawnRegistry* registry, OpxiumEng
             continue;
         }
 
-        memcpy(before, world->alive, sizeof(before));
         OPXSpawnContext ctx = {engine, world, scene, e, reg->entries[found].userData};
         reg->entries[found].fn(&ctx);
-
-        // Remember whatever the spawner created so the scene can clean it up later
-        for (uint32_t id = 0; id < OPX_MAX_ENTITIES; id++) {
-            if (world->alive[id] && !before[id] && scene->spawnedCount < OPX_SCENE_MAX_SPAWNED)
-                scene->spawned[scene->spawnedCount++] = id;
-        }
         created++;
     }
+    scene->lastSpawned = world->births;
     return created;
 }
 
+// An id can belong to another entity by now, so the scene goes by when an entity was created
+static bool destroy_spawned(OPXWorld* world, OPXEntity entity, void* userData) {
+    const OPXScene* scene = userData;
+    uint64_t birth = opx_entity_birth(world, entity);
+    if (birth >= scene->firstSpawned && birth <= scene->lastSpawned) opx_entity_destroy(world, entity);
+    return true;
+}
+
 void opx_scene_free(OPXScene* scene, OPXWorld* world) {
-    if (world) {
-        for (int i = 0; i < scene->spawnedCount; i++)
-            if (opx_entity_alive(world, scene->spawned[i])) opx_entity_destroy(world, scene->spawned[i]);
-    }
+    if (world && scene->lastSpawned) opx_world_each(world, 0, destroy_spawned, scene);
     if (scene->hasMap) opx_tilemap_destroy(&scene->map);
     free(scene->entities);
     if (scene->document) cJSON_Delete(scene->document);

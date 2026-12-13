@@ -121,11 +121,16 @@ static void test_spawn(void) {
     int created = opx_scene_spawn(&scene, &registry, NULL, &world);
     CHECK(created == 2);                       // "ghost" has no spawner and is skipped
     CHECK(counts.coins == 1 && counts.players == 1);
-    CHECK(scene.spawnedCount == 3);            // one coin and two player entities
+    CHECK(scene.lastSpawned - scene.firstSpawned + 1 == 3);   // one coin and two player entities
     CHECK(world.entityCount == 4);
 
+    // A coin is collected and the game creates something else, which gets the coin's old id
+    opx_entity_destroy(&world, persistent + 1);
+    OPXEntity later = opx_entity_create(&world);
+    CHECK(later == persistent + 1 && world.entityCount == 4);
+
     opx_scene_free(&scene, &world);
-    CHECK(world.entityCount == 1 && opx_entity_alive(&world, persistent));
+    CHECK(world.entityCount == 2 && opx_entity_alive(&world, persistent) && opx_entity_alive(&world, later));
 
     CHECK(opx_scene_spawn(&scene, NULL, NULL, &world) == 0);   // scene was freed: nothing to spawn
     opx_world_destroy(&world);

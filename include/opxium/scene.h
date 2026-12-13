@@ -27,7 +27,6 @@
 
 #define OPX_SCENE_NAME_MAX    64
 #define OPX_SCENE_TYPE_MAX    32
-#define OPX_SCENE_MAX_SPAWNED 1024
 #define OPX_SCENE_MAX_TYPES   32
 
 typedef enum {
@@ -67,9 +66,9 @@ typedef struct OPXScene {
     bool           hasMap, hasTileset;
     OPXSoundHandle music;
 
-    // ECS entities created while spawning; destroyed again when the scene unloads
-    OPXEntity      spawned[OPX_SCENE_MAX_SPAWNED];
-    int            spawnedCount;
+    // ECS entities created while spawning: the ones whose opx_entity_birth is in this range. They
+    // are destroyed again when the scene unloads.
+    uint64_t       firstSpawned, lastSpawned;
 
     struct cJSON*  document;   // owns the strings that entities point into
 } OPXScene;
