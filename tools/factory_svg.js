@@ -19,14 +19,14 @@ const LANES_FULL = [
     { sym: 'Sp', status: 'built', title: 'Sprite renderer', text: 'Sprites in layer and depth order, and a flat, top-down 2.5D or isometric camera. Draws tilemaps with cliff faces.' },
     { sym: 'Rz', status: 'built', title: 'Window resize', text: 'The picture follows the window at any size, minimized or fullscreen. Sprites are sorted on the CPU, so no camera has needed a depth buffer.' },
     { sym: 'Sd', status: 'built', title: 'Your own shaders', text: 'Put a <code>.frag</code> file in <code>assets/shaders/</code> and name it on a sprite or a tile: glow, waves, outlines.' },
-    { sym: 'Uc', status: 'planned', prio: 2, title: 'Richer UI', text: 'Pictures, rounded corners, clipping for scrolling lists, and more letters than English.' },
+    { sym: 'Uc', status: 'built', title: 'Richer UI', text: 'Pictures, frames that stretch, round corners, lists that scroll, your own fonts and the letters of many languages.' },
     { sym: 'Pt', status: 'built', title: 'Particles', text: 'Dust, sparks, rain and smoke that fall, bounce, trail and glow. Any sprite can glow too.' } ] },
   { id: 'l-map', name: 'Map', tag: 'Makes the world the game happens in.', st: [
     { sym: 'Tm', status: 'built', title: 'Tilemap', text: 'Tiles with an id, a height and flags (blocked, one-way, hazard). JSON load and save.' },
     { sym: 'Lv', status: 'built', title: 'Levels in C', text: 'Draw a level with text in your code and say what each character means. Tiles, animated tiles, coins and the player come from one picture.' },
     { sym: 'Tg', status: 'built', title: 'Terrain generator', text: 'Seeded noise islands that come out the same on every platform.' },
     { sym: 'Mg', status: 'built', title: 'More generators', text: 'Connected caves, rooms with corridors, rivers that run downhill, and biome rules.' },
-    { sym: 'Mi', status: 'planned', prio: 3, title: 'Tiled and LDtk maps', text: 'Use maps drawn in the two popular free map editors as levels.' } ] },
+    { sym: 'Mi', status: 'next', prio: 1, title: 'Tiled and LDtk maps', text: 'Use maps drawn in the two popular free map editors as levels.' } ] },
   { id: 'l-move', name: 'Movement', tag: 'Gets things across the map.', st: [
     { sym: 'Tc', status: 'built', title: 'Tile collision', text: 'Box movement that slides along walls and respects step height.' },
     { sym: 'Pf', status: 'built', title: 'A* pathfinding', text: 'Height limits, diagonals, and no cutting corners.' },
@@ -48,7 +48,7 @@ const LANES_FULL = [
     { sym: 'Ix', status: 'built', title: 'Input extras', text: 'Analog sticks and triggers, rebinding while the game runs, and text entry.' },
     { sym: 'Sv', status: 'built', title: 'Save data', text: 'Named values written safely to <code>saves/</code>, with a backup if a file is damaged.' },
     { sym: 'In', status: 'built', title: 'Install and update', text: '<code>make install</code> gives you the <code>opxium</code> command: games in folders of their own, and <code>opxium update</code> for the newest release.' },
-    { sym: 'Sh', status: 'next', prio: 1, title: 'Share your game', text: 'One command that packs the game, its files and the engine so someone without Opxium can play it.' } ] },
+    { sym: 'Sh', status: 'built', title: 'Share your game', text: 'One command packs the game, its files and the engine, so someone without Opxium can play it. For macOS and Linux.' } ] },
 ];
 const NEXT = LANES_FULL.flatMap((l) => l.st).find((s) => s.status === 'next');
 const LANES = LANES_FULL.map((l) => ({ name: l.name, st: l.st.map((s) => [s.sym, s.status]) }));
@@ -136,7 +136,7 @@ const vb = [minX - pad, minY - pad, maxX - minX + 2 * pad, maxY - minY + 2 * pad
 
 const svg = `<svg class="factory-svg" viewBox="${vb}" role="img" aria-labelledby="factory-title factory-desc">
 <title id="factory-title">The Opxium production line</title>
-<desc id="factory-desc">An isometric factory with five conveyor lanes: rendering, map, movement, simulation and game plumbing. Solid machines are built, the tall one in a contrasting colour (${NEXT.title.toLowerCase()}) is next, and outlined machines are planned. All lanes feed an outlined output block marked Game.</desc>
+<desc id="factory-desc">An isometric factory with five conveyor lanes: rendering, map, movement, simulation and game plumbing. Solid machines are built, the tall one in a contrasting colour (${NEXT.title.toLowerCase()}) is next. All lanes feed an outlined output block marked Game.</desc>
 ${out.join('\n')}
 </svg>`;
 

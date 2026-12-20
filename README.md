@@ -107,6 +107,7 @@ make live              # runs my-game, and starts it again every time you save y
 make install           # once: the engine goes to ~/.opxium, the opxium command to ~/.local/bin
 opxium new my-game     # anywhere: a game in a folder of its own
 cd my-game && opxium live
+opxium share           # the game in one file, for people who do not have Opxium
 opxium update          # later: the newest release of the engine
 ```
 
