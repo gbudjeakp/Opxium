@@ -24,6 +24,8 @@ OPX_PKG_CFLAGS := $(shell pkg-config --cflags glfw3 vulkan 2>/dev/null)
 ifeq ($(OS),Windows)
   # gnu11 and the rest: the C library of Windows hides fileno, strdup and M_PI from plain C11
   OPX_PKG_CFLAGS += -std=gnu11 -D__USE_MINGW_ANSI_STDIO=1
+  # The first Windows 10. The headers for newer ones want functions the linker does not find
+  OPX_PKG_CFLAGS += -D_WIN32_WINNT=0x0A00 -DNTDDI_VERSION=0x0A000000
 endif
 
 # A packed game on Linux finds its libraries next to itself. On Windows it opens no terminal
@@ -32,7 +34,7 @@ SHARE_LDFLAGS := $(if $(filter Linux,$(OS)),'-Wl$(comma)-rpath$(comma)$$ORIGIN/l
 OPX_LDLIBS := $(shell pkg-config --libs glfw3 vulkan 2>/dev/null) -lm
 ifeq ($(OS),Darwin)
   OPX_LDLIBS += -Wl,-rpath,$(HOMEBREW_PREFIX)/lib
-  OPX_LDLIBS += -framework CoreAudio -framework AudioToolbox -framework CoreFoundation
+  OPX_LDLIBS += -framework CoreAudio -framework AudioToolbox -framework CoreFoundation -framework IOKit
 endif
 ifeq ($(OS),Windows)
   SHARE_LDFLAGS := -mwindows

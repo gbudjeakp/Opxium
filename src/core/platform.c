@@ -59,13 +59,39 @@ uint64_t opx_platform_changed(const char* path) {
     return (uint64_t)data.ftLastWriteTime.dwHighDateTime << 32 | data.ftLastWriteTime.dwLowDateTime;
 }
 
+bool opx_platform_pad_in_x_mode(void) { return false; }
+
 void opx_platform_alert(const char* title, const char* text) { MessageBoxA(NULL, text, title, MB_OK | MB_ICONERROR); }
 
 #else
 
 #include <unistd.h>
 #ifdef __APPLE__
+#include <CoreFoundation/CoreFoundation.h>
+#include <IOKit/IOKitLib.h>
 #include <mach-o/dyld.h>
+
+static int usb_number(io_service_t device, CFStringRef name) {
+    int value = 0;
+    CFTypeRef number = IORegistryEntryCreateCFProperty(device, name, kCFAllocatorDefault, 0);
+    if (number && CFGetTypeID(number) == CFNumberGetTypeID()) CFNumberGetValue(number, kCFNumberIntType, &value);
+    if (number) CFRelease(number);
+    return value;
+}
+
+bool opx_platform_pad_in_x_mode(void) {
+    io_iterator_t devices;
+    if (IOServiceGetMatchingServices(MACH_PORT_NULL, IOServiceMatching("IOUSBHostDevice"), &devices) != KERN_SUCCESS) return false;
+    bool found = false;
+    for (io_service_t d; (d = IOIteratorNext(devices)); IOObjectRelease(d)) {
+        int maker = usb_number(d, CFSTR("idVendor")), product = usb_number(d, CFSTR("idProduct"));
+        if (maker == 0x046d && product >= 0xc21d && product <= 0xc21f) found = true;   // F310, F510 and F710
+    }
+    IOObjectRelease(devices);
+    return found;
+}
+#else
+bool opx_platform_pad_in_x_mode(void) { return false; }
 #endif
 
 bool opx_platform_program(char* out, size_t capacity) {

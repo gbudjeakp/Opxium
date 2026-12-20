@@ -957,6 +957,13 @@ draw_frame:
 Vec2  move = opx_axis2(&amp;engine-&gt;input, &quot;move_x&quot;, &quot;move_y&quot;);  // never longer than 1: diagonals are not faster
 </code></pre>
 <p><code>engine-&gt;input.mouse</code> is the pointer position in window pixels and <code>engine-&gt;input.scroll</code> the wheel movement this frame.</p>
+<h2 id="input-gamepads">If a gamepad does nothing</h2>
+<p>Plug it in and start the game from a terminal: the engine prints <code>Using gamepad: ...</code>, or why it does not use it. It may be plugged in while the game runs.</p>
+<ul>
+<li><strong>Logitech F310, F510 and F710 on a Mac:</strong> put the X/D switch at <strong>D</strong>. macOS has no driver for X. On Windows and Linux use X.</li>
+<li><strong>Wireless ones sleep.</strong> Press a button to wake them.</li>
+<li><strong>The action needs a binding</strong>, such as <code>"Gamepad:A"</code> in <code>controls.json</code>.</li>
+</ul>
 <h2 id="input-rebinding">Letting players change the controls</h2>
 <p>Call <code>opx_input_rebind</code> and the next key, button or stick push becomes the binding. Escape cancels. While it listens, every action reads as idle, so the press does nothing else.</p>
 <pre><code class="language-c">// when &quot;change jump&quot; is clicked: replace its first binding

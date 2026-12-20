@@ -402,6 +402,9 @@ OpxiumResult opxium_engine_init(OpxiumEngine* engine, const OpxiumConfig* reques
     }
 
     opx_input_init(&engine->input, engine->window.handle);
+    if (opx_platform_pad_in_x_mode())
+        fprintf(stderr, "[Opxium Input] There is a Logitech gamepad, but macOS cannot use it in X mode. "
+                        "Put the X/D switch on the gamepad at D\n");
     if (opx_input_load_map(&engine->input, &engine->project, "controls.json"))
         opx_input_load_player_map(&engine->input, &engine->project);
 

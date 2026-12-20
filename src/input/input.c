@@ -474,6 +474,24 @@ void opx_input_update_from(OPXInput* input, const OPXRawInput* raw) {
         input->axes[i].value = idle ? 0.0f : axis_value(input, raw, &input->axes[i]);
 }
 
+// Says which gamepad is used, or why one is not
+static void report_pad(int used) {
+    static int  last = -1;
+    static bool told[GLFW_JOYSTICK_LAST + 1];
+    if (used != last) {
+        if (used >= 0) printf("[Opxium Input] Using gamepad: %s\n", glfwGetGamepadName(used));
+        else printf("[Opxium Input] The gamepad is gone\n");
+        last = used;
+    }
+    for (int jid = GLFW_JOYSTICK_1; jid <= GLFW_JOYSTICK_LAST; jid++) {
+        bool strange = glfwJoystickPresent(jid) && !glfwJoystickIsGamepad(jid);
+        if (strange && !told[jid])
+            fprintf(stderr, "[Opxium Input] '%s' is connected, but which button is which is not known, so it is not used. Its id is %s\n",
+                    glfwGetJoystickName(jid), glfwGetJoystickGUID(jid));
+        told[jid] = strange;
+    }
+}
+
 void opx_input_update(OPXInput* input) {
     OPXRawInput raw = {0};
     if (input->window) {
@@ -481,8 +499,10 @@ void opx_input_update(OPXInput* input) {
         for (int b = 0; b <= GLFW_MOUSE_BUTTON_LAST; b++) raw.mouse[b] = glfwGetMouseButton(input->window, b) == GLFW_PRESS;
 
         GLFWgamepadstate pad;
+        int used = -1;
         for (int jid = GLFW_JOYSTICK_1; jid <= GLFW_JOYSTICK_LAST && !raw.hasPad; jid++)
-            raw.hasPad = glfwJoystickIsGamepad(jid) && glfwGetGamepadState(jid, &pad);
+            if ((raw.hasPad = glfwJoystickIsGamepad(jid) && glfwGetGamepadState(jid, &pad))) used = jid;
+        report_pad(used);
         for (int i = 0; raw.hasPad && i <= GLFW_GAMEPAD_BUTTON_LAST; i++) raw.padButtons[i] = pad.buttons[i] == GLFW_PRESS;
         for (int i = 0; raw.hasPad && i <= GLFW_GAMEPAD_AXIS_LAST; i++)
             raw.padAxes[i] = is_trigger(i) ? (pad.axes[i] + 1.0f) * 0.5f : pad.axes[i];   // GLFW rests triggers at -1
