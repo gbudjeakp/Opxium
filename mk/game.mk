@@ -34,9 +34,16 @@ all: $(TARGET) shaders
 
 shaders: $(SPV)
 
-# Always ask the engine Makefile; it only rebuilds what changed
+# In an engine checkout, always ask its Makefile; it only rebuilds what changed. An installed engine
+# (`make install`) has no Makefile and is already built.
+ENGINE_SOURCE := $(wildcard $(OPXIUM_DIR)/Makefile)
+
 engine:
+ifneq ($(ENGINE_SOURCE),)
 	@$(MAKE) --no-print-directory -C $(OPXIUM_DIR) lib
+else
+	@[ -f "$(ENGINE_LIB)" ] || { echo "No Opxium in $(OPXIUM_DIR). Run 'make install' in the engine folder."; exit 1; }
+endif
 
 $(ENGINE_LIB): engine
 
@@ -66,7 +73,12 @@ live: all
 # Show what is in a picture: make art FILE=assets/sprites/hero.aseprite [CELL=16x16]
 art:
 	@[ -n "$(FILE)" ] || { echo "Usage: make art FILE=<picture or folder> [CELL=16x16]"; exit 1; }
+ifneq ($(ENGINE_SOURCE),)
 	@$(MAKE) --no-print-directory -C $(OPXIUM_DIR) art FILE="$(abspath $(FILE))" CELL="$(CELL)" OUT="$(CURDIR)/$(BUILD_DIR)/art.png"
+else
+	@mkdir -p $(BUILD_DIR)
+	@$(OPXIUM_DIR)/build/bin/art_info "$(FILE)" "$(BUILD_DIR)/art.png" $(CELL)
+endif
 
 clean:
 	@rm -rf $(BUILD_DIR)
