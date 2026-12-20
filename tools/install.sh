@@ -62,7 +62,7 @@ cp -R templates/project "$PREFIX/templates/"
 cp -R examples/tiny "$PREFIX/examples/"
 rm -rf "$PREFIX/templates/project/build" "$PREFIX/templates/project/saves" \
        "$PREFIX/examples/tiny/build" "$PREFIX/examples/tiny/saves"
-cp tools/new-project.sh tools/live.sh tools/doctor.sh tools/update.sh "$PREFIX/tools/"
+cp tools/new-project.sh tools/live.sh tools/doctor.sh tools/update.sh tools/share.sh "$PREFIX/tools/"
 cp "$PACKAGE/lib/libopxium.a" "$PREFIX/build/lib/"
 cp "$PACKAGE/bin/art_info" "$PREFIX/build/bin/"
 cp "$PACKAGE"/shaders/*.spv "$PREFIX/build/shaders/"

@@ -6,11 +6,15 @@ ifeq ($(OS),Darwin)
 endif
 
 CC := gcc
+comma := ,
 
 # Empty when something is missing; the build then stops with a hint (see deps-check in the Makefile)
 OPX_DEPS_OK := $(shell pkg-config --exists glfw3 vulkan 2>/dev/null && echo yes)
 
 OPX_PKG_CFLAGS := $(shell pkg-config --cflags glfw3 vulkan 2>/dev/null)
+
+# A packed game on Linux finds its libraries next to itself
+SHARE_LDFLAGS := $(if $(filter Darwin,$(OS)),,'-Wl$(comma)-rpath$(comma)$$ORIGIN/lib')
 
 OPX_LDLIBS := $(shell pkg-config --libs glfw3 vulkan 2>/dev/null) -lm
 ifeq ($(OS),Darwin)

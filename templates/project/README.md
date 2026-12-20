@@ -5,6 +5,7 @@ An Opxium game.
 ```bash
 make run        # build and run (from this folder)
 make live       # the same, and start again every time you save your C code
+make share      # pack it in a zip for people who do not have Opxium
 make art FILE=assets/sprites/hero.png   # show the frames in a picture, with their numbers
 ```
 
