@@ -79,7 +79,7 @@ static bool create_layout(OPXSpriteRenderer* r) {
     return vkCreatePipelineLayout(r->device, &plInfo, NULL, &r->pipelineLayout) == VK_SUCCESS;
 }
 
-static bool create_pipeline(OPXSpriteRenderer* r, const char* fragPath, VkPipeline* pipeline) {
+static bool create_pipeline(OPXSpriteRenderer* r, const char* fragPath, bool glow, VkPipeline* pipeline) {
     VkShaderModule vert = opx_vk_load_shader(r->device, r->vertPath);
     VkShaderModule frag = opx_vk_load_shader(r->device, fragPath);
     if (!vert || !frag) {
@@ -135,7 +135,7 @@ static bool create_pipeline(OPXSpriteRenderer* r, const char* fragPath, VkPipeli
     VkPipelineColorBlendAttachmentState blendAttachment = {0};
     blendAttachment.blendEnable         = VK_TRUE;
     blendAttachment.srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
-    blendAttachment.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+    blendAttachment.dstColorBlendFactor = glow ? VK_BLEND_FACTOR_ONE : VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
     blendAttachment.colorBlendOp        = VK_BLEND_OP_ADD;
     blendAttachment.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
     blendAttachment.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
@@ -174,6 +174,15 @@ static bool create_pipeline(OPXSpriteRenderer* r, const char* fragPath, VkPipeli
     return res == VK_SUCCESS;
 }
 
+// The shader twice: for sprites that cover what is behind them and for sprites that glow
+static bool create_pipelines(OPXSpriteRenderer* r, const char* fragPath, VkPipeline* plain, VkPipeline* glow) {
+    *plain = *glow = VK_NULL_HANDLE;
+    if (create_pipeline(r, fragPath, false, plain) && create_pipeline(r, fragPath, true, glow)) return true;
+    if (*plain) vkDestroyPipeline(r->device, *plain, NULL);
+    *plain = *glow = VK_NULL_HANDLE;
+    return false;
+}
+
 // ── Lifecycle ─────────────────────────────────────────────────────────────────
 
 OpxiumResult opx_sprites_create(OPXSpriteRenderer* r, VkDevice device, VkPhysicalDevice physicalDevice,
@@ -193,7 +202,7 @@ OpxiumResult opx_sprites_create(OPXSpriteRenderer* r, VkDevice device, VkPhysica
     snprintf(r->vertPath, sizeof(r->vertPath), "%s", vertSpvPath);
 
     r->drawQueue = malloc(sizeof(OPXSpriteDraw) * OPX_MAX_SPRITES);
-    if (!r->drawQueue || !create_layout(r) || !create_pipeline(r, fragSpvPath, &r->pipelines[0])) {
+    if (!r->drawQueue || !create_layout(r) || !create_pipelines(r, fragSpvPath, &r->pipelines[0], &r->glowPipelines[0])) {
         opx_sprites_destroy(r);
         return OPXIUM_ERROR_VULKAN_FAILED;
     }
@@ -237,8 +246,10 @@ void opx_sprites_destroy(OPXSpriteRenderer* r) {
         if (r->vertexBuffers[i]) vkDestroyBuffer(r->device, r->vertexBuffers[i], NULL);
         if (r->vertexMemory[i]) vkFreeMemory(r->device, r->vertexMemory[i], NULL);
     }
-    for (int i = 0; i < OPX_MAX_SHADERS; i++)
+    for (int i = 0; i < OPX_MAX_SHADERS; i++) {
         if (r->pipelines[i]) vkDestroyPipeline(r->device, r->pipelines[i], NULL);
+        if (r->glowPipelines[i]) vkDestroyPipeline(r->device, r->glowPipelines[i], NULL);
+    }
     if (r->pipelineLayout) vkDestroyPipelineLayout(r->device, r->pipelineLayout, NULL);
     if (r->descriptorPool) vkDestroyDescriptorPool(r->device, r->descriptorPool, NULL);
     if (r->descriptorLayout) vkDestroyDescriptorSetLayout(r->device, r->descriptorLayout, NULL);
@@ -352,10 +363,7 @@ bool opx_texture_size(const OPXSpriteRenderer* r, OPXTextureHandle texture, int*
 OPXShaderHandle opx_shader_load(OPXSpriteRenderer* r, const char* fragSpvPath) {
     for (uint32_t i = 1; i < OPX_MAX_SHADERS; i++) {
         if (r->pipelines[i]) continue;
-        if (!create_pipeline(r, fragSpvPath, &r->pipelines[i])) {
-            r->pipelines[i] = VK_NULL_HANDLE;
-            return OPX_DEFAULT_SHADER;
-        }
+        if (!create_pipelines(r, fragSpvPath, &r->pipelines[i], &r->glowPipelines[i])) return OPX_DEFAULT_SHADER;
         return (OPXShaderHandle){i};
     }
     fprintf(stderr, "[Opxium Sprites] Out of shader slots (max %d)\n", OPX_MAX_SHADERS);
@@ -363,11 +371,13 @@ OPXShaderHandle opx_shader_load(OPXSpriteRenderer* r, const char* fragSpvPath) {
 }
 
 bool opx_shader_reload(OPXSpriteRenderer* r, OPXShaderHandle shader, const char* fragSpvPath) {
-    VkPipeline fresh = VK_NULL_HANDLE;
-    if (shader.id == 0 || shader.id >= OPX_MAX_SHADERS || !create_pipeline(r, fragSpvPath, &fresh)) return false;
+    VkPipeline fresh, freshGlow;
+    if (shader.id == 0 || shader.id >= OPX_MAX_SHADERS || !create_pipelines(r, fragSpvPath, &fresh, &freshGlow)) return false;
     vkDeviceWaitIdle(r->device);
     if (r->pipelines[shader.id]) vkDestroyPipeline(r->device, r->pipelines[shader.id], NULL);
-    r->pipelines[shader.id] = fresh;
+    if (r->glowPipelines[shader.id]) vkDestroyPipeline(r->device, r->glowPipelines[shader.id], NULL);
+    r->pipelines[shader.id]     = fresh;
+    r->glowPipelines[shader.id] = freshGlow;
     return true;
 }
 
@@ -488,7 +498,8 @@ void opx_sprites_record(OPXSpriteRenderer* r, VkCommandBuffer cmd, VkExtent2D ex
 
     SpriteVertex* verts = r->mapped[r->frame];
     uint32_t written = 0, runStart = 0;
-    uint32_t runTexture = UINT32_MAX, runShader = UINT32_MAX;
+    uint32_t runTexture = UINT32_MAX;
+    VkPipeline runPipeline = VK_NULL_HANDLE;
 
     for (uint32_t i = 0; i < r->count; i++) {
         const OPXSpriteDraw* s = entries[i].sprite;
@@ -497,20 +508,21 @@ void opx_sprites_record(OPXSpriteRenderer* r, VkCommandBuffer cmd, VkExtent2D ex
         const uint32_t shader = s->shader.id < OPX_MAX_SHADERS && r->pipelines[s->shader.id] ? s->shader.id : 0;
 
         // Sprites in a row that look the same to the GPU go in one draw call
-        const bool newShader = shader != runShader;
+        const VkPipeline pipeline = s->glow ? r->glowPipelines[shader] : r->pipelines[shader];
+        const bool newShader = pipeline != runPipeline;
         const bool newParams = newShader || memcmp(push.params, s->params, sizeof(push.params)) != 0;
         if (s->texture.id != runTexture || newParams) {
             if (written > runStart) vkCmdDraw(cmd, written - runStart, 1, runStart, 0);
             runStart = written;
-            if (newShader) vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->pipelines[shader]);
+            if (newShader) vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
             if (newParams) {
                 memcpy(push.params, s->params, sizeof(push.params));
                 vkCmdPushConstants(cmd, r->pipelineLayout, PUSH_STAGES, 0, sizeof(push), &push);
             }
             if (s->texture.id != runTexture)
                 vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->pipelineLayout, 0, 1, &tex->set, 0, NULL);
-            runTexture = s->texture.id;
-            runShader  = shader;
+            runTexture  = s->texture.id;
+            runPipeline = pipeline;
         }
         emit_sprite(r, s, tex->width, tex->height, &verts[written]);
         written += 6;

@@ -83,9 +83,20 @@ void crates_reset(Crates* c, OpxiumEngine* engine);
 void crates_update(Crates* c, OpxiumEngine* engine, bool machines, bool mouseFree);
 void crates_draw(Crates* c, OpxiumEngine* engine);
 
+// ── Page 6: particles ─────────────────────────────────────────────────────────
+
+typedef struct {
+    OPXParticles particles;
+    float        rain, fire, smoke;   // owed to each stream
+} Sparks;
+
+bool sparks_init(Sparks* s);
+void sparks_update(Sparks* s, OpxiumEngine* engine, float dt, bool mouseFree);
+void sparks_draw(const Sparks* s, OpxiumEngine* engine);
+
 // ── Everything ────────────────────────────────────────────────────────────────
 
-typedef enum { PAGE_MOVEMENT, PAGE_WORLDS, PAGE_HEIGHTS, PAGE_CRATES, PAGE_MACHINES, PAGE_COUNT } Page;
+typedef enum { PAGE_MOVEMENT, PAGE_WORLDS, PAGE_HEIGHTS, PAGE_CRATES, PAGE_MACHINES, PAGE_SPARKS, PAGE_COUNT } Page;
 
 typedef struct {
     Page         page;
@@ -93,6 +104,7 @@ typedef struct {
     Worlds       worlds;
     Heights      heights;
     Crates       crates;
+    Sparks       sparks;
     bool         menuOpen;
     char         rebinding[OPX_ACTION_NAME_MAX];   // the action waiting for a key, or ""
     char         message[96];  // last thing the menu did
