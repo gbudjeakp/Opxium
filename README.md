@@ -101,6 +101,15 @@ make live              # runs my-game, and starts it again every time you save y
 
 `make project my-game FROM=tiny` starts from the one-file game instead.
 
+### A game in its own folder
+
+```bash
+make install           # once: the engine goes to ~/.opxium, the opxium command to ~/.local/bin
+opxium new my-game     # anywhere: a game in a folder of its own
+cd my-game && opxium live
+opxium update          # later: the newest release of the engine
+```
+
 `make run` runs the active project: the one you created last, or the built-in empty starter. Every project follows one standard layout (`assets/`, `audio/`, `input/`, `scenes/`, `scripts/`, `ui/`, `config/`) and the engine refuses to start without it.
 
 New to programming? [Learn C](https://gbudjeakp.github.io/Opxium/learn-c.html) has fourteen short lessons that run in your terminal (`make lesson N=1`, or `make lessons` for all of them) and use the engine's own code as examples. Then build a small game step by step in the [tutorial](https://gbudjeakp.github.io/Opxium/tutorial.html); it also teaches the C you need. `make tutorial` runs the finished game (a 2.5D island and a 2D platformer tower).
