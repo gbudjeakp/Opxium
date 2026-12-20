@@ -21,12 +21,23 @@ typedef enum {
 typedef struct {
     char root[OPX_PATH_MAX];
     char title[128]; // window title, from config/game.json
+    char saves[OPX_PATH_MAX];   // where saves go; empty = <root>/saves
+    bool shared;                // packed by `opxium share`: nothing in `root` may be written
 } OPXProject;
+
+// A game packed by `opxium share` has this file in its root. Its one line is the name of the folder
+// for the player's saves.
+#define OPX_SHARED_MARK "opxium-share"
+
+// Where a packed game keeps its files, found from where the program itself is. False if this program
+// is not one, so the project is the folder the game was started in.
+bool opx_project_find_shared(char* out, size_t capacity);
 
 // Folder name for a standard directory, e.g. "assets"
 const char* opx_project_dir_name(OPXProjectDir dir);
 
 // Opens a project and verifies every standard folder exists.
+// A packed game does not need them: its code is in the program.
 // Prints each missing folder and returns OPXIUM_ERROR_PROJECT_INVALID if any are absent.
 OpxiumResult opx_project_open(OPXProject* project, const char* root);
 
@@ -47,7 +58,7 @@ void opx_project_load_config(OPXProject* project, OpxiumConfig* config);
 bool opx_project_build_path(const OPXProject* project, const char* relative, char* out, size_t capacity);
 
 // Resolves a path inside the engine install (shaders, default font).
-// Uses $OPXIUM_ROOT if set, otherwise the directory the engine was built in.
+// Uses $OPXIUM_ROOT if set, then the engine inside a packed game, then the directory the engine was built in.
 bool opx_engine_resource_path(const char* relative, char* out, size_t capacity);
 
 #endif // OPXIUM_PROJECT_H

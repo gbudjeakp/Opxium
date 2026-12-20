@@ -327,6 +327,29 @@ void opx_assets_free(OpxiumEngine* engine) {
 
 // ── Textures, tilesets and sounds ─────────────────────────────────────────────
 
+uint16_t opx_assets_font(OpxiumEngine* engine, const char* name) {
+    if (!engine->uiReady) return 0;
+    uint32_t id;
+    if (opx_assetmap_find(&engine->fontCache, name, &id)) return (uint16_t)id;
+
+    char relative[OPX_ASSET_KEY_MAX + 16], path[OPX_PATH_MAX];
+    snprintf(relative, sizeof(relative), "fonts/%s", name);
+    int font = -1;
+    if (asset_path(engine, relative, path, sizeof(path))) {
+        size_t size = 0;
+        char* data = exists(path) ? opx_project_read_file(&engine->project, OPX_DIR_ASSETS, relative, &size) : NULL;
+        if (!data) explain_missing("assets/fonts", name, path);
+        else if (engine->uiRenderer.fonts.count == OPX_FONTS_MAX) {
+            fprintf(stderr, "[Opxium Assets] Cannot load %s: there are %d fonts already\n", relative, OPX_FONTS_MAX);
+            free(data);
+        } else if ((font = opx_fonts_add(&engine->uiRenderer.fonts, (unsigned char*)data, size)) < 0)
+            fprintf(stderr, "[Opxium Assets] assets/%s is not a TTF or OTF font\n", relative);
+    }
+    if (font > 0) opx_clay_ui_fonts_changed(&engine->clayUi);
+    opx_assetmap_add(&engine->fontCache, name, font > 0 ? (uint32_t)font : 0);   // also when it failed: say it once
+    return font > 0 ? (uint16_t)font : 0;
+}
+
 OPXTextureHandle opx_assets_texture(OpxiumEngine* engine, const char* relative) {
     if (!engine->spritesReady) {
         fprintf(stderr, "[Opxium Assets] Cannot load %s: the sprite renderer is not running\n", relative);

@@ -14,6 +14,7 @@ In a game's folder:
   opxium live              the same, and start it again every time you save your code
   opxium build             only build it
   opxium art <file> [16x16]   show the frames in a picture, with their numbers
+  opxium share             pack the game in a zip, for people who do not have Opxium
   opxium clean             delete what was built
 
   opxium update            get the newest release of the engine (or one you name: opxium update 0.1.0)
@@ -38,7 +39,7 @@ case "$COMMAND" in
             case "$word" in --tiny) FROM=tiny ;; *) NAME=$word ;; esac
         done
         exec "$OPXIUM_HOME/tools/new-project.sh" "$NAME" "" "$FROM" ;;
-    run|live|clean) in_game; exec make --no-print-directory "$COMMAND" ;;
+    run|live|share|clean) in_game; exec make --no-print-directory "$COMMAND" ;;
     build)          in_game; exec make --no-print-directory all ;;
     art)            in_game; exec make --no-print-directory art FILE="${1:-}" CELL="${2:-}" ;;
     update)

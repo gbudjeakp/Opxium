@@ -4,6 +4,7 @@
 #define _DARWIN_C_SOURCE
 #include "opxium/project.h"
 #include "opxium/input.h"
+#include "opxium/save.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -41,6 +42,53 @@ static void test_project_layout(const char* root) {
     for (int i = 0; i < OPX_DIR_COUNT; i++) make_dir(root, opx_project_dir_name((OPXProjectDir)i));
     CHECK(opx_project_open(&project, root) == OPXIUM_SUCCESS);
     CHECK(opx_project_open(&project, "/definitely/not/here") == OPXIUM_ERROR_PROJECT_INVALID);
+}
+
+// A game packed by `opxium share`: no folders for code, and saves in the player's own folder
+static void test_shared(const char* root) {
+    char packed[OPX_PATH_MAX], home[OPX_PATH_MAX], expected[OPX_PATH_MAX], out[OPX_PATH_MAX];
+    snprintf(packed, sizeof(packed), "%s/packed", root);
+    snprintf(home, sizeof(home), "%s/home", root);
+    mkdir(packed, 0755);
+    mkdir(home, 0755);
+    make_dir(packed, "config");
+    write_file(packed, "config/game.json", "{\"title\": \"My Game\", \"validation\": true, \"hotReload\": true}");
+
+    char* oldHome = getenv("HOME") ? strdup(getenv("HOME")) : NULL;
+    setenv("HOME", home, 1);
+    unsetenv("XDG_DATA_HOME");
+    unsetenv("OPXIUM_ROOT");
+    OPXProject project;
+    CHECK(opx_project_open(&project, packed) == OPXIUM_ERROR_PROJECT_INVALID);   // not packed yet
+    CHECK(opx_project_open(&project, root) == OPXIUM_SUCCESS && !project.shared && !project.saves[0]);
+
+    write_file(packed, OPX_SHARED_MARK, "My Game\n");
+    CHECK(opx_project_open(&project, packed) == OPXIUM_SUCCESS && project.shared);
+    OpxiumConfig config = {0};
+    opx_project_load_config(&project, &config);
+    CHECK(strcmp(config.appName, "My Game") == 0 && !config.enableValidation && !config.hotReload);
+#ifdef __APPLE__
+    snprintf(expected, sizeof(expected), "%s/Library/Application Support/My Game", home);
+#else
+    snprintf(expected, sizeof(expected), "%s/.local/share/My Game", home);
+#endif
+    CHECK(strcmp(project.saves, expected) == 0);
+    CHECK(opx_engine_resource_path("a.spv", out, sizeof(out)));
+    snprintf(expected, sizeof(expected), "%s/engine/a.spv", packed);
+    CHECK(strcmp(out, expected) == 0);
+
+    OPXSave* save = opx_save_new();
+    opx_save_set_number(save, "coins", 3);
+    CHECK(opx_save_write(&project, "slot", save) && opx_save_exists(&project, "slot"));   // makes the folders
+    opx_save_free(save);
+    snprintf(expected, sizeof(expected), "%s/slot.json", project.saves);
+    CHECK(access(expected, F_OK) == 0);
+
+    write_file(packed, OPX_SHARED_MARK, "../elsewhere\n");
+    CHECK(opx_project_open(&project, packed) == OPXIUM_SUCCESS && !project.saves[0]);
+    CHECK(!opx_project_find_shared(out, sizeof(out)));   // this test is not a packed game
+    if (oldHome) setenv("HOME", oldHome, 1);
+    free(oldHome);
 }
 
 static void test_path_resolution(const char* root) {
@@ -121,6 +169,7 @@ int main(void) {
 
     test_project_layout(root);
     test_path_resolution(root);
+    test_shared(root);
     test_game_config(root);
     test_bindings();
     test_action_map();

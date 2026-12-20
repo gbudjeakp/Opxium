@@ -25,10 +25,11 @@ OBJS := $(SRCS:%.c=$(OBJ_DIR)/%.o)
 SHADERS := $(wildcard assets/shaders/*.frag)
 SPV     := $(SHADERS:assets/shaders/%=$(BUILD_DIR)/shaders/%.spv)
 
-CFLAGS += -Wall -Wextra -std=c11 -g -O0 -MMD -MP
+OPTIMIZE ?= -g -O0
+CFLAGS += -Wall -Wextra -std=c11 $(OPTIMIZE) -MMD -MP
 CFLAGS += -I. -I$(OPXIUM_DIR)/include -isystem $(OPXIUM_DIR)/vendor $(OPX_PKG_CFLAGS)
 
-.PHONY: all run live art shaders clean engine
+.PHONY: all run live art share shaders clean engine
 
 all: $(TARGET) shaders
 
@@ -50,7 +51,7 @@ $(ENGINE_LIB): engine
 $(TARGET): $(OBJS) $(ENGINE_LIB)
 	@mkdir -p $(dir $@)
 	@echo "[LINK] $@"
-	@$(CC) $(OBJS) $(ENGINE_LIB) -o $@ $(OPX_LDLIBS)
+	@$(CC) $(OBJS) $(ENGINE_LIB) -o $@ $(OPX_LDLIBS) $(if $(SHARING),$(SHARE_LDFLAGS))
 
 $(OBJ_DIR)/%.o: %.c
 	@mkdir -p $(dir $@)
@@ -79,6 +80,18 @@ else
 	@mkdir -p $(BUILD_DIR)
 	@$(OPXIUM_DIR)/build/bin/art_info "$(FILE)" "$(BUILD_DIR)/art.png" $(CELL)
 endif
+
+# Pack the game for someone without Opxium: an optimized build, its files and the engine in one zip.
+# In an engine checkout, the optimized engine is built first
+SHARE_ENGINE := $(OPXIUM_DIR)/build$(if $(ENGINE_SOURCE),/package)
+
+share:
+ifneq ($(ENGINE_SOURCE),)
+	@$(MAKE) --no-print-directory -C $(OPXIUM_DIR) BUILD_DIR=build/package release
+endif
+	@$(MAKE) --no-print-directory BUILD_DIR=build/share ENGINE_SOURCE= OPTIMIZE="-O2 -DNDEBUG" ENGINE_LIB="$(SHARE_ENGINE)/lib/libopxium.a" \
+		SHARING=1 all
+	@$(OPXIUM_DIR)/tools/share.sh "build/share/bin/$(GAME_NAME)" build/share/shaders "$(OPXIUM_DIR)" "$(SHARE_ENGINE)/shaders"
 
 clean:
 	@rm -rf $(BUILD_DIR)

@@ -1,6 +1,3 @@
-#define STB_TRUETYPE_IMPLEMENTATION
-#include "../../vendor/stb_truetype.h"
-
 #include "opxium/ui_renderer.h"
 #include "vk_util.h"
 #include <math.h>
@@ -8,54 +5,27 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define ATLAS_SIZE        512
-#define FONT_BAKE_SIZE    48.0f
-#define FIRST_CHAR        32
-#define CHAR_COUNT        95
-#define WHITE_BLOCK       4
+#define ATLAS_SIZE 2048
+#define LETTERS    UINT32_MAX   // the texture of a batch that shows text
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
+// What shaders/ui.frag does with a vertex
+enum { KIND_TEXT, KIND_SOLID, KIND_PICTURE, KIND_BORDER };
 
 static float srgb_to_linear(float c255) {
     float c = c255 / 255.0f;
     return c <= 0.04045f ? c / 12.92f : powf((c + 0.055f) / 1.055f, 2.4f);
 }
 
-// ── Font atlas ────────────────────────────────────────────────────────────────
+// ── The picture of the letters ────────────────────────────────────────────────
 
-static bool create_atlas(OPXUIRenderer* r, VkPhysicalDevice phys, VkQueue queue,
-                         VkCommandPool pool, const char* fontPath) {
-    size_t ttfSize = 0;
-    unsigned char* ttf = opx_vk_read_file(fontPath, &ttfSize);
-    if (!ttf) return false;
-
-    unsigned char* pixels = calloc(ATLAS_SIZE * ATLAS_SIZE, 1);
-    stbtt_bakedchar* chars = malloc(CHAR_COUNT * sizeof(stbtt_bakedchar));
-    if (!pixels || !chars) { free(ttf); free(pixels); free(chars); return false; }
-
-    int usedRows = stbtt_BakeFontBitmap(ttf, 0, FONT_BAKE_SIZE, pixels, ATLAS_SIZE, ATLAS_SIZE,
-                                        FIRST_CHAR, CHAR_COUNT, chars);
-    if (usedRows <= 0 || usedRows > ATLAS_SIZE - WHITE_BLOCK) {
-        fprintf(stderr, "[Opxium UI] Font does not fit in atlas\n");
-        free(ttf); free(pixels); free(chars);
+static bool create_atlas(OPXUIRenderer* r, VkPhysicalDevice phys, const char* fontPath) {
+    size_t size = 0;
+    unsigned char* ttf = opx_vk_read_file(fontPath, &size);
+    if (!ttf || !opx_fonts_init(&r->fonts, ATLAS_SIZE)) { free(ttf); return false; }
+    if (opx_fonts_add(&r->fonts, ttf, size) < 0) {
+        fprintf(stderr, "[Opxium UI] %s is not a font\n", fontPath);
         return false;
     }
-
-    stbtt_fontinfo info;
-    stbtt_InitFont(&info, ttf, stbtt_GetFontOffsetForIndex(ttf, 0));
-    int ascent, descent, lineGap;
-    stbtt_GetFontVMetrics(&info, &ascent, &descent, &lineGap);
-    r->ascentRatio = (float)ascent / (float)(ascent - descent);
-    free(ttf);
-
-    // White block used by solid rects
-    for (int y = ATLAS_SIZE - WHITE_BLOCK; y < ATLAS_SIZE; y++)
-        for (int x = ATLAS_SIZE - WHITE_BLOCK; x < ATLAS_SIZE; x++)
-            pixels[y * ATLAS_SIZE + x] = 255;
-    r->whiteU    = (ATLAS_SIZE - WHITE_BLOCK * 0.5f) / ATLAS_SIZE;
-    r->whiteV    = r->whiteU;
-    r->atlasSize = ATLAS_SIZE;
-    r->bakedChars = chars;
 
     VkImageCreateInfo imgInfo = {0};
     imgInfo.sType         = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
@@ -69,86 +39,17 @@ static bool create_atlas(OPXUIRenderer* r, VkPhysicalDevice phys, VkQueue queue,
     imgInfo.usage         = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
     imgInfo.sharingMode   = VK_SHARING_MODE_EXCLUSIVE;
     imgInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    if (vkCreateImage(r->device, &imgInfo, NULL, &r->atlasImage) != VK_SUCCESS) { free(pixels); return false; }
+    if (vkCreateImage(r->device, &imgInfo, NULL, &r->atlasImage) != VK_SUCCESS) return false;
 
     VkMemoryRequirements req;
     vkGetImageMemoryRequirements(r->device, r->atlasImage, &req);
     VkMemoryAllocateInfo alloc = {0};
     alloc.sType          = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
     alloc.allocationSize = req.size;
-    if (!opx_vk_find_memory_type(phys, req.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
-                          &alloc.memoryTypeIndex) ||
-        vkAllocateMemory(r->device, &alloc, NULL, &r->atlasMemory) != VK_SUCCESS) {
-        free(pixels);
+    if (!opx_vk_find_memory_type(phys, req.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, &alloc.memoryTypeIndex) ||
+        vkAllocateMemory(r->device, &alloc, NULL, &r->atlasMemory) != VK_SUCCESS)
         return false;
-    }
     vkBindImageMemory(r->device, r->atlasImage, r->atlasMemory, 0);
-
-    VkBuffer staging = VK_NULL_HANDLE;
-    VkDeviceMemory stagingMem = VK_NULL_HANDLE;
-    const VkDeviceSize bytes = ATLAS_SIZE * ATLAS_SIZE;
-    if (!opx_vk_create_buffer(r->device, phys, bytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
-                       VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
-                       &staging, &stagingMem)) {
-        free(pixels);
-        return false;
-    }
-    void* dst;
-    vkMapMemory(r->device, stagingMem, 0, bytes, 0, &dst);
-    memcpy(dst, pixels, bytes);
-    vkUnmapMemory(r->device, stagingMem);
-    free(pixels);
-
-    VkCommandBufferAllocateInfo cbInfo = {0};
-    cbInfo.sType              = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-    cbInfo.commandPool        = pool;
-    cbInfo.level              = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-    cbInfo.commandBufferCount = 1;
-    VkCommandBuffer cmd;
-    vkAllocateCommandBuffers(r->device, &cbInfo, &cmd);
-
-    VkCommandBufferBeginInfo begin = {0};
-    begin.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
-    begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-    vkBeginCommandBuffer(cmd, &begin);
-
-    VkImageMemoryBarrier barrier = {0};
-    barrier.sType               = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    barrier.image               = r->atlasImage;
-    barrier.subresourceRange    = (VkImageSubresourceRange){VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-
-    barrier.oldLayout     = VK_IMAGE_LAYOUT_UNDEFINED;
-    barrier.newLayout     = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
-    barrier.srcAccessMask = 0;
-    barrier.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
-                         0, 0, NULL, 0, NULL, 1, &barrier);
-
-    VkBufferImageCopy copy = {0};
-    copy.imageSubresource = (VkImageSubresourceLayers){VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-    copy.imageExtent      = (VkExtent3D){ATLAS_SIZE, ATLAS_SIZE, 1};
-    vkCmdCopyBufferToImage(cmd, staging, r->atlasImage, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
-
-    barrier.oldLayout     = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
-    barrier.newLayout     = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-    barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-    barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
-    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
-                         0, 0, NULL, 0, NULL, 1, &barrier);
-    vkEndCommandBuffer(cmd);
-
-    VkSubmitInfo submit = {0};
-    submit.sType              = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-    submit.commandBufferCount = 1;
-    submit.pCommandBuffers    = &cmd;
-    vkQueueSubmit(queue, 1, &submit, VK_NULL_HANDLE);
-    vkQueueWaitIdle(queue);
-
-    vkFreeCommandBuffers(r->device, pool, 1, &cmd);
-    vkDestroyBuffer(r->device, staging, NULL);
-    vkFreeMemory(r->device, stagingMem, NULL);
 
     VkImageViewCreateInfo viewInfo = {0};
     viewInfo.sType            = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
@@ -166,6 +67,41 @@ static bool create_atlas(OPXUIRenderer* r, VkPhysicalDevice phys, VkQueue queue,
     samplerInfo.addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
     samplerInfo.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
     return vkCreateSampler(r->device, &samplerInfo, NULL, &r->sampler) == VK_SUCCESS;
+}
+
+void opx_uirender_upload(OPXUIRenderer* r, VkCommandBuffer cmd) {
+    OPXFonts* f = &r->fonts;
+    if (f->dirtyBottom <= f->dirtyTop) return;
+    const size_t row = (size_t)f->atlasSize, start = (size_t)f->dirtyTop * row;
+    memcpy((uint8_t*)r->uploadMapped[r->frame] + start, f->pixels + start, (size_t)(f->dirtyBottom - f->dirtyTop) * row);
+
+    // The frame before this one may still be reading: the barrier waits for it
+    VkImageMemoryBarrier barrier = {0};
+    barrier.sType               = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.image               = r->atlasImage;
+    barrier.subresourceRange    = (VkImageSubresourceRange){VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+    barrier.oldLayout     = r->atlasReady ? VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL : VK_IMAGE_LAYOUT_UNDEFINED;
+    barrier.newLayout     = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    barrier.srcAccessMask = 0;
+    barrier.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0, NULL, 1, &barrier);
+
+    VkBufferImageCopy copy = {0};
+    copy.bufferOffset     = start;
+    copy.imageSubresource = (VkImageSubresourceLayers){VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    copy.imageOffset      = (VkOffset3D){0, f->dirtyTop, 0};
+    copy.imageExtent      = (VkExtent3D){(uint32_t)f->atlasSize, (uint32_t)(f->dirtyBottom - f->dirtyTop), 1};
+    vkCmdCopyBufferToImage(cmd, r->uploadBuffers[r->frame], r->atlasImage, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
+
+    barrier.oldLayout     = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    barrier.newLayout     = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0, NULL, 0, NULL, 1, &barrier);
+    r->atlasReady = true;
+    f->dirtyTop = f->dirtyBottom = 0;
 }
 
 // ── Pipeline ──────────────────────────────────────────────────────────────────
@@ -240,16 +176,20 @@ static bool create_pipeline(OPXUIRenderer* r, VkRenderPass renderPass,
     stages[1].pName  = "main";
 
     VkVertexInputBindingDescription bindingDesc = {0, sizeof(OPXUIVertex), VK_VERTEX_INPUT_RATE_VERTEX};
-    VkVertexInputAttributeDescription attrs[3] = {
+    VkVertexInputAttributeDescription attrs[7] = {
         {0, 0, VK_FORMAT_R32G32_SFLOAT,       offsetof(OPXUIVertex, pos)},
         {1, 0, VK_FORMAT_R32G32_SFLOAT,       offsetof(OPXUIVertex, uv)},
         {2, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(OPXUIVertex, color)},
+        {3, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(OPXUIVertex, box)},
+        {4, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(OPXUIVertex, radii)},
+        {5, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(OPXUIVertex, extra)},
+        {6, 0, VK_FORMAT_R32_SFLOAT,          offsetof(OPXUIVertex, kind)},
     };
     VkPipelineVertexInputStateCreateInfo vertexInput = {0};
     vertexInput.sType                           = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
     vertexInput.vertexBindingDescriptionCount   = 1;
     vertexInput.pVertexBindingDescriptions      = &bindingDesc;
-    vertexInput.vertexAttributeDescriptionCount = 3;
+    vertexInput.vertexAttributeDescriptionCount = 7;
     vertexInput.pVertexAttributeDescriptions    = attrs;
 
     VkPipelineInputAssemblyStateCreateInfo assembly = {0};
@@ -316,30 +256,32 @@ static bool create_pipeline(OPXUIRenderer* r, VkRenderPass renderPass,
 
 // ── Lifecycle ─────────────────────────────────────────────────────────────────
 
+static bool create_mapped(OPXUIRenderer* r, VkPhysicalDevice phys, VkDeviceSize size, VkBufferUsageFlags usage, VkBuffer* buffer,
+                          VkDeviceMemory* memory, void** mapped) {
+    return opx_vk_create_buffer(r->device, phys, size, usage,
+                                VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, buffer, memory) &&
+           vkMapMemory(r->device, *memory, 0, size, 0, mapped) == VK_SUCCESS;
+}
+
 OpxiumResult opx_uirender_create(OPXUIRenderer* r, VkDevice device, VkPhysicalDevice physicalDevice,
-                                 VkQueue queue, VkCommandPool commandPool, VkRenderPass renderPass,
-                                 VkFormat swapchainFormat, const char* vertSpvPath,
-                                 const char* fragSpvPath, const char* fontPath) {
+                                 VkRenderPass renderPass, VkFormat swapchainFormat, const char* vertSpvPath,
+                                 const char* fragSpvPath, const char* fontPath, const OPXSpriteRenderer* sprites) {
     memset(r, 0, sizeof(*r));
     r->device     = device;
+    r->sprites    = sprites;
+    r->pixelScale = 1;
     r->srgbTarget = swapchainFormat == VK_FORMAT_B8G8R8A8_SRGB ||
                     swapchainFormat == VK_FORMAT_R8G8B8A8_SRGB;
 
-    if (!create_atlas(r, physicalDevice, queue, commandPool, fontPath) ||
-        !create_pipeline(r, renderPass, vertSpvPath, fragSpvPath)) {
+    bool ok = create_atlas(r, physicalDevice, fontPath) && create_pipeline(r, renderPass, vertSpvPath, fragSpvPath);
+    for (int i = 0; ok && i < OPX_UI_FRAMES_IN_FLIGHT; i++)
+        ok = create_mapped(r, physicalDevice, sizeof(OPXUIVertex) * OPX_UI_MAX_VERTICES, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
+                           &r->vertexBuffers[i], &r->vertexMemory[i], (void**)&r->mapped[i]) &&
+             create_mapped(r, physicalDevice, ATLAS_SIZE * ATLAS_SIZE, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+                           &r->uploadBuffers[i], &r->uploadMemory[i], &r->uploadMapped[i]);
+    if (!ok) {
         opx_uirender_destroy(r);
         return OPXIUM_ERROR_VULKAN_FAILED;
-    }
-
-    const VkDeviceSize bufSize = sizeof(OPXUIVertex) * OPX_UI_MAX_VERTICES;
-    for (int i = 0; i < OPX_UI_FRAMES_IN_FLIGHT; i++) {
-        if (!opx_vk_create_buffer(device, physicalDevice, bufSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
-                           VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
-                           &r->vertexBuffers[i], &r->vertexMemory[i]) ||
-            vkMapMemory(device, r->vertexMemory[i], 0, bufSize, 0, (void**)&r->mapped[i]) != VK_SUCCESS) {
-            opx_uirender_destroy(r);
-            return OPXIUM_ERROR_VULKAN_FAILED;
-        }
     }
 
     printf("[Opxium UI] Renderer created\n");
@@ -349,9 +291,10 @@ OpxiumResult opx_uirender_create(OPXUIRenderer* r, VkDevice device, VkPhysicalDe
 void opx_uirender_destroy(OPXUIRenderer* r) {
     if (!r->device) return;
     for (int i = 0; i < OPX_UI_FRAMES_IN_FLIGHT; i++) {
-        if (r->mapped[i]) vkUnmapMemory(r->device, r->vertexMemory[i]);
         if (r->vertexBuffers[i]) vkDestroyBuffer(r->device, r->vertexBuffers[i], NULL);
-        if (r->vertexMemory[i]) vkFreeMemory(r->device, r->vertexMemory[i], NULL);
+        if (r->vertexMemory[i]) vkFreeMemory(r->device, r->vertexMemory[i], NULL);   // unmaps it too
+        if (r->uploadBuffers[i]) vkDestroyBuffer(r->device, r->uploadBuffers[i], NULL);
+        if (r->uploadMemory[i]) vkFreeMemory(r->device, r->uploadMemory[i], NULL);
     }
     if (r->pipeline) vkDestroyPipeline(r->device, r->pipeline, NULL);
     if (r->pipelineLayout) vkDestroyPipelineLayout(r->device, r->pipelineLayout, NULL);
@@ -361,91 +304,184 @@ void opx_uirender_destroy(OPXUIRenderer* r) {
     if (r->atlasView) vkDestroyImageView(r->device, r->atlasView, NULL);
     if (r->atlasImage) vkDestroyImage(r->device, r->atlasImage, NULL);
     if (r->atlasMemory) vkFreeMemory(r->device, r->atlasMemory, NULL);
-    free(r->bakedChars);
+    opx_fonts_destroy(&r->fonts);
     memset(r, 0, sizeof(*r));
 }
 
 // ── Batching ──────────────────────────────────────────────────────────────────
 
-void opx_uirender_begin(OPXUIRenderer* r, uint32_t frameIndex, float screenWidth, float screenHeight) {
+void opx_uirender_begin(OPXUIRenderer* r, uint32_t frameIndex, float screenWidth, float screenHeight, float pixelScale) {
     r->frame        = frameIndex % OPX_UI_FRAMES_IN_FLIGHT;
     r->vertexCount  = 0;
+    r->batchCount   = 0;
     r->screenWidth  = screenWidth;
     r->screenHeight = screenHeight;
+    r->pixelScale   = pixelScale > 0 ? pixelScale : 1;
+    r->clips[0]     = (OPXRect){0, 0, screenWidth, screenHeight};
+    r->clipCount    = 1;
+    opx_fonts_frame(&r->fonts);
 }
 
-static void push_quad(OPXUIRenderer* r, float x0, float y0, float x1, float y1,
-                      float u0, float v0, float u1, float v1,
-                      float cr, float cg, float cb, float ca) {
-    if (r->vertexCount + 6 > OPX_UI_MAX_VERTICES) return;
-    if (r->srgbTarget) {
-        cr = srgb_to_linear(cr);
-        cg = srgb_to_linear(cg);
-        cb = srgb_to_linear(cb);
-    } else {
-        cr /= 255.0f; cg /= 255.0f; cb /= 255.0f;
+void opx_uirender_clip_push(OPXUIRenderer* r, OPXRect box) {
+    // Deeper than there is room for: count it, so the pops still match, but keep the last clip
+    if (r->clipCount >= OPX_UI_MAX_CLIPS) { r->clipCount++; return; }
+    OPXRect c = r->clips[r->clipCount - 1];
+    float x0 = fmaxf(c.x, box.x), y0 = fmaxf(c.y, box.y);
+    float x1 = fminf(c.x + c.w, box.x + box.w), y1 = fminf(c.y + c.h, box.y + box.h);
+    r->clips[r->clipCount++] = (OPXRect){x0, y0, fmaxf(x1 - x0, 0), fmaxf(y1 - y0, 0)};
+}
+
+void opx_uirender_clip_pop(OPXUIRenderer* r) {
+    if (r->clipCount > 1) r->clipCount--;
+}
+
+static const OPXRect* current_clip(const OPXUIRenderer* r) {
+    return &r->clips[(r->clipCount < OPX_UI_MAX_CLIPS ? r->clipCount : OPX_UI_MAX_CLIPS) - 1];
+}
+
+// A place for six vertices that use this texture. Solid shapes use none and go with any.
+static OPXUIVertex* reserve(OPXUIRenderer* r, uint32_t texture, bool any) {
+    const OPXRect* clip = current_clip(r);
+    if (clip->w <= 0 || clip->h <= 0 || r->vertexCount + 6 > OPX_UI_MAX_VERTICES) return NULL;
+    OPXUIBatch* b = r->batchCount ? &r->batches[r->batchCount - 1] : NULL;
+    if (!b || (b->texture != texture && !any) || memcmp(&b->clip, clip, sizeof(*clip)) != 0) {
+        if (r->batchCount == OPX_UI_MAX_BATCHES) return NULL;
+        b = &r->batches[r->batchCount++];
+        *b = (OPXUIBatch){.texture = texture, .clip = *clip, .first = r->vertexCount};
     }
-    ca /= 255.0f;
-
     OPXUIVertex* v = &r->mapped[r->frame][r->vertexCount];
-    const OPXUIVertex quad[6] = {
-        {{x0, y0}, {u0, v0}, {cr, cg, cb, ca}}, {{x1, y0}, {u1, v0}, {cr, cg, cb, ca}},
-        {{x1, y1}, {u1, v1}, {cr, cg, cb, ca}}, {{x0, y0}, {u0, v0}, {cr, cg, cb, ca}},
-        {{x1, y1}, {u1, v1}, {cr, cg, cb, ca}}, {{x0, y1}, {u0, v1}, {cr, cg, cb, ca}},
-    };
-    memcpy(v, quad, sizeof(quad));
+    b->count += 6;
     r->vertexCount += 6;
+    return v;
 }
 
-void opx_uirender_rect(OPXUIRenderer* r, float x, float y, float w, float h,
-                       float cr, float cg, float cb, float ca) {
-    push_quad(r, x, y, x + w, y + h, r->whiteU, r->whiteV, r->whiteU, r->whiteV, cr, cg, cb, ca);
+static void to_target(const OPXUIRenderer* r, const float color[4], float out[4]) {
+    for (int i = 0; i < 3; i++) out[i] = r->srgbTarget ? srgb_to_linear(color[i]) : color[i] / 255.0f;
+    out[3] = color[3] / 255.0f;
 }
 
-static const stbtt_bakedchar* glyph_for(const OPXUIRenderer* r, unsigned char c) {
-    if (c < FIRST_CHAR || c >= FIRST_CHAR + CHAR_COUNT) c = '?';
-    return &((const stbtt_bakedchar*)r->bakedChars)[c - FIRST_CHAR];
+// `part` is the piece being drawn of the shape `whole`, which the rounded corners belong to
+static void push_quad(OPXUIRenderer* r, uint32_t texture, int kind, OPXRect part, OPXRect uv, OPXRect whole, const float radii[4],
+                      const float color[4], const float extra[4]) {
+    if (part.w <= 0 || part.h <= 0) return;
+    OPXUIVertex* v = reserve(r, texture, kind == KIND_SOLID || kind == KIND_BORDER);
+    if (!v) return;
+    OPXUIVertex base = {.box = {0, 0, whole.w * 0.5f, whole.h * 0.5f}, .kind = (float)kind};
+    to_target(r, color, base.color);
+    if (extra) memcpy(base.extra, extra, sizeof(base.extra));
+    float most = fminf(whole.w, whole.h) * 0.5f;
+    for (int i = 0; radii && i < 4; i++) base.radii[i] = fminf(fmaxf(radii[i], 0), most);
+    static const float CORNERS[6][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 0}, {1, 1}, {0, 1}};
+    for (int i = 0; i < 6; i++) {
+        float cx = CORNERS[i][0], cy = CORNERS[i][1];
+        v[i] = base;
+        v[i].pos[0] = part.x + part.w * cx;
+        v[i].pos[1] = part.y + part.h * cy;
+        v[i].uv[0]  = uv.x + uv.w * cx;
+        v[i].uv[1]  = uv.y + uv.h * cy;
+        v[i].box[0] = v[i].pos[0] - (whole.x + whole.w * 0.5f);
+        v[i].box[1] = v[i].pos[1] - (whole.y + whole.h * 0.5f);
+    }
+}
+
+void opx_uirender_box(OPXUIRenderer* r, OPXRect box, const float radii[4], const float color[4]) {
+    push_quad(r, LETTERS, KIND_SOLID, box, (OPXRect){0}, box, radii, color, NULL);
+}
+
+void opx_uirender_rect(OPXUIRenderer* r, float x, float y, float w, float h, float cr, float cg, float cb, float ca) {
+    opx_uirender_box(r, (OPXRect){x, y, w, h}, NULL, (float[4]){cr, cg, cb, ca});
+}
+
+void opx_uirender_border(OPXUIRenderer* r, OPXRect box, const float radii[4], const float widths[4], const float color[4]) {
+    push_quad(r, LETTERS, KIND_BORDER, box, (OPXRect){0}, box, radii, color, widths);
+}
+
+void opx_uirender_picture(OPXUIRenderer* r, const OPXUIPicture* p, OPXRect box, const float radii[4],
+                          const float over[4]) {
+    int w, h;
+    if (!r->sprites || !opx_texture_size(r->sprites, p->texture, &w, &h)) return;
+    OPXRect src = p->src.w > 0 && p->src.h > 0 ? p->src : (OPXRect){0, 0, (float)w, (float)h};
+    float extra[4] = {0}, tint[4] = {255, 255, 255, 255};
+    const uint8_t* t = p->tint;
+    if (t[0] || t[1] || t[2] || t[3]) for (int i = 0; i < 4; i++) tint[i] = t[i];
+    if (over) to_target(r, over, extra);
+
+    // Cut in three both ways: edge, middle, edge. Without a slice the middle is everything.
+    float cut  = fminf(fmaxf(p->slice, 0), fminf(src.w, src.h) * 0.5f);
+    float edge = fminf(cut * (p->scale > 0 ? p->scale : 1), fminf(box.w, box.h) * 0.5f);
+    const float sx[4] = {0, cut, src.w - cut, src.w}, sy[4] = {0, cut, src.h - cut, src.h};
+    const float dx[4] = {0, edge, box.w - edge, box.w}, dy[4] = {0, edge, box.h - edge, box.h};
+    for (int j = 0; j < 3; j++) {
+        for (int i = 0; i < 3; i++) {
+            OPXRect part = {box.x + dx[i], box.y + dy[j], dx[i + 1] - dx[i], dy[j + 1] - dy[j]};
+            OPXRect uv = {(src.x + sx[i]) / (float)w, (src.y + sy[j]) / (float)h, (sx[i + 1] - sx[i]) / (float)w, (sy[j + 1] - sy[j]) / (float)h};
+            if (p->flipX) {
+                part.x = box.x + box.w - dx[i + 1];
+                uv.x += uv.w;
+                uv.w = -uv.w;
+            }
+            push_quad(r, p->texture.id, KIND_PICTURE, part, uv, box, radii, tint, extra);
+        }
+    }
+}
+
+void opx_uirender_text_font(OPXUIRenderer* r, int font, float x, float y, float fontSize, float spacing, const char* text, int length,
+                       const float color[4]) {
+    OPXFonts* f = &r->fonts;
+    if (f->count == 0) return;
+    if (font < 0 || font >= f->count) font = 0;
+    // Drawn at the size it has on the screen and put on whole pixels, so that small text is sharp
+    const int size     = (int)fminf(fmaxf(roundf(fontSize * r->pixelScale), 1), OPX_FONT_SIZE_MAX);
+    const float k      = fontSize / (float)size, s = r->pixelScale, atlas = (float)f->atlasSize;
+    const float base   = roundf((y + f->fonts[font].ascent * fontSize) * s) / s;
+    const char* end    = text + length;
+    while (text < end) {
+        const OPXGlyph* g = opx_fonts_glyph(f, font, opx_utf8_next(&text, end), size);
+        if (!g) continue;
+        OPXRect box = {roundf((x + g->left * k) * s) / s, base + g->top * k, (float)g->w * k, (float)g->h * k};
+        push_quad(r, LETTERS, KIND_TEXT, box, (OPXRect){(float)g->x / atlas, (float)g->y / atlas, (float)g->w / atlas, (float)g->h / atlas},
+                  box, NULL, color, NULL);
+        x += g->advance * fontSize + spacing;
+    }
+}
+
+void opx_uirender_text(OPXUIRenderer* r, float x, float y, float fontSize, const char* text, int length, float cr, float cg, float cb,
+                       float ca) {
+    opx_uirender_text_font(r, 0, x, y, fontSize, 0, text, length, (float[4]){cr, cg, cb, ca});
 }
 
 float opx_uirender_text_width(const OPXUIRenderer* r, const char* text, int length, float fontSize) {
-    float width = 0.0f;
-    for (int i = 0; i < length; i++) width += glyph_for(r, (unsigned char)text[i])->xadvance;
-    return width * (fontSize / FONT_BAKE_SIZE);
+    return opx_fonts_width(&r->fonts, 0, text, length, fontSize, 0);
 }
 
-void opx_uirender_text(OPXUIRenderer* r, float x, float y, float fontSize, const char* text,
-                       int length, float cr, float cg, float cb, float ca) {
-    const float k        = fontSize / FONT_BAKE_SIZE;
-    const float baseline = y + r->ascentRatio * fontSize;
-    float cx = x;
-
-    for (int i = 0; i < length; i++) {
-        const stbtt_bakedchar* g = glyph_for(r, (unsigned char)text[i]);
-        float gw = (float)(g->x1 - g->x0) * k;
-        float gh = (float)(g->y1 - g->y0) * k;
-        float gx = cx + g->xoff * k;
-        float gy = baseline + g->yoff * k;
-        push_quad(r, gx, gy, gx + gw, gy + gh,
-                  g->x0 / r->atlasSize, g->y0 / r->atlasSize,
-                  g->x1 / r->atlasSize, g->y1 / r->atlasSize, cr, cg, cb, ca);
-        cx += g->xadvance * k;
-    }
+static VkDescriptorSet set_of(const OPXUIRenderer* r, uint32_t texture) {
+    // Made by the sprite renderer for a layout that is the same as ours, so it fits here too
+    if (texture < OPX_MAX_TEXTURES && r->sprites && r->sprites->textures[texture].used) return r->sprites->textures[texture].set;
+    return r->descriptorSet;
 }
 
 void opx_uirender_record(OPXUIRenderer* r, VkCommandBuffer cmd, VkExtent2D extent) {
-    if (r->vertexCount == 0) return;
+    if (r->vertexCount == 0 || !r->atlasReady) return;
 
     VkViewport viewport = {0.0f, 0.0f, (float)extent.width, (float)extent.height, 0.0f, 1.0f};
-    VkRect2D scissor = {{0, 0}, extent};
     float screen[2] = {r->screenWidth, r->screenHeight};
+    float sx = (float)extent.width / r->screenWidth, sy = (float)extent.height / r->screenHeight;
     VkDeviceSize offset = 0;
 
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->pipeline);
     vkCmdSetViewport(cmd, 0, 1, &viewport);
-    vkCmdSetScissor(cmd, 0, 1, &scissor);
-    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->pipelineLayout, 0, 1,
-                            &r->descriptorSet, 0, NULL);
     vkCmdPushConstants(cmd, r->pipelineLayout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(screen), screen);
     vkCmdBindVertexBuffers(cmd, 0, 1, &r->vertexBuffers[r->frame], &offset);
-    vkCmdDraw(cmd, r->vertexCount, 1, 0, 0);
+    for (uint32_t i = 0; i < r->batchCount; i++) {
+        const OPXUIBatch* b = &r->batches[i];
+        int x0 = (int)fmaxf(floorf(b->clip.x * sx), 0), y0 = (int)fmaxf(floorf(b->clip.y * sy), 0);
+        int x1 = (int)fminf(ceilf((b->clip.x + b->clip.w) * sx), (float)extent.width);
+        int y1 = (int)fminf(ceilf((b->clip.y + b->clip.h) * sy), (float)extent.height);
+        if (x1 <= x0 || y1 <= y0) continue;
+        VkRect2D scissor = {{x0, y0}, {(uint32_t)(x1 - x0), (uint32_t)(y1 - y0)}};
+        VkDescriptorSet set = set_of(r, b->texture);
+        vkCmdSetScissor(cmd, 0, 1, &scissor);
+        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->pipelineLayout, 0, 1, &set, 0, NULL);
+        vkCmdDraw(cmd, b->count, 1, b->first, 0);
+    }
 }

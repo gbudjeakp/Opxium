@@ -209,7 +209,7 @@
 </tbody>
 </table></div>
 <h2 id="overview-what-does-not-exist-yet">What does not exist yet</h2>
-<p>A way to package a game for people who do not have the engine, pictures and clipping in the UI, and reading maps made in Tiled or LDtk. See the <a href="roadmap.html">roadmap</a>.</p>
+<p>Reading maps made in Tiled or LDtk, your own shaders for the whole screen, and Windows. See the <a href="roadmap.html">roadmap</a>.</p>
 <h2 id="overview-where-to-start">Where to start</h2>
 <ol>
 <li><a href="learn-c.html">Learn C</a>: never programmed before? Fourteen short lessons that run in your terminal, using the engine's own code as examples.</li>
@@ -255,16 +255,39 @@ opxium live            # build it, run it, and start it again whenever you save
 </code></pre>
 <p><code>opxium update</code> gets the newest release and replaces the installed engine; games use it the next time they are built. <code>opxium update 0.1.0</code> goes to exactly that one. If the new one does not build, you keep what you had. <code>opxium help</code> lists the rest.</p>
 <p>All your games share the installed engine. To try changes to the engine that are not released yet, run <code>make install</code> in your checkout.</p>
-<p><strong>Making a release:</strong> raise <code>OPXIUM_VERSION_...</code> in <code>include/opxium/opxium.h</code>, merge that to <code>main</code>, and push a tag with the same number. The tag is what <code>opxium update</code> looks for:</p>
-<pre><code class="language-bash">git checkout main &amp;&amp; git pull
-git tag v0.2.0 &amp;&amp; git push origin v0.2.0
+<h3 id="install-release">Releasing a new version of the engine</h3>
+<p>Raise the version and merge it. That is all:</p>
+<pre><code class="language-bash">make version V=0.4.0   # writes the new number everywhere it is needed
+git commit -am "Version 0.4.0"   # in a branch, then merge the pull request
 </code></pre>
+<p>When <code>main</code> has a version that is not released yet and all tests have passed on Linux and macOS, the CI workflow tags it and publishes it on GitHub with a list of what changed. <code>opxium update</code> then finds it. Merges that leave the version alone release nothing.</p>
+<h2 id="share">Share your game</h2>
+<p>One command packs your game for people who do not have Opxium:</p>
+<pre><code class="language-bash">opxium share           # in the game's folder (in an engine checkout: make share)
+</code></pre>
+<p>It builds an optimized game and puts it in one file in <code>build/</code>, with your art, sound, levels and settings, the engine's shaders and font, the libraries it needs and their licenses.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Made on</th><th>You get</th><th>The player needs</th></tr></thead>
+<tbody>
+<tr><td>macOS</td><td>a <code>.zip</code> with an app</td><td>the same kind of Mac (Apple silicon or Intel), with at least the macOS that <code>opxium share</code> prints. That comes from the GLFW and Vulkan libraries on your Mac, and Homebrew builds those for the macOS you have.</td></tr>
+<tr><td>Linux</td><td>a <code>.tar.gz</code> with a folder</td><td>the same kind of processor, a C library at least as new as yours, and a Vulkan driver</td></tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>Name and version</strong> come from <code>title</code> and <code>version</code> in <code>config/game.json</code>. Without a <code>version</code> it is 1.0.</li>
+<li><strong>Icon (macOS):</strong> put a square PNG of 1024 x 1024 in <code>config/icon.png</code>.</li>
+<li><strong>The first start on a Mac:</strong> macOS does not know who made the game and refuses to open it until the player allows it in System Settings. A text file in the zip explains how. Only a paid Apple developer account takes that step away.</li>
+<li><strong>Saves</strong> go in the player's own folder, not in the game: <code>~/Library/Application Support/&lt;title&gt;</code> on macOS, <code>~/.local/share/&lt;title&gt;</code> on Linux. Changing the title later means players start without their old saves.</li>
+<li><strong>Left out:</strong> your C code and your own saves. Everything in <code>assets/</code>, <code>audio/</code>, <code>input/</code>, <code>scenes/</code> and <code>config/</code> goes along, so keep files you do not want to give away somewhere else.</li>
+<li><strong>Windows</strong> is not supported yet, and a Mac cannot pack a game for Linux or the other way round.</li>
+</ul>
 <h2 id="getting-started-all-commands">All commands</h2>
 <pre><code class="language-bash">make run               # build and run the active project
 make project my-game   # new project in projects/my-game (also sets it active)
 make project my-game FROM=tiny   # the same, starting from the one-file game
 make install           # install the engine and the opxium command (make uninstall removes them)
 make live              # run it, and start it again whenever you save your C code
+make share             # pack it in one file for people who do not have Opxium
 make run PROJECT=path  # run a specific project once, without changing the active one
 make art FILE=hero.png # show the frames and clips in a picture, with their numbers
 make tiny              # run a whole game written in one C file
@@ -274,6 +297,7 @@ make tutorial          # run the tutorial game (Coin Quest: a 2.5D island and a 
 make test              # unit tests
 make doctor            # check that everything needed is installed
 make release           # optimized engine build
+make version V=0.4.0   # change the engine's version; merging that into main releases it
 make lib               # only libopxium.a and the shaders
 make clean
 make rebuild
@@ -791,7 +815,7 @@ examples/tiny     a whole game in one C file (`make tiny`)
 examples/demo     a feature showcase project (`make demo`)
 examples/features a showcase of movement, map generators, rebinding and saves (`make features`)
 examples/coin-quest the tutorial game (`make tutorial`)
-tools/            new-project.sh (behind `make project`), install.sh and update.sh (`make install`, `opxium update`), opxium.sh (the `opxium` command), doctor.sh (`make doctor`), live.sh (`make live`), art_info.c (`make art`), docs art generators
+tools/            new-project.sh (behind `make project`), install.sh and update.sh (`make install`, `opxium update`), share.sh (`opxium share`), version.sh (`make version`), opxium.sh (the `opxium` command), doctor.sh (`make doctor`), live.sh (`make live`), art_info.c (`make art`), docs art generators
 projects/         your games (git-ignored, created by `make project`)
 tests/            unit tests (`make test`)
 docs/             the docs site: one hand-written static page, index.html
@@ -942,7 +966,7 @@ opx_input_text_begin(&amp;engine-&gt;input, &amp;name);       // when the box is
 if (name.state == OPX_TEXT_SUBMITTED) { /* Enter: use name.text */ }
 if (name.state == OPX_TEXT_CANCELLED) { /* Escape */ }
 </code></pre>
-<p>Show <code>name.text</code> in your UI. The default font only has English letters, digits and punctuation, so other characters are stored but not drawn.</p>
+<p>Show <code>name.text</code> in your UI. The default font has the letters of most languages written in Latin, Greek or Cyrillic script; <a href="#ui-fonts">add a font</a> for others.</p>
 <h2 id="input-testing">Testing and replays</h2>
 <p><code>opx_input_update_from</code> takes an <code>OPXRawInput</code> (which keys, buttons and sticks are down) instead of reading the real devices. Use it to test gameplay without a window, play back a recording or drive a demo.</p>
 </section>
@@ -981,22 +1005,26 @@ if (name.state == OPX_TEXT_CANCELLED) { /* Escape */ }
 </table></div>
 <p>Each frame clears to a dark blue (or the scene's <code>background</code>), then draws <a href="#sprites">sprites</a> and then the UI inside the same render pass.</p>
 <h2 id="renderer-ui-renderer">UI renderer</h2>
-<p><code>OPXUIRenderer</code> (<a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/ui_renderer.h">ui_renderer.h</a>) is a batched 2D renderer used for rectangles and text.</p>
+<p><code>OPXUIRenderer</code> (<a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/ui_renderer.h">ui_renderer.h</a>) draws the boxes, borders, pictures and text of the UI.</p>
 <ul>
-<li><strong>Pipeline:</strong> one graphics pipeline with alpha blending, dynamic viewport and scissor, and no depth test.</li>
-<li><strong>Shaders:</strong> <code>shaders/ui.vert</code> maps logical coordinates to clip space using a <code>vec2</code> push constant. <code>shaders/ui.frag</code> multiplies the vertex color alpha by an R8 atlas sample.</li>
-<li><strong>Atlas:</strong> a 512x512 <code>R8_UNORM</code> texture. ASCII 32 to 126 are baked from the engine's default font (<code>resources/fonts/default.ttf</code>) at 48 px with <code>stb_truetype</code>. A 4x4 white block in the corner lets solid rectangles use the same shader.</li>
-<li><strong>Vertices:</strong> up to 49,152 per frame (8,192 quads) in a host-visible buffer, one buffer per frame in flight.</li>
+<li><strong>Pipeline:</strong> one graphics pipeline with alpha blending, dynamic viewport and scissor, and no depth test. Everything is drawn in the order it was asked for; what follows each other with the same picture and the same clip goes to the GPU in one draw call.</li>
+<li><strong>Shaders:</strong> <code>shaders/ui.vert</code> maps logical coordinates to clip space using a <code>vec2</code> push constant. <code>shaders/ui.frag</code> works out round corners and borders from the distance to the edge, so they are smooth at any size.</li>
+<li><strong>Letters:</strong> <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/ui_font.h">ui_font.h</a> draws each letter the first time it is needed, at the size it is shown, into a 2048x2048 <code>R8_UNORM</code> texture. If that is ever full it starts again with what is on screen.</li>
+<li><strong>Vertices:</strong> a fixed number per frame (<code>OPX_UI_MAX_VERTICES</code>) in a host-visible buffer, one buffer per frame in flight.</li>
 <li><strong>Color:</strong> colors are given as sRGB 0 to 255. When the swapchain is an sRGB format they are converted to linear before upload so they look as authored.</li>
 </ul>
 <h3 id="renderer-api">API</h3>
-<pre><code class="language-c">opx_uirender_begin(r, frameIndex, logicalW, logicalH);
-opx_uirender_rect(r, x, y, w, h, red, green, blue, alpha);
+<p>The engine calls begin and record for you. The calls in between are there for drawing without Clay:</p>
+<pre><code class="language-c">opx_uirender_rect(r, x, y, w, h, red, green, blue, alpha);
 opx_uirender_text(r, x, y, fontSize, &quot;text&quot;, len, red, green, blue, alpha);
-opx_uirender_record(r, commandBuffer, swapchainExtent); // inside a render pass
+opx_uirender_box(r, box, radii, color);               // with round corners
+opx_uirender_border(r, box, radii, widths, color);
+opx_uirender_picture(r, &amp;picture, box, radii, over);
+opx_uirender_clip_push(r, box);                       // nothing outside it, until clip_pop
+opx_uirender_clip_pop(r);
 </code></pre>
 <h2 id="renderer-limits">Limits</h2>
-<p>The UI renderer has no textures other than the font, no rounded corners and no clipping (Clay scissor commands are ignored). Sprites have no depth buffer; they are sorted on the CPU by layer and depth.</p>
+<p>The UI cannot use your own <a href="#shaders">shaders</a>. Text goes from left to right, one letter after the other: writing that joins or reorders its letters (Arabic, Hebrew, Hindi) does not come out right. Sprites have no depth buffer; they are sorted on the CPU by layer and depth.</p>
 </section>
 <section class="page narrow" id="scenes-section">
 <h1 id="scenes">Assets and levels</h1>
@@ -1414,11 +1442,11 @@ opx_camera_clamp(&amp;engine-&gt;camera, vec2(0, 0), mapSizeInWorldUnits);    //
 <ol>
 <li>Sets Clay's layout size and pointer state and calls <code>Clay_BeginLayout</code>.</li>
 <li>Calls <code>hud_draw(engine, input, dt, userData)</code>. Declare elements with <code>CLAY(...)</code> and <code>CLAY_TEXT(...)</code> here.</li>
-<li>Calls <code>Clay_EndLayout</code> and draws the returned commands: rectangle, border (four rectangles) and text. Other command types are ignored.</li>
+<li>Calls <code>Clay_EndLayout</code> and draws the returned commands: boxes, borders, text, pictures and clipping. Custom elements are ignored.</li>
 </ol>
 <p>Inside the callback, handle interaction using <strong>last frame's layout</strong> (<code>Clay_PointerOver</code>, <code>Clay_GetElementData</code>) before declaring elements. <code>input-&gt;mouseClicked</code> is true on the frame the left button goes down.</p>
 <h2 id="ui-text-measurement">Text measurement</h2>
-<p>Clay needs text sizes before drawing. <code>measure_text</code> in <code>clay_ui.c</code> uses the baked glyph advances from the renderer, so measured and drawn widths agree. Line height is <code>fontSize * 1.25</code>. Only the engine's default font is available for now; fonts in <code>assets/fonts/</code> are not loaded yet.</p>
+<p>Clay needs text sizes before drawing. <code>measure_text</code> in <code>clay_ui.c</code> asks the same fonts the renderer draws with, so measured and drawn widths agree. Line height is <code>fontSize * 1.25</code>.</p>
 <h2 id="ui-writing-a-layout">Writing a layout</h2>
 <pre><code class="language-c">void hud_draw(OpxiumEngine* engine, const OPXUIInput* input, float dt, void* userData) {
     CLAY(CLAY_ID(&quot;Panel&quot;), {
@@ -1436,8 +1464,43 @@ opx_camera_clamp(&amp;engine-&gt;camera, vec2(0, 0), mapSizeInWorldUnits);    //
 }
 </code></pre>
 <p>Colors are 0 to 255 per channel. Dynamic text must live in memory that survives until the frame is drawn (use a <code>static</code> buffer or state that outlives the call).</p>
+<h2 id="ui-look">Round corners, borders and pictures</h2>
+<pre><code class="language-c">OPXTextureHandle frame = opx_assets_texture(engine, &quot;sprites/frame.png&quot;);
+
+CLAY(CLAY_ID(&quot;Card&quot;), {
+    .backgroundColor = {44, 54, 84, 255},
+    .cornerRadius    = CLAY_CORNER_RADIUS(10),
+    .border          = {.color = {224, 172, 70, 255}, .width = CLAY_BORDER_OUTSIDE(2)},
+}) { ... }
+
+CLAY(CLAY_ID(&quot;Window&quot;), {
+    .layout = {.sizing = {CLAY_SIZING_FIXED(460), CLAY_SIZING_FIXED(440)}, .padding = CLAY_PADDING_ALL(24)},
+    .image  = {opx_ui_picture(&amp;engine-&gt;clayUi, (OPXUIPicture){.texture = frame, .slice = 3, .scale = 4})},
+}) { ... }
+</code></pre>
+<p>An <code>OPXUIPicture</code> is a texture, and optionally:</p>
+<ul>
+<li><code>src</code>: the part of it to show, in pixels. Nothing means all of it.</li>
+<li><code>slice</code>: keep edges of this many pixels as they are and stretch only the middle. One small picture then makes frames of every size. <code>scale</code> is how big the pixels of those edges are.</li>
+<li><code>tint</code>: a color to multiply it with; <code>flipX</code>: mirrored.</li>
+</ul>
+<p>For an animation, <code>opx_ui_art(&amp;player)</code> gives the picture it shows now. The picture fills its element, so give the element the right size.</p>
+<h2 id="ui-scroll">Lists that scroll</h2>
+<pre><code class="language-c">CLAY(CLAY_ID(&quot;List&quot;), {
+    .layout = {.sizing = {CLAY_SIZING_GROW(0), CLAY_SIZING_GROW(0)}, .layoutDirection = CLAY_TOP_TO_BOTTOM},
+    .clip   = {.vertical = true, .childOffset = Clay_GetScrollOffset()},
+}) { /* more rows than fit */ }
+</code></pre>
+<p>What does not fit is cut off, and the mouse wheel or trackpad moves the list under the pointer. <code>Clay_GetScrollContainerData</code> tells where it is, for a scroll bar.</p>
+<h2 id="ui-fonts">Fonts and languages</h2>
+<p>Text is UTF-8, so write <code>CLAY_STRING(&quot;Où est la clé ?&quot;)</code> as it is. The default font has the letters of most languages written in Latin, Greek or Cyrillic script. Put other TTF or OTF fonts in <code>assets/fonts/</code>:</p>
+<pre><code class="language-c">uint16_t title = opx_assets_font(engine, &quot;title.ttf&quot;);   // once, when the game starts
+CLAY_TEXT(CLAY_STRING(&quot;Yadew&quot;), CLAY_TEXT_CONFIG({.fontId = title, .fontSize = 48, .textColor = {255, 255, 255, 255}}));
+</code></pre>
+<p>A letter that a font does not have comes from one of the other fonts that does; so to show Japanese, load a Japanese font once and change nothing else. If none has it, a <code>?</code> is drawn. There can be 8 fonts, with the default one. Text is shown from left to right only.</p>
+<p><code>make features</code> shows all of this on its last page; the code is <a href="https://github.com/gbudjeakp/Opxium/blob/main/examples/features/ui/interface.c">interface.c</a>.</p>
 <h2 id="ui-pointer-input">Pointer input</h2>
-<p>The engine reads the cursor and left mouse button from GLFW each frame and passes <code>OPXUIInput</code> (position, down, clicked, released) to your callback. For keyboard and gamepad use <a href="#input">input actions</a>.</p>
+<p>The engine reads the cursor and left mouse button from GLFW each frame and passes <code>OPXUIInput</code> (position, down, clicked, released, scroll) to your callback. For keyboard and gamepad use <a href="#input">input actions</a>.</p>
 <h2 id="ui-demo-panel">Demo panel</h2>
 <p><code>examples/demo/ui/hud.c</code> shows the title, FPS, a <strong>Play Sound</strong> button and a <strong>Volume</strong> slider. It exists to prove the pipeline end to end.</p>
 </section>
@@ -1517,7 +1580,7 @@ void load_game(Game* game, OpxiumEngine* engine) {
 <h2 id="saves-safety">If something goes wrong</h2>
 <p>A save is written to a new file first and only then takes the old one's place; the old one stays as <code>&lt;slot&gt;.bak</code>. If the game or computer dies half way, or the file is damaged, loading uses the backup and says so in the terminal.</p>
 <h2 id="saves-where">Where they are</h2>
-<p><code>saves/</code> is made the first time it is needed. It also holds the player's <a href="#input-rebinding">own controls</a>, in <code>_controls.json</code>. Set the environment variable <code>OPXIUM_SAVE_DIR</code> to keep them somewhere else. Slot names may use letters, digits, <code>-</code> and <code>_</code>. Saves are plain text that players can edit, so do not trust them for anything like online scores.</p>
+<p><code>saves/</code> is made the first time it is needed. It also holds the player's <a href="#input-rebinding">own controls</a>, in <code>_controls.json</code>. In a <a href="#share">shared game</a> they are in the player's own folder. Set the environment variable <code>OPXIUM_SAVE_DIR</code> to keep them somewhere else. Slot names may use letters, digits, <code>-</code> and <code>_</code>. Saves are plain text that players can edit, so do not trust them for anything like online scores.</p>
 </section>
 <section class="page narrow" id="world-section">
 <h1 id="world">World</h1>

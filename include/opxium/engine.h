@@ -73,6 +73,7 @@ struct OpxiumEngine {
 
     // Loaded files (see assets.h) and the current scene (see scene.h)
     OPXAssetMap       textureCache;
+    OPXAssetMap       fontCache;
     OPXAssetMap       soundCache;
     OPXAssetMap       shaderCache;
     OPXSpawnRegistry  spawnTypes;
