@@ -35,6 +35,7 @@ typedef struct {
     float    rotation;     // radians, clockwise on screen, around the origin
     uint8_t  color[4];     // tint, RGBA 0..255 (255 = unchanged)
     bool     flipX, flipY;
+    bool     glow;         // adds its light to what is behind it instead of covering it
     int      layer;
     float    depth;
     OPXShaderHandle shader;     // see opx_assets_shader in assets.h; {0} = the plain one
@@ -61,6 +62,7 @@ typedef struct OPXSpriteRenderer {
     VkDescriptorPool      descriptorPool;
     VkPipelineLayout      pipelineLayout;
     VkPipeline            pipelines[OPX_MAX_SHADERS];   // by shader handle; 0 is the plain one
+    VkPipeline            glowPipelines[OPX_MAX_SHADERS];   // the same shaders, for sprites that glow
     VkRenderPass          renderPass;
     char                  vertPath[1024];
 

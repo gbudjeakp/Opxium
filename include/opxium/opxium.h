@@ -25,12 +25,13 @@
 #include "platformer.h"
 #include "shape2d.h"
 #include "art.h"
+#include "particles.h"
 #include "level.h"
 #include "run.h"
 
 // Version info
 #define OPXIUM_VERSION_MAJOR 0
-#define OPXIUM_VERSION_MINOR 1
+#define OPXIUM_VERSION_MINOR 2
 #define OPXIUM_VERSION_PATCH 0
 
 #define OPXIUM_MAKE_VERSION(major, minor, patch) \

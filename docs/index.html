@@ -117,16 +117,17 @@
     <a class="el" href="#scenes"><i>10</i><b>As</b><span>Assets and levels</span><small>Draw levels in C, spawners</small></a>
     <a class="el" href="#art"><i>11</i><b>An</b><span>Art and animation</span><small>Aseprite, GIF, sheets, clips</small></a>
     <a class="el" href="#shaders"><i>12</i><b>Sh</b><span>Shaders</span><small>Glow, waves, outlines</small></a>
-    <a class="el" href="#sprites"><i>13</i><b>Sp</b><span>Sprites and camera</span><small>Drawing, order, cameras</small></a>
-    <a class="el" href="#ui"><i>14</i><b>Ui</b><span>UI (Clay)</span><small>Layouts in ui/</small></a>
-    <a class="el" href="#audio"><i>15</i><b>Au</b><span>Audio</span><small>Sounds and music</small></a>
-    <a class="el" href="#saves"><i>16</i><b>Sv</b><span>Saves</span><small>Keeping progress</small></a>
-    <a class="el" href="#world"><i>17</i><b>Wo</b><span>World</span><small>Maps, generators, paths, rays</small></a>
-    <a class="el" href="#ecs"><i>18</i><b>Ec</b><span>ECS</span><small>Entities and systems</small></a>
-    <a class="el" href="#physics"><i>19</i><b>Ph</b><span>Physics</span><small>Bodies, shapes, joints</small></a>
-    <a class="el" href="#gravity"><i>20</i><b>Gm</b><span>Gravity modes</span><small>Jumping, slopes, ladders, lifts</small></a>
-    <a class="el" href="#math"><i>21</i><b>Ma</b><span>Math</span><small>Vectors and matrices</small></a>
-    <a class="el plan" href="roadmap.html"><i>22</i><b>Rm</b><span>Roadmap</span><small>Built and planned</small></a>
+    <a class="el" href="#particles"><i>13</i><b>Pt</b><span>Particles</span><small>Dust, sparks, rain, smoke</small></a>
+    <a class="el" href="#sprites"><i>14</i><b>Sp</b><span>Sprites and camera</span><small>Drawing, order, cameras</small></a>
+    <a class="el" href="#ui"><i>15</i><b>Ui</b><span>UI (Clay)</span><small>Layouts in ui/</small></a>
+    <a class="el" href="#audio"><i>16</i><b>Au</b><span>Audio</span><small>Sounds and music</small></a>
+    <a class="el" href="#saves"><i>17</i><b>Sv</b><span>Saves</span><small>Keeping progress</small></a>
+    <a class="el" href="#world"><i>18</i><b>Wo</b><span>World</span><small>Maps, generators, paths, rays</small></a>
+    <a class="el" href="#ecs"><i>19</i><b>Ec</b><span>ECS</span><small>Entities and systems</small></a>
+    <a class="el" href="#physics"><i>20</i><b>Ph</b><span>Physics</span><small>Bodies, shapes, joints</small></a>
+    <a class="el" href="#gravity"><i>21</i><b>Gm</b><span>Gravity modes</span><small>Jumping, slopes, ladders, lifts</small></a>
+    <a class="el" href="#math"><i>22</i><b>Ma</b><span>Math</span><small>Vectors and matrices</small></a>
+    <a class="el plan" href="roadmap.html"><i>23</i><b>Rm</b><span>Roadmap</span><small>Built and planned</small></a>
   </div>
 </section>
 <section class="page narrow" id="overview-section">
@@ -156,6 +157,10 @@
 <tr>
 <td><a href="#shaders">Shaders</a></td>
 <td>Your own GLSL for any sprite or tile: drop a file in <code>assets/shaders/</code></td>
+</tr>
+<tr>
+<td><a href="#particles">Particles</a></td>
+<td>Dust, sparks, rain and smoke: bursts and streams that fall, bounce, trail and glow</td>
 </tr>
 <tr>
 <td><a href="#ui">UI</a></td>
@@ -204,7 +209,7 @@
 </tbody>
 </table></div>
 <h2 id="overview-what-does-not-exist-yet">What does not exist yet</h2>
-<p>A way to package a game for people who do not have the engine, pictures and clipping in the UI, particles, and reading maps made in Tiled or LDtk. See the <a href="roadmap.html">roadmap</a>.</p>
+<p>A way to package a game for people who do not have the engine, pictures and clipping in the UI, and reading maps made in Tiled or LDtk. See the <a href="roadmap.html">roadmap</a>.</p>
 <h2 id="overview-where-to-start">Where to start</h2>
 <ol>
 <li><a href="learn-c.html">Learn C</a>: never programmed before? Fourteen short lessons that run in your terminal, using the engine's own code as examples.</li>
@@ -239,10 +244,26 @@ make live              # runs my-game, and starts it again every time you save y
 </code></pre>
 <p>To see how little a game needs, run <code>make tiny</code>: two platformer levels, animated art, a water shader and a score, in <a href="https://github.com/gbudjeakp/Opxium/blob/main/examples/tiny/main.c">one C file</a>. <code>make project my-game FROM=tiny</code> gives you your own copy to change.</p>
 <p><code>make run</code> and <code>make live</code> use the <strong>active project</strong>: the one you created last with <code>make project</code>, or the built-in empty starter if you have not made one. Edit <code>scripts/game.c</code> (game logic), <code>ui/hud.c</code> (UI), <code>input/controls.json</code> (controls) and <code>config/game.json</code> (window) in your project.</p>
+<h2 id="install">Install and update</h2>
+<p>To make a game of your own, install the engine once. Your game then lives in its own folder, with its own git history, and does not need the engine's source next to it.</p>
+<pre><code class="language-bash">make deps              # once: what the engine needs
+make install           # puts the engine in ~/.opxium and the opxium command in ~/.local/bin
+cd ~/wherever
+opxium new my-game     # a folder with everything a game needs (--tiny: the one-file game)
+cd my-game
+opxium live            # build it, run it, and start it again whenever you save
+</code></pre>
+<p><code>opxium update</code> gets the newest release and replaces the installed engine; games use it the next time they are built. <code>opxium update 0.1.0</code> goes to exactly that one. If the new one does not build, you keep what you had. <code>opxium help</code> lists the rest.</p>
+<p>All your games share the installed engine. To try changes to the engine that are not released yet, run <code>make install</code> in your checkout.</p>
+<p><strong>Making a release:</strong> raise <code>OPXIUM_VERSION_...</code> in <code>include/opxium/opxium.h</code>, merge that to <code>main</code>, and push a tag with the same number. The tag is what <code>opxium update</code> looks for:</p>
+<pre><code class="language-bash">git checkout main &amp;&amp; git pull
+git tag v0.2.0 &amp;&amp; git push origin v0.2.0
+</code></pre>
 <h2 id="getting-started-all-commands">All commands</h2>
 <pre><code class="language-bash">make run               # build and run the active project
 make project my-game   # new project in projects/my-game (also sets it active)
 make project my-game FROM=tiny   # the same, starting from the one-file game
+make install           # install the engine and the opxium command (make uninstall removes them)
 make live              # run it, and start it again whenever you save your C code
 make run PROJECT=path  # run a specific project once, without changing the active one
 make art FILE=hero.png # show the frames and clips in a picture, with their numbers
@@ -770,7 +791,7 @@ examples/tiny     a whole game in one C file (`make tiny`)
 examples/demo     a feature showcase project (`make demo`)
 examples/features a showcase of movement, map generators, rebinding and saves (`make features`)
 examples/coin-quest the tutorial game (`make tutorial`)
-tools/            new-project.sh (behind `make project`), doctor.sh (`make doctor`), live.sh (`make live`), art_info.c (`make art`), docs art generators
+tools/            new-project.sh (behind `make project`), install.sh and update.sh (`make install`, `opxium update`), opxium.sh (the `opxium` command), doctor.sh (`make doctor`), live.sh (`make live`), art_info.c (`make art`), docs art generators
 projects/         your games (git-ignored, created by `make project`)
 tests/            unit tests (`make test`)
 docs/             the docs site: one hand-written static page, index.html
@@ -1272,6 +1293,53 @@ void main() {
 <li>Shaders apply to sprites and tiles, not to the UI or the whole screen.</li>
 </ul>
 </section>
+<section class="page narrow" id="particles-section">
+<h1 id="particles">Particles</h1>
+<p>Dust under a foot, sparks from a blow, rain, smoke: many small things that live for a moment. You describe one kind in a <em>style</em> and throw some of them into the world.</p>
+<pre><code class="language-c">static const OPXParticleStyle SPARKS = {
+    .life = {0.2f, 0.5f}, .speed = {40, 120}, .spread = 2 * OPX_PI,
+    .rise = {2, 8}, .gravity = 24, .lands = true, .bounce = 0.4f,
+    .size = {1, 2}, .from = {255, 240, 160, 255}, .to = {255, 90, 20, 0}, .glow = true,
+};
+
+opx_particles_create(&amp;game-&gt;particles, 2000);                       // once, in .start: room for 2000
+opx_particles_burst(&amp;game-&gt;particles, &amp;SPARKS, vec3(x, y, 1), 30);  // when something hits
+opx_particles_update(&amp;game-&gt;particles, dt);                         // every frame, in .update
+opx_particles_draw(&amp;game-&gt;particles, &amp;engine-&gt;sprites, &amp;engine-&gt;camera);   // in .draw
+opx_particles_destroy(&amp;game-&gt;particles);                            // in .stop
+</code></pre>
+<p>A range such as <code>{0.2f, 0.5f}</code> gives each particle a random value between the two. Whatever you leave out is 0, and 0 means something sensible: one second of life, one pixel, white, fading away.</p>
+<h2 id="particles-style">What a style can say</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Field</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>life</code></td><td>Seconds</td></tr>
+<tr><td><code>speed</code>, <code>angle</code>, <code>spread</code></td><td>How fast along the ground, which way (radians, 0 is right) and how wide the fan is. A spread of <code>2 * OPX_PI</code> is every way</td></tr>
+<tr><td><code>rise</code>, <code>gravity</code></td><td>Speed upwards and what pulls it down again, in height levels. Not seen in a flat side view; use <code>push</code> there</td></tr>
+<tr><td><code>push</code>, <code>drag</code></td><td>Wind, or gravity in side view: <code>{{0, 300}}</code>. And how quickly it slows down</td></tr>
+<tr><td><code>area</code></td><td>Starts anywhere in a box this far to each side</td></tr>
+<tr><td><code>lands</code>, <code>bounce</code></td><td>Stops at the ground, or comes back up. Set <code>particles.map</code> to your tilemap to land on its heights</td></tr>
+<tr><td><code>size</code>, <code>grow</code></td><td>Pixels across before the camera's zoom, and how many times that it ends with. 0 shrinks to nothing, 1 stays</td></tr>
+<tr><td><code>from</code>, <code>to</code></td><td>Colour at the start and the end, RGBA</td></tr>
+<tr><td><code>turn</code>, <code>spin</code></td><td>How it is turned at first, and how fast it turns</td></tr>
+<tr><td><code>streak</code></td><td>Drawn as a line, as long as it travels in this many seconds. For rain and sparks</td></tr>
+<tr><td><code>glow</code></td><td>Adds its light to what is behind it</td></tr>
+<tr><td><code>art</code></td><td>A picture from <a href="#art"><code>opx_assets_art</code></a> instead of a square. Its frames play once over the life</td></tr>
+<tr><td><code>overlay</code>, <code>shader</code></td><td>Over everything instead of sorted by depth; your own <a href="#shaders">shader</a></td></tr>
+</tbody>
+</table></div>
+<h2 id="particles-stream">Without stopping</h2>
+<p>A burst is one moment. For a fire or rain, call <code>opx_particles_stream</code> every frame. It gives the same number per second at any frame rate; <code>owed</code> is a float of yours that starts at 0.</p>
+<pre><code class="language-c">opx_particles_stream(&amp;game-&gt;particles, &amp;FIRE, vec3(x, y, 0), 70, &amp;game-&gt;fireOwed, dt);
+</code></pre>
+<p>The style is copied, so you can change one first: <code>OPXParticleStyle s = SPARKS; s.angle = toTheLeft;</code>.</p>
+<h2 id="particles-limits">Good to know</h2>
+<ul>
+<li>Each particle in view is a sprite and counts towards the 16,384 a frame. Those of the same kind are drawn together.</li>
+<li>When there is no room left, new ones are left out.</li>
+<li>They do not hit walls or each other. <code>make features</code> has a page of them.</li>
+</ul>
+</section>
 <section class="page narrow" id="sprites-section">
 <h1 id="sprites">Sprites and camera</h1>
 <p>Sprites are textured rectangles drawn before the UI. The pieces: <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/sprite_renderer.h">sprite_renderer.h</a> (textures and drawing), <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/sprite.h">sprite.h</a> (cutting sheets into frames), <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/camera.h">camera.h</a> and <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/tilemap_draw.h">tilemap_draw.h</a>. The engine owns a renderer (<code>engine-&gt;sprites</code>) and a camera (<code>engine-&gt;camera</code>).</p>
@@ -1292,6 +1360,7 @@ void main() {
 <tr><td><code>src</code></td><td>Part of the texture to draw, in pixels</td></tr>
 <tr><td><code>flipX</code>, <code>flipY</code>, <code>rotation</code></td><td>Mirroring and rotation (radians, around the pivot)</td></tr>
 <tr><td><code>color</code></td><td>Tint, RGBA 0 to 255. 255 leaves the picture unchanged</td></tr>
+<tr><td><code>glow</code></td><td>Adds its light to what is behind it instead of covering it</td></tr>
 <tr><td><code>layer</code>, <code>depth</code></td><td>Draw order. See below</td></tr>
 <tr><td><code>shader</code>, <code>params</code></td><td>Your own <a href="#shaders">shader</a> and four numbers for it</td></tr>
 </tbody>

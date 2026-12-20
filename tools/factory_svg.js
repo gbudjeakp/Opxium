@@ -20,13 +20,13 @@ const LANES_FULL = [
     { sym: 'Rz', status: 'built', title: 'Window resize', text: 'The picture follows the window at any size, minimized or fullscreen. Sprites are sorted on the CPU, so no camera has needed a depth buffer.' },
     { sym: 'Sd', status: 'built', title: 'Your own shaders', text: 'Put a <code>.frag</code> file in <code>assets/shaders/</code> and name it on a sprite or a tile: glow, waves, outlines.' },
     { sym: 'Uc', status: 'planned', prio: 2, title: 'Richer UI', text: 'Pictures, rounded corners, clipping for scrolling lists, and more letters than English.' },
-    { sym: 'Pt', status: 'planned', prio: 3, title: 'Particles', text: 'Dust, sparks, rain and smoke, drawn in one batch.' } ] },
+    { sym: 'Pt', status: 'built', title: 'Particles', text: 'Dust, sparks, rain and smoke that fall, bounce, trail and glow. Any sprite can glow too.' } ] },
   { id: 'l-map', name: 'Map', tag: 'Makes the world the game happens in.', st: [
     { sym: 'Tm', status: 'built', title: 'Tilemap', text: 'Tiles with an id, a height and flags (blocked, one-way, hazard). JSON load and save.' },
     { sym: 'Lv', status: 'built', title: 'Levels in C', text: 'Draw a level with text in your code and say what each character means. Tiles, animated tiles, coins and the player come from one picture.' },
     { sym: 'Tg', status: 'built', title: 'Terrain generator', text: 'Seeded noise islands that come out the same on every platform.' },
     { sym: 'Mg', status: 'built', title: 'More generators', text: 'Connected caves, rooms with corridors, rivers that run downhill, and biome rules.' },
-    { sym: 'Mi', status: 'planned', prio: 4, title: 'Tiled and LDtk maps', text: 'Use maps drawn in the two popular free map editors as levels.' } ] },
+    { sym: 'Mi', status: 'planned', prio: 3, title: 'Tiled and LDtk maps', text: 'Use maps drawn in the two popular free map editors as levels.' } ] },
   { id: 'l-move', name: 'Movement', tag: 'Gets things across the map.', st: [
     { sym: 'Tc', status: 'built', title: 'Tile collision', text: 'Box movement that slides along walls and respects step height.' },
     { sym: 'Pf', status: 'built', title: 'A* pathfinding', text: 'Height limits, diagonals, and no cutting corners.' },
@@ -47,6 +47,7 @@ const LANES_FULL = [
     { sym: 'Lr', status: 'built', title: 'Live reload', text: 'Save art, a shader or a level file and it changes in the running game. <code>make live</code> does the same for C code.' },
     { sym: 'Ix', status: 'built', title: 'Input extras', text: 'Analog sticks and triggers, rebinding while the game runs, and text entry.' },
     { sym: 'Sv', status: 'built', title: 'Save data', text: 'Named values written safely to <code>saves/</code>, with a backup if a file is damaged.' },
+    { sym: 'In', status: 'built', title: 'Install and update', text: '<code>make install</code> gives you the <code>opxium</code> command: games in folders of their own, and <code>opxium update</code> for the newest release.' },
     { sym: 'Sh', status: 'next', prio: 1, title: 'Share your game', text: 'One command that packs the game, its files and the engine so someone without Opxium can play it.' } ] },
 ];
 const NEXT = LANES_FULL.flatMap((l) => l.st).find((s) => s.status === 'next');

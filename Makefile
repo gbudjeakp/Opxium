@@ -8,7 +8,10 @@ include mk/platform.mk
 CFLAGS := -Wall -Wextra -Wpedantic -std=c11 -MMD -MP
 CFLAGS += -I./include -isystem ./vendor   # -isystem: no warnings from third-party code
 CFLAGS += $(OPX_PKG_CFLAGS)
-CFLAGS += -DOPXIUM_ROOT_DEFAULT=\"$(CURDIR)\"
+
+# Where the built engine looks for its shaders and font. `make install` points it at the installed copy
+ENGINE_ROOT ?= $(CURDIR)
+CFLAGS += -DOPXIUM_ROOT_DEFAULT=\"$(ENGINE_ROOT)\"
 
 # Build modes
 DEBUG_FLAGS := -g -O0 -DDEBUG
@@ -139,6 +142,26 @@ art: $(LIB)
 	@# A path inside the active project is fine too
 	@file="$(FILE)"; [ -e "$$file" ] || [ ! -e "$(PROJECT)/$$file" ] || file="$(PROJECT)/$$file"; \
 	./$(BUILD_DIR)/bin/art_info "$$file" "$(OUT)" $(CELL)
+
+# Put a finished copy of the engine in PREFIX and the `opxium` command in BINDIR, so games can live
+# in folders of their own and do not need this checkout:
+#   make install && opxium new my-game
+# Run it again to update; games pick up the new engine the next time they are built.
+PREFIX ?= $(HOME)/.opxium
+BINDIR ?= $(HOME)/.local/bin
+PACKAGE_DIR := build/package
+
+.PHONY: install uninstall
+install: deps-check
+	@./tools/install.sh check "$(PREFIX)" "$(BINDIR)"
+	@rm -f $(PACKAGE_DIR)/obj/src/core/project.o   # the one file that knows PREFIX
+	@$(MAKE) --no-print-directory BUILD_DIR=$(PACKAGE_DIR) ENGINE_ROOT="$(PREFIX)" release
+	@mkdir -p $(PACKAGE_DIR)/bin
+	@$(CC) $(CFLAGS) $(RELEASE_FLAGS) tools/art_info.c $(PACKAGE_DIR)/lib/libopxium.a -o $(PACKAGE_DIR)/bin/art_info $(OPX_LDLIBS)
+	@./tools/install.sh install "$(PREFIX)" "$(BINDIR)" "$(PACKAGE_DIR)"
+
+uninstall:
+	@./tools/install.sh uninstall "$(PREFIX)" "$(BINDIR)"
 
 # A whole game in one C file: levels, pictures and all
 TINY_DIR := examples/tiny
@@ -289,6 +312,7 @@ help:
 	@echo "  make doctor            - Check that everything is installed, and how to fix what is not"
 	@echo "  make run               - Run the active project (the empty starter until you make one)"
 	@echo "  make project my-game   - Create projects/my-game and make it the active project"
+	@echo "  make install           - Install the engine and the opxium command, for games in their own folders"
 	@echo "  make live              - Run it and start again whenever you save your C code"
 	@echo "  make art FILE=<file>   - Show the frames and clips in a picture, with their numbers"
 	@echo "  make tiny              - Run a whole game written in one C file (examples/tiny)"
@@ -303,6 +327,7 @@ help:
 	@echo "  lib           - Build only libopxium.a and shaders"
 	@echo "  island-art    - Regenerate docs/images/island.svg from the terrain generator"
 	@echo "  factory-art   - Regenerate the roadmap factory art in docs/roadmap.html (needs Node)"
+	@echo "  uninstall     - Remove what make install put in place"
 	@echo "  test          - Run unit tests"
 	@echo "  shaders       - Compile GLSL shaders to SPIR-V"
 	@echo "  clean         - Remove build artifacts"

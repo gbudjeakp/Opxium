@@ -760,7 +760,7 @@ bool opx_tilemap_touches_flag(const OPXTilemap* map, Vec2 position, Vec2 halfExt
 <ul>
 <li><strong>A new component or system for every game:</strong> not engine code. See chapter 9; register it from your own <code>game_start</code>.</li>
 <li><strong>A new entity type in scenes:</strong> register a spawner. No engine change.</li>
-<li><strong>A new draw feature</strong> (for example particles): add to <code>src/renderer/</code>. Look at <code>sprite_renderer.c</code>: it queues sprites in a list, sorts them, and writes them into a GPU buffer once per frame. A new feature usually adds a queue like that and a pipeline (<code>shaders/</code> plus a <code>create_pipeline</code> function copied from the closest existing renderer).</li>
+<li><strong>A new draw feature</strong> (for example weather): add to <code>src/renderer/</code>. Look at <code>sprite_renderer.c</code>: it queues sprites in a list, sorts them, and writes them into a GPU buffer once per frame. A new feature usually adds a queue like that and a pipeline (<code>shaders/</code> plus a <code>create_pipeline</code> function copied from the closest existing renderer).</li>
 <li><strong>A new physics mode</strong> (swimming, flying): a new header and source next to <code>platformer.c</code> with a body struct, a config struct and a <code>step</code> function that takes a tilemap. Keep it free of GPU code so it can be tested, as <code>tests/test_bodies.c</code> does.</li>
 <li><strong>Take a picture of what you built:</strong> run any game with <code>OPXIUM_SCREENSHOT=shot.png</code>. It saves a frame and quits; it is how the images on this page were made.</li>
 </ul>
