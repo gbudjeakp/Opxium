@@ -15,7 +15,7 @@ if [ -f "$(dirname "$0")/../Makefile" ]; then
 else   # installed: there is no Makefile to ask
     if [ $mac = 1 ]; then DEPS="brew install glfw vulkan-headers vulkan-loader molten-vk shaderc"
     elif [ $windows = 1 ]; then
-        DEPS="pacman -S --needed make git perl libarchive"
+        DEPS="pacman -S --needed make git perl libarchive diffutils"
         for part in gcc pkgconf glfw vulkan-headers vulkan-loader shaderc; do DEPS="$DEPS ${MINGW_PACKAGE_PREFIX:-mingw-w64-ucrt-x86_64}-$part"; done
     else DEPS="sudo apt-get install libglfw3-dev libvulkan-dev glslc"; fi
     AGAIN="opxium doctor"; NEXT="opxium new my-game"

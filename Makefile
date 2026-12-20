@@ -295,7 +295,7 @@ ifeq ($(OS),Darwin)
 else ifeq ($(OS),Windows)
 	@[ -n "$$MINGW_PACKAGE_PREFIX" ] || { echo "Open 'MSYS2 UCRT64' from the Start menu and run this there."; exit 1; }
 	@echo "[DEPS] Installing dependencies via pacman..."
-	pacman -S --needed --noconfirm git perl libarchive $(foreach p,gcc pkgconf glfw vulkan-headers vulkan-loader shaderc,$$MINGW_PACKAGE_PREFIX-$(p))
+	pacman -S --needed --noconfirm git perl libarchive diffutils $(foreach p,gcc pkgconf glfw vulkan-headers vulkan-loader shaderc,$$MINGW_PACKAGE_PREFIX-$(p))
 else
 	@echo "[DEPS] Installing dependencies via apt-get..."
 	sudo apt-get update
