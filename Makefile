@@ -129,6 +129,12 @@ live: lib
 	@echo "[LIVE] $(PROJECT)"
 	@$(MAKE) --no-print-directory -C "$(PROJECT)" OPXIUM_DIR="$(CURDIR)" live
 
+# Pack it in a zip for people who do not have Opxium
+.PHONY: share
+share:
+	@[ -d "$(PROJECT)" ] || { echo "Project '$(PROJECT)' not found. Create one with: make project <name>"; exit 1; }
+	@$(MAKE) --no-print-directory -C "$(PROJECT)" OPXIUM_DIR="$(CURDIR)" share
+
 # What is in a picture or animation, and which frame has which number:
 #   make art FILE=projects/my-game/assets/sprites/hero.aseprite
 #   make art FILE=tiles.png CELL=18x18
@@ -162,6 +168,12 @@ install: deps-check
 
 uninstall:
 	@./tools/install.sh uninstall "$(PREFIX)" "$(BINDIR)"
+
+# The version of the engine. Merging a new one into main releases it (.github/workflows/ci.yml):
+#   make version V=0.4.0
+.PHONY: version
+version:
+	@./tools/version.sh "$(V)"
 
 # A whole game in one C file: levels, pictures and all
 TINY_DIR := examples/tiny
@@ -314,6 +326,7 @@ help:
 	@echo "  make project my-game   - Create projects/my-game and make it the active project"
 	@echo "  make install           - Install the engine and the opxium command, for games in their own folders"
 	@echo "  make live              - Run it and start again whenever you save your C code"
+	@echo "  make share             - Pack the active project in a zip, for people who do not have Opxium"
 	@echo "  make art FILE=<file>   - Show the frames and clips in a picture, with their numbers"
 	@echo "  make tiny              - Run a whole game written in one C file (examples/tiny)"
 	@echo "  make demo              - Run the feature demo (terrain, pathfinding, ECS, UI)"
@@ -328,6 +341,7 @@ help:
 	@echo "  island-art    - Regenerate docs/images/island.svg from the terrain generator"
 	@echo "  factory-art   - Regenerate the roadmap factory art in docs/roadmap.html (needs Node)"
 	@echo "  uninstall     - Remove what make install put in place"
+	@echo "  version V=... - Change the version; merging that into main releases it"
 	@echo "  test          - Run unit tests"
 	@echo "  shaders       - Compile GLSL shaders to SPIR-V"
 	@echo "  clean         - Remove build artifacts"

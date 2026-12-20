@@ -9,7 +9,7 @@ on:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}   # a release is never cut short
 
 permissions:
   contents: read
@@ -42,6 +42,30 @@ jobs:
       - name: Build the feature showcase
         run: make features-check
 
+      - name: Install it, make a game, and pack the game
+        run: |
+          make install PREFIX="$RUNNER_TEMP/opxium" BINDIR="$RUNNER_TEMP/bin"
+          cd "$RUNNER_TEMP"
+          bin/opxium new --tiny packed-game
+          cd packed-game
+          "$RUNNER_TEMP/bin/opxium" share
+
+      - name: Play the packed game without Opxium
+        run: |
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers xvfb
+          mkdir "$RUNNER_TEMP/player"
+          tar -C "$RUNNER_TEMP/player" -xzf "$RUNNER_TEMP"/packed-game/build/*.tar.gz
+          rm -rf "$RUNNER_TEMP/opxium" "$RUNNER_TEMP/packed-game"
+          sudo apt-get remove -y libglfw3-dev libglfw3
+          cd /
+          OPXIUM_SCREENSHOT="$RUNNER_TEMP/packed.png" xvfb-run -a "$RUNNER_TEMP"/player/*/packed-game
+          test -s "$RUNNER_TEMP/packed.png"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packed-game-on-linux
+          path: ${{ runner.temp }}/packed.png
+
   macos:
     name: Build and test (macOS)
     runs-on: macos-latest
@@ -66,3 +90,36 @@ jobs:
 
       - name: Build the feature showcase
         run: make features-check
+
+      - name: Install it, make a game, and pack the game
+        run: |
+          make install PREFIX="$RUNNER_TEMP/opxium" BINDIR="$RUNNER_TEMP/bin"
+          cd "$RUNNER_TEMP"
+          bin/opxium new --tiny packed-game
+          cd packed-game
+          "$RUNNER_TEMP/bin/opxium" share
+
+
+  # Merging a new version number (make version V=1.2.3) is what makes a release: `opxium update` gets it
+  release:
+    name: Release a new version
+    needs: [linux, macos]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tag and publish it, unless this version is out already
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(./tools/version.sh)
+          if git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null; then
+            echo "Opxium $version is out already. To release: make version V=<new version>"
+            exit 0
+          fi
+          gh release create "v$version" --target "$GITHUB_SHA" --title "Opxium $version" --generate-notes
+          echo "Released Opxium $version" >> "$GITHUB_STEP_SUMMARY"
