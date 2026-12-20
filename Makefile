@@ -11,7 +11,7 @@ CFLAGS += $(OPX_PKG_CFLAGS)
 
 # Where the built engine looks for its shaders and font. `make install` points it at the installed copy
 ENGINE_ROOT ?= $(CURDIR)
-CFLAGS += -DOPXIUM_ROOT_DEFAULT=\"$(ENGINE_ROOT)\"
+CFLAGS += -DOPXIUM_ROOT_DEFAULT=\"$(call native_path,$(ENGINE_ROOT))\"
 
 # Build modes
 DEBUG_FLAGS := -g -O0 -DDEBUG
@@ -292,6 +292,10 @@ deps:
 ifeq ($(OS),Darwin)
 	@echo "[DEPS] Installing dependencies via Homebrew..."
 	brew install glfw vulkan-headers vulkan-loader molten-vk shaderc
+else ifeq ($(OS),Windows)
+	@[ -n "$$MINGW_PACKAGE_PREFIX" ] || { echo "Open 'MSYS2 UCRT64' from the Start menu and run this there."; exit 1; }
+	@echo "[DEPS] Installing dependencies via pacman..."
+	pacman -S --needed --noconfirm git perl libarchive $(foreach p,gcc pkgconf glfw vulkan-headers vulkan-loader shaderc,$$MINGW_PACKAGE_PREFIX-$(p))
 else
 	@echo "[DEPS] Installing dependencies via apt-get..."
 	sudo apt-get update

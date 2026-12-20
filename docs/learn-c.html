@@ -152,7 +152,7 @@ int main(void) {
 </code></pre>
 <p><strong>What it prints:</strong></p>
 <pre class="plain"><code>Hello, world!
-Opxium engine version 0.3.0
+Opxium engine version 0.4.0
 Tab:	[ ]
 Quote: "hi"
 Backslash: \
@@ -169,7 +169,7 @@ Backslash: \
 </ul>
 <div class="callout c"><p>C is <strong>case-sensitive</strong>: <code>Printf</code> and <code>printf</code> are different words. Spaces and blank lines mostly do not matter; the compiler reads <code>;</code> and <code>{ }</code>, not your layout. Layout is for people, so keep it tidy.</p></div>
 <details><summary>Check yourself: what does the compiler need to see to know where <code>main</code> ends?</summary><p>The closing curly brace <code>}</code> that matches the opening one. Missing or extra braces are one of the most common errors.</p></details>
-<details><summary>Check yourself: why does the engine version print as 0.3.0?</summary><p>The engine defines three numbers, <code>OPXIUM_VERSION_MAJOR</code>, <code>MINOR</code> and <code>PATCH</code>, in <code>include/opxium/opxium.h</code>. <code>%d</code> was replaced by each in turn. Including <code>"opxium/opxium.h"</code> (quotes, because it is our file) is how this program sees them.</p></details>
+<details><summary>Check yourself: why does the engine version print as 0.4.0?</summary><p>The engine defines three numbers, <code>OPXIUM_VERSION_MAJOR</code>, <code>MINOR</code> and <code>PATCH</code>, in <code>include/opxium/opxium.h</code>. <code>%d</code> was replaced by each in turn. Including <code>"opxium/opxium.h"</code> (quotes, because it is our file) is how this program sees them.</p></details>
 </section>
 
 <!-- 2 -->

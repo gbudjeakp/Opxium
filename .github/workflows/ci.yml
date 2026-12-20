@@ -1,6 +1,6 @@
 name: CI
 
-# Every pull request, and every push to main, must build and pass the tests on Linux and macOS.
+# Every pull request, and every push to main, must build and pass the tests on Linux, macOS and Windows.
 # Branch protection on main requires the two "Build and test" jobs below.
 on:
   pull_request:
@@ -99,11 +99,69 @@ jobs:
           cd packed-game
           "$RUNNER_TEMP/bin/opxium" share
 
+  windows:
+    name: Build and test (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          install: make
+
+      - name: Install dependencies
+        run: make deps && make doctor
+
+      - name: Build the engine and shaders
+        run: make -j4 lib
+
+      - name: Run the tests
+        run: make test
+
+      - name: Build the example games
+        run: make tutorial-check tiny-check features-check
+
+      - name: Install it, make a game, and pack the game
+        run: |
+          make install
+          ~/.local/bin/opxium new --tiny packed-game
+          cd packed-game
+          cp ../examples/coin-quest/assets/sprites/characters.png config/icon.png
+          ~/.local/bin/opxium share
+
+      - name: Play the packed game without Opxium
+        run: |
+          pacman -S --needed --noconfirm mingw-w64-ucrt-x86_64-mesa
+          player="$(cygpath "$RUNNER_TEMP")/Zoë's games"
+          mkdir "$player"
+          bsdtar -C "$player" -xf packed-game/build/*.zip
+          find "$player" -type f
+          rm -rf ~/.opxium packed-game
+          # This computer has no graphics card, so Mesa draws with the processor and stands in for a driver
+          cp /ucrt64/bin/vulkan-1.dll "$player/packed-game/"
+          export VK_DRIVER_FILES="$(cygpath -w /ucrt64/share/vulkan/icd.d/lvp_icd*.json)"
+          export OPXIUM_SCREENSHOT="$(cygpath -m "$RUNNER_TEMP")/packed.png"
+          cd "$player/packed-game"
+          status=0
+          PATH=/usr/bin:/c/Windows/System32 ./packed-game.exe > log.txt 2>&1 || status=$?
+          cat log.txt
+          echo "exit $status"
+          test $status = 0 && test -s "$OPXIUM_SCREENSHOT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packed-game-on-windows
+          path: ${{ runner.temp }}/packed.png
 
   # Merging a new version number (make version V=1.2.3) is what makes a release: `opxium update` gets it
   release:
     name: Release a new version
-    needs: [linux, macos]
+    needs: [linux, macos, windows]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5

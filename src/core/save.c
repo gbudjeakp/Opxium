@@ -1,13 +1,11 @@
-#define _POSIX_C_SOURCE 200809L
 #include "opxium/save.h"
 #include "save_file.h"
+#include "platform.h"
 #include <errno.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
-#include <unistd.h>
 
 // ── Files ─────────────────────────────────────────────────────────────────────
 
@@ -66,8 +64,8 @@ bool opx_save_file_write(const OPXProject* project, const char* name, const cJSO
         return false;
     }
     if (project->saves[0])   // ~/.local/share may not be there yet
-        for (char* p = dir + 1; (p = strchr(p, '/')); p++) { *p = '\0'; mkdir(dir, 0755); *p = '/'; }
-    if (mkdir(dir, 0755) != 0 && errno != EEXIST) {
+        for (char* p = dir + 1; (p = strchr(p, '/')); p++) { *p = '\0'; opx_platform_make_dir(dir); *p = '/'; }
+    if (!opx_platform_make_dir(dir)) {
         fprintf(stderr, "[Opxium Save] Could not create %s: %s\n", dir, strerror(errno));
         return false;
     }
@@ -77,7 +75,7 @@ bool opx_save_file_write(const OPXProject* project, const char* name, const cJSO
     FILE* f = fopen(fresh, "wb");
     bool ok = f != NULL;
     if (f) {
-        ok = fputs(text, f) >= 0 && fputc('\n', f) != EOF && fflush(f) == 0 && fsync(fileno(f)) == 0;
+        ok = fputs(text, f) >= 0 && fputc('\n', f) != EOF && opx_platform_flush(f);
         ok = (fclose(f) == 0) && ok;
     }
     cJSON_free(text);
@@ -87,9 +85,9 @@ bool opx_save_file_write(const OPXProject* project, const char* name, const cJSO
         cJSON* old = read_json(path);
         if (old) {
             cJSON_Delete(old);
-            ok = rename(path, backup) == 0;
+            ok = opx_platform_replace(path, backup);
         }
-        ok = ok && rename(fresh, path) == 0;
+        ok = ok && opx_platform_replace(fresh, path);
     }
     if (!ok) {
         fprintf(stderr, "[Opxium Save] Could not write %s: %s\n", path, strerror(errno));
@@ -102,7 +100,7 @@ bool opx_save_file_exists(const OPXProject* project, const char* name) {
     char path[OPX_PATH_MAX], backup[OPX_PATH_MAX];
     return save_path(project, name, ".json", path, sizeof(path)) &&
            save_path(project, name, ".bak", backup, sizeof(backup)) &&
-           (access(path, F_OK) == 0 || access(backup, F_OK) == 0);
+           (opx_platform_changed(path) || opx_platform_changed(backup));
 }
 
 bool opx_save_file_delete(const OPXProject* project, const char* name) {

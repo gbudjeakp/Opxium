@@ -15,7 +15,7 @@ include $(OPXIUM_DIR)/mk/platform.mk
 GAME_NAME ?= $(notdir $(CURDIR))
 BUILD_DIR := build
 OBJ_DIR   := $(BUILD_DIR)/obj
-TARGET    := $(BUILD_DIR)/bin/$(GAME_NAME)
+TARGET    := $(BUILD_DIR)/bin/$(GAME_NAME)$(EXE)
 ENGINE_LIB := $(OPXIUM_DIR)/build/lib/libopxium.a
 
 SRCS := $(wildcard main.c) $(shell find scripts ui -name '*.c' 2>/dev/null)
@@ -48,10 +48,33 @@ endif
 
 $(ENGINE_LIB): engine
 
-$(TARGET): $(OBJS) $(ENGINE_LIB)
+# On Windows a program carries its settings and its icon (config/icon.png) inside it
+ifeq ($(OS),Windows)
+WIN_RES  := $(OBJ_DIR)/windows.o
+WIN_ICON := $(wildcard config/icon.png)
+
+$(WIN_RES): $(OPXIUM_DIR)/mk/windows/game.manifest $(WIN_ICON)
+	@mkdir -p $(dir $@)
+	@cp "$<" $(OBJ_DIR)/game.manifest
+	@echo '1 24 "game.manifest"' > $(OBJ_DIR)/windows.rc
+ifneq ($(WIN_ICON),)
+	@$(CC) $(CFLAGS) "$(OPXIUM_DIR)/tools/icon.c" $(ENGINE_LIB) -o $(OBJ_DIR)/icon.exe $(OPX_LDLIBS)
+	@$(OBJ_DIR)/icon.exe $(WIN_ICON) $(OBJ_DIR)/icon.ico
+	@echo '1 ICON "icon.ico"' >> $(OBJ_DIR)/windows.rc
+endif
+	@cd $(OBJ_DIR) && windres windows.rc -o windows.o
+
+$(WIN_RES): | $(ENGINE_LIB)
+endif
+
+$(TARGET): $(OBJS) $(ENGINE_LIB) $(WIN_RES)
 	@mkdir -p $(dir $@)
 	@echo "[LINK] $@"
-	@$(CC) $(OBJS) $(ENGINE_LIB) -o $@ $(OPX_LDLIBS) $(if $(SHARING),$(SHARE_LDFLAGS))
+ifeq ($(OS),Windows)
+	@# Windows does not let go of a program that runs, but it may get another name (make live)
+	@rm -f $@.old; [ ! -e $@ ] || mv -f $@ $@.old
+endif
+	@$(CC) $(OBJS) $(WIN_RES) $(ENGINE_LIB) -o $@ $(OPX_LDLIBS) $(if $(SHARING),$(SHARE_LDFLAGS))
 
 $(OBJ_DIR)/%.o: %.c
 	@mkdir -p $(dir $@)
@@ -91,7 +114,7 @@ ifneq ($(ENGINE_SOURCE),)
 endif
 	@$(MAKE) --no-print-directory BUILD_DIR=build/share ENGINE_SOURCE= OPTIMIZE="-O2 -DNDEBUG" ENGINE_LIB="$(SHARE_ENGINE)/lib/libopxium.a" \
 		SHARING=1 all
-	@$(OPXIUM_DIR)/tools/share.sh "build/share/bin/$(GAME_NAME)" build/share/shaders "$(OPXIUM_DIR)" "$(SHARE_ENGINE)/shaders"
+	@$(OPXIUM_DIR)/tools/share.sh "build/share/bin/$(GAME_NAME)$(EXE)" build/share/shaders "$(OPXIUM_DIR)" "$(SHARE_ENGINE)/shaders"
 
 clean:
 	@rm -rf $(BUILD_DIR)

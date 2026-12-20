@@ -209,7 +209,7 @@
 </tbody>
 </table></div>
 <h2 id="overview-what-does-not-exist-yet">What does not exist yet</h2>
-<p>Reading maps made in Tiled or LDtk, your own shaders for the whole screen, and Windows. See the <a href="roadmap.html">roadmap</a>.</p>
+<p>Reading maps made in Tiled or LDtk, and your own shaders for the whole screen. See the <a href="roadmap.html">roadmap</a>.</p>
 <h2 id="overview-where-to-start">Where to start</h2>
 <ol>
 <li><a href="learn-c.html">Learn C</a>: never programmed before? Fourteen short lessons that run in your terminal, using the engine's own code as examples.</li>
@@ -231,11 +231,24 @@
 <li><code>glslc</code> (from shaderc) to compile the GLSL shaders</li>
 </ul>
 <h2 id="getting-started-install-dependencies">Install dependencies</h2>
-<pre><code class="language-bash"># macOS or Debian/Ubuntu
+<pre><code class="language-bash"># macOS, Debian/Ubuntu, or Windows with MSYS2 (see below)
 make deps
 make doctor   # checks that everything is there, and says how to fix what is not
 </code></pre>
 <p>On macOS this runs <code>brew install glfw vulkan-headers vulkan-loader molten-vk shaderc</code>.</p>
+<h3 id="windows">On Windows</h3>
+<p>Windows 10 or 11, 64-bit. Opxium uses <a href="https://www.msys2.org">MSYS2</a>, which brings the compiler, <code>make</code> and a terminal in which every command in these docs works as written.</p>
+<ol>
+<li>Install MSYS2, then open <strong>MSYS2 UCRT64</strong> from the Start menu. Not "MSYS2 MSYS": that one lacks the compiler.</li>
+<li>Get the engine and what it needs:
+<pre><code class="language-bash">pacman -S --needed git make
+git clone https://github.com/gbudjeakp/Opxium.git &amp;&amp; cd Opxium
+make deps
+make install
+</code></pre></li>
+<li>Install the newest driver of your graphics card, if games do not start. That is where Vulkan comes from.</li>
+</ol>
+<p>Your files are in <code>C:\msys64\home\&lt;you&gt;</code>; <code>/c/Users/&lt;you&gt;</code> is your Windows folder. Keep projects in folders without spaces in their path, because <code>make</code> cannot handle those.</p>
 <h2 id="getting-started-quick-start">Quick start</h2>
 <pre><code class="language-bash">make deps              # once: installs the dependencies
 make run               # builds the engine and runs the empty starter project
@@ -260,7 +273,7 @@ opxium live            # build it, run it, and start it again whenever you save
 <pre><code class="language-bash">make version V=0.4.0   # writes the new number everywhere it is needed
 git commit -am "Version 0.4.0"   # in a branch, then merge the pull request
 </code></pre>
-<p>When <code>main</code> has a version that is not released yet and all tests have passed on Linux and macOS, the CI workflow tags it and publishes it on GitHub with a list of what changed. <code>opxium update</code> then finds it. Merges that leave the version alone release nothing.</p>
+<p>When <code>main</code> has a version that is not released yet and all tests have passed on Linux, macOS and Windows, the CI workflow tags it and publishes it on GitHub with a list of what changed. <code>opxium update</code> then finds it. Merges that leave the version alone release nothing.</p>
 <h2 id="share">Share your game</h2>
 <p>One command packs your game for people who do not have Opxium:</p>
 <pre><code class="language-bash">opxium share           # in the game's folder (in an engine checkout: make share)
@@ -270,16 +283,17 @@ git commit -am "Version 0.4.0"   # in a branch, then merge the pull request
 <thead><tr><th>Made on</th><th>You get</th><th>The player needs</th></tr></thead>
 <tbody>
 <tr><td>macOS</td><td>a <code>.zip</code> with an app</td><td>the same kind of Mac (Apple silicon or Intel), with at least the macOS that <code>opxium share</code> prints. That comes from the GLFW and Vulkan libraries on your Mac, and Homebrew builds those for the macOS you have.</td></tr>
+<tr><td>Windows</td><td>a <code>.zip</code> with a folder: the <code>.exe</code> and what it needs</td><td>Windows 10 or 11, 64-bit, and a graphics card with Vulkan</td></tr>
 <tr><td>Linux</td><td>a <code>.tar.gz</code> with a folder</td><td>the same kind of processor, a C library at least as new as yours, and a Vulkan driver</td></tr>
 </tbody>
 </table></div>
 <ul>
 <li><strong>Name and version</strong> come from <code>title</code> and <code>version</code> in <code>config/game.json</code>. Without a <code>version</code> it is 1.0.</li>
-<li><strong>Icon (macOS):</strong> put a square PNG of 1024 x 1024 in <code>config/icon.png</code>.</li>
-<li><strong>The first start on a Mac:</strong> macOS does not know who made the game and refuses to open it until the player allows it in System Settings. A text file in the zip explains how. Only a paid Apple developer account takes that step away.</li>
-<li><strong>Saves</strong> go in the player's own folder, not in the game: <code>~/Library/Application Support/&lt;title&gt;</code> on macOS, <code>~/.local/share/&lt;title&gt;</code> on Linux. Changing the title later means players start without their old saves.</li>
+<li><strong>Icon (macOS and Windows):</strong> put a square PNG of 1024 x 1024 in <code>config/icon.png</code>.</li>
+<li><strong>The first start on a Mac:</strong> macOS does not know who made the game and refuses to open it until the player allows it in System Settings. A text file in the zip explains how. Only a paid Apple developer account takes that step away. Windows warns in the same way, once.</li>
+<li><strong>Saves</strong> go in the player's own folder, not in the game: <code>~/Library/Application Support/&lt;title&gt;</code> on macOS, <code>%APPDATA%\&lt;title&gt;</code> on Windows, <code>~/.local/share/&lt;title&gt;</code> on Linux. Changing the title later means players start without their old saves.</li>
 <li><strong>Left out:</strong> your C code and your own saves. Everything in <code>assets/</code>, <code>audio/</code>, <code>input/</code>, <code>scenes/</code> and <code>config/</code> goes along, so keep files you do not want to give away somewhere else.</li>
-<li><strong>Windows</strong> is not supported yet, and a Mac cannot pack a game for Linux or the other way round.</li>
+<li><strong>One system at a time:</strong> a Mac packs games for Macs, Windows for Windows and Linux for Linux. To have all three, run it on all three.</li>
 </ul>
 <h2 id="getting-started-all-commands">All commands</h2>
 <pre><code class="language-bash">make run               # build and run the active project

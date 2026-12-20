@@ -1,7 +1,8 @@
 #!/bin/sh
 # Packs a built game so that someone without Opxium can play it: one zip with the program, its files,
 # the engine's files and the libraries they need. Run as `opxium share` or `make share`, which builds
-# the game first. It is for the kind of computer it is made on: a Mac makes games for Macs.
+# the game first. It is for the kind of computer it is made on: a Mac makes
+# games for Macs, Windows for Windows.
 # Usage: tools/share.sh <program> <compiled-shaders> <engine-folder> <engine-shaders>   (from the game's folder)
 set -eu
 
@@ -11,6 +12,7 @@ ENGINE=$3
 ENGINE_SHADERS=$4
 OS=$(uname)
 CPU=$(uname -m)
+case "$OS" in *_NT*) OS=Windows CPU=${MSYSTEM_CARCH:-$CPU} ;; esac
 
 [ -f config/game.json ] || { echo "This is not a game's folder." >&2; exit 1; }
 setting() { sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p" config/game.json | head -n 1; }
@@ -30,6 +32,8 @@ TOP="$WORK/$NAME"
 if [ "$OS" = Darwin ]; then
     APP="$TOP/$NAME.app/Contents"
     BIN="$APP/MacOS/$NAME" GAME="$APP/Resources/game" LIBS="$APP/Frameworks"
+elif [ "$OS" = Windows ]; then
+    BIN="$TOP/$NAME.exe" GAME="$TOP/game" LIBS="$TOP"   # Windows looks for libraries next to the program
 else
     BIN="$TOP/$NAME" GAME="$TOP/game" LIBS="$TOP/lib"
 fi
@@ -53,6 +57,7 @@ strip "$BIN" 2>/dev/null || strip -x "$BIN"
 # Compilers write the folder of the source code into a program, and with it your user name
 scrub() { LC_ALL=C HIDE="$1" perl -0pi -e 'BEGIN { $h = $ENV{HIDE} } s/\Q$h\E/"_" x length $h/ge' "$BIN"; }
 scrub "$HOME"
+[ "$OS" != Windows ] || scrub "$(cygpath -m "$HOME")"
 
 license_of() {   # $1: a library. Homebrew and most others keep it next to lib/
     for text in "$(dirname "$1")"/../LICENSE*; do
@@ -142,6 +147,39 @@ END
     rm -f "$OUT"
     ditto -c -k --norsrc --keepParent "$TOP" "$OUT"
     NOTE="For Macs with macOS $MINOS or newer ($CPU). The first start needs a click in System Settings; 'Read me first.txt' in the zip explains it."
+
+# ── Windows ───────────────────────────────────────────────────────────────────
+
+elif [ "$OS" = Windows ]; then
+    # What the compiler's folder has goes along. Vulkan itself comes with the player's graphics driver
+    bundle() {
+        for file in $(objdump -p "$1" | sed -n 's/.*DLL Name: //p' | tr -d '\r'); do
+            case "$file" in vulkan-1.dll|VULKAN-1.dll) continue ;; esac
+            if [ -f "$MINGW_PREFIX/bin/$file" ] && [ ! -f "$LIBS/$file" ]; then
+                cp "$MINGW_PREFIX/bin/$file" "$LIBS/"
+                bundle "$LIBS/$file"
+            fi
+        done
+    }
+    bundle "$BIN"
+    for part in glfw gcc-libs winpthreads libwinpthread; do
+        [ ! -d "$MINGW_PREFIX/share/licenses/$part" ] || cp -R "$MINGW_PREFIX/share/licenses/$part" "$GAME/licenses/"
+    done
+    sed 's/$/\r/' > "$TOP/Read me first.txt" <<END
+$NAME
+
+For Windows 10 or 11, 64-bit ($CPU), with a graphics card that has Vulkan.
+
+Unpack the whole folder first; the game does not run from inside the zip. Then open $NAME.exe.
+The first time, Windows may say that it protected your PC, because it does not know who made this
+game. Click "More info" and then "Run anyway".
+
+If it says that vulkan-1.dll is missing, install the newest driver of your graphics card.
+END
+    OUT="build/$(printf %s "$NAME" | tr ' ' '-')-$VERSION-windows-$CPU.zip"
+    rm -f "$OUT"
+    bsdtar -a -C "$WORK" -cf "$OUT" "$NAME"
+    NOTE="For Windows 10 or 11 ($CPU) with a Vulkan driver. 'Read me first.txt' in the zip explains the first start."
 
 # ── Linux ─────────────────────────────────────────────────────────────────────
 

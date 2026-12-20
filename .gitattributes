@@ -1,0 +1,7 @@
+# Shell scripts, and the texts the tests compare, must keep their line endings on Windows too
+* text=auto eol=lf
+*.png binary
+*.gif binary
+*.ogg binary
+*.ttf binary
+*.aseprite binary

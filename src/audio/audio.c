@@ -1,6 +1,9 @@
 // miniaudio implementation — compiled exactly once here.
 // stb_vorbis goes first: miniaudio only decodes OGG (Kenney's sound packs use it) when it is present.
 #include "../../vendor/stb_vorbis.c"
+#undef L   // the headers of Windows use these letters for other things
+#undef C
+#undef R
 #define MINIAUDIO_IMPLEMENTATION
 #include "../../vendor/miniaudio.h"
 

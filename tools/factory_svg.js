@@ -48,7 +48,7 @@ const LANES_FULL = [
     { sym: 'Ix', status: 'built', title: 'Input extras', text: 'Analog sticks and triggers, rebinding while the game runs, and text entry.' },
     { sym: 'Sv', status: 'built', title: 'Save data', text: 'Named values written safely to <code>saves/</code>, with a backup if a file is damaged.' },
     { sym: 'In', status: 'built', title: 'Install and update', text: '<code>make install</code> gives you the <code>opxium</code> command: games in folders of their own, and <code>opxium update</code> for the newest release.' },
-    { sym: 'Sh', status: 'built', title: 'Share your game', text: 'One command packs the game, its files and the engine, so someone without Opxium can play it. For macOS and Linux.' } ] },
+    { sym: 'Sh', status: 'built', title: 'Share your game', text: 'One command packs the game, its files and the engine, so someone without Opxium can play it. For macOS, Windows and Linux.' } ] },
 ];
 const NEXT = LANES_FULL.flatMap((l) => l.st).find((s) => s.status === 'next');
 const LANES = LANES_FULL.map((l) => ({ name: l.name, st: l.st.map((s) => [s.sym, s.status]) }));

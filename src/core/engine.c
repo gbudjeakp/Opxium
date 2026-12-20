@@ -1,3 +1,4 @@
+#include "platform.h"
 #include "opxium/engine.h"
 #include "opxium/instance.h"
 #include "opxium/surface.h"
@@ -615,12 +616,21 @@ int opx_game_run(const OPXGame* game) {
     OpxiumEngine* engine = calloc(1, sizeof(OpxiumEngine));
     if (!engine) return EXIT_FAILURE;
 
-    setvbuf(stdout, NULL, _IOLBF, BUFSIZ);   // a game's printf shows at once, also when `make live` pipes it
+    // A game's printf shows at once, also when `make live` pipes it. Windows has no line buffering
+#ifdef _WIN32
+    setvbuf(stdout, NULL, _IONBF, 0);
+    setvbuf(stderr, NULL, _IONBF, 0);
+#else
+    setvbuf(stdout, NULL, _IOLBF, BUFSIZ);
+#endif
 
     OpxiumConfig config = opxium_default_config();   // config/game.json changes what it wants to
     config.projectRoot = ".";
     if (opxium_engine_init(engine, &config) != OPXIUM_SUCCESS) {
         fprintf(stderr, "[Opxium] Could not start. The messages above say why; `make doctor` checks your setup\n");
+        if (engine->project.shared)
+            opx_platform_alert(engine->project.title, "The game could not start. It needs a graphics card with Vulkan; "
+                                                      "installing its newest driver usually helps.");
         free(engine);
         return EXIT_FAILURE;
     }

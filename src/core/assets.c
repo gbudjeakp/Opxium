@@ -1,9 +1,10 @@
 #ifndef __APPLE__
-#define _DEFAULT_SOURCE   // opendir and stat's nanoseconds under -std=c11
+#define _DEFAULT_SOURCE   // opendir and strcasecmp under -std=c11
 #endif
 
 #include "opxium/assets.h"
 #include "opxium/engine.h"
+#include "platform.h"
 #include <dirent.h>
 #include <math.h>
 #include <stdio.h>
@@ -44,11 +45,7 @@ static void mix(uint64_t* stamp, uint64_t value) { *stamp = (*stamp ^ value) * 1
 static bool mix_file(uint64_t* stamp, const char* path, bool* isFolder) {
     struct stat st;
     if (stat(path, &st) != 0) return false;
-#ifdef __APPLE__
-    mix(stamp, (uint64_t)st.st_mtimespec.tv_sec * 1000000000u + (uint64_t)st.st_mtimespec.tv_nsec);
-#else
-    mix(stamp, (uint64_t)st.st_mtim.tv_sec * 1000000000u + (uint64_t)st.st_mtim.tv_nsec);
-#endif
+    mix(stamp, opx_platform_changed(path));
     mix(stamp, (uint64_t)st.st_size);
     if (isFolder) *isFolder = S_ISDIR(st.st_mode);
     return true;
