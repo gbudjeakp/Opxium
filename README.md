@@ -79,6 +79,12 @@ Or manually:
 sudo apt-get install libglfw3-dev libvulkan-dev vulkan-validationlayers-dev glslc
 ```
 
+**Windows 10 and 11:** install [MSYS2](https://www.msys2.org), open "MSYS2 UCRT64" from the Start menu, and use that terminal for everything ([more](https://gbudjeakp.github.io/Opxium/#windows)):
+```bash
+pacman -S --needed git make
+make deps
+```
+
 **Arch Linux:**
 ```bash
 sudo pacman -S glfw-x11 vulkan-devel glslang

@@ -6,6 +6,8 @@
 #undef R
 #define MINIAUDIO_IMPLEMENTATION
 #include "../../vendor/miniaudio.h"
+#undef near   // these too
+#undef far
 
 #include "opxium/audio.h"
 #include "opxium/camera.h"
