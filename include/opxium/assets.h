@@ -71,6 +71,13 @@ OPXShaderHandle opx_assets_shader(OpxiumEngine* engine, const char* name);
 // assets/<relative>, a PNG. Returns OPX_INVALID_TEXTURE (and prints why) if it cannot be loaded.
 OPXTextureHandle opx_assets_texture(OpxiumEngine* engine, const char* relative);
 
+// A TTF or OTF font from assets/fonts/, for the fontId of a UI text:
+//   hud->title = opx_assets_font(engine, "Title.ttf");
+//   CLAY_TEXT(text, CLAY_TEXT_CONFIG({.fontId = hud->title, .fontSize = 32, ...}));
+// Letters a font does not have are taken from the others, so adding a Japanese font is enough to make
+// Japanese appear everywhere. Returns 0, the engine's own font, if the file cannot be used.
+uint16_t opx_assets_font(OpxiumEngine* engine, const char* name);
+
 // Loads a PNG and cuts it into a grid of tiles for opx_tilemap_draw. `spacing` is the gap in
 // pixels between tiles (Kenney's "tilemap.png" sheets use 1, "tilemap_packed.png" uses 0).
 bool opx_assets_tileset(OpxiumEngine* engine, const char* relative, int cellW, int cellH,

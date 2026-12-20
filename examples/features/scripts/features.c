@@ -8,6 +8,7 @@ bool features_init(Features* f, OpxiumEngine* engine) {
     if (!movement_init(&f->movement) || !worlds_init(&f->worlds) || !heights_init(&f->heights, engine) ||
         !sparks_init(&f->sparks)) return false;
     crates_init(&f->crates, engine);
+    interface_init(&f->interface, engine);
 
     // Carry on from last time, or start with the fallbacks if there is no save yet
     OPXSave* save = opx_save_load(&engine->project, "progress");
@@ -75,6 +76,7 @@ void features_update(OpxiumEngine* engine, float dt, void* userData) {
         case PAGE_CRATES:
         case PAGE_MACHINES: crates_update(&f->crates, engine, f->page == PAGE_MACHINES, !f->menuOpen); break;
         case PAGE_SPARKS:  sparks_update(&f->sparks, engine, dt, !f->menuOpen); break;
+        case PAGE_INTERFACE: opx_art_update(&f->interface.gem, dt); break;
         default:           movement_update(&f->movement, engine); break;
     }
 }
@@ -86,7 +88,8 @@ void features_fixed_update(OpxiumEngine* engine, float dt, void* userData) {
         case PAGE_HEIGHTS: heights_fixed_update(&f->heights, engine, dt); break;
         case PAGE_CRATES:
         case PAGE_MACHINES: break;   // the engine steps its physics world by itself
-        case PAGE_SPARKS: break;
+        case PAGE_SPARKS:
+        case PAGE_INTERFACE: break;
         default:           movement_fixed_update(&f->movement, engine, dt); break;
     }
 }
@@ -100,6 +103,7 @@ void features_draw(OpxiumEngine* engine, float dt, void* userData) {
         case PAGE_CRATES:
         case PAGE_MACHINES: crates_draw(&f->crates, engine); break;
         case PAGE_SPARKS:  sparks_draw(&f->sparks, engine); break;
+        case PAGE_INTERFACE: break;
         default:           movement_draw(&f->movement, engine); break;
     }
 }

@@ -96,7 +96,18 @@ void sparks_draw(const Sparks* s, OpxiumEngine* engine);
 
 // ── Everything ────────────────────────────────────────────────────────────────
 
-typedef enum { PAGE_MOVEMENT, PAGE_WORLDS, PAGE_HEIGHTS, PAGE_CRATES, PAGE_MACHINES, PAGE_SPARKS, PAGE_COUNT } Page;
+// ── Page 7: the interface ─────────────────────────────────────────────────────
+
+typedef struct {
+    OPXArt*      frame;
+    OPXArtPlayer gem;
+    int          chosen;
+} Interface;
+
+void interface_init(Interface* page, OpxiumEngine* engine);
+void interface_ui(Interface* page, OpxiumEngine* engine, const OPXUIInput* input);   // ui/interface.c
+
+typedef enum { PAGE_MOVEMENT, PAGE_WORLDS, PAGE_HEIGHTS, PAGE_CRATES, PAGE_MACHINES, PAGE_SPARKS, PAGE_INTERFACE, PAGE_COUNT } Page;
 
 typedef struct {
     Page         page;
@@ -105,6 +116,7 @@ typedef struct {
     Heights      heights;
     Crates       crates;
     Sparks       sparks;
+    Interface    interface;
     bool         menuOpen;
     char         rebinding[OPX_ACTION_NAME_MAX];   // the action waiting for a key, or ""
     char         message[96];  // last thing the menu did

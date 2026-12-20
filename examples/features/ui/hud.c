@@ -82,12 +82,13 @@ void hud_draw(OpxiumEngine* engine, const OPXUIInput* input, float dt, void* use
     static const char* const TITLES[PAGE_COUNT] = {
         "Movement: slopes, ladders, moving platforms, raycasts", "Worlds: generators and pathfinding",
         "Heights: a ladder, a lift and a ferry seen from above", "Crates: rigid bodies, friction and raycasts",
-        "Machines: hinges, motors, springs, ropes and glue", "Particles: rain, fire, smoke and sparks"};
+        "Machines: hinges, motors, springs, ropes and glue", "Particles: rain, fire, smoke and sparks",
+        "Interface: pictures, round corners, scrolling and letters"};
     static const char* const HINTS[PAGE_COUNT] = {
         "Move, jump, climb with up and down", "Hold the mouse to walk.  R: next world",
         "Walk into the ladder to climb, off the top to go down", "Click to throw a ball.  R: build it up again",
         "Left and right drive the car.  Click to throw a ball.  R: build it up again",
-        "Click for sparks"};
+        "Click for sparks", "Scroll the list, click a row"};
     static char hint[192];
     snprintf(hint, sizeof(hint), "%s.  Tab: next page  F1: menu  F11: fullscreen", HINTS[f->page]);
 
@@ -117,6 +118,9 @@ void hud_draw(OpxiumEngine* engine, const OPXUIInput* input, float dt, void* use
         case PAGE_SPARKS:
             snprintf(info, sizeof(info), "%d particles", f->sparks.particles.count);
             break;
+        case PAGE_INTERFACE:
+            snprintf(info, sizeof(info), "%u letters drawn so far", engine->uiRenderer.fonts.glyphCount);
+            break;
         default:
             snprintf(info, sizeof(info), "Hero: %s", h->climbing ? "climbing" : h->onSlope ? "on a slope" : h->platform ? "riding a platform"
                                                      : h->grounded ? "on the ground" : "in the air");
@@ -133,5 +137,6 @@ void hud_draw(OpxiumEngine* engine, const OPXUIInput* input, float dt, void* use
             label(hint, 14, MUTED);
         }
         if (f->menuOpen) draw_menu(f, engine, input);
+        else if (f->page == PAGE_INTERFACE) interface_ui(&f->interface, engine, input);
     }
 }

@@ -14,7 +14,8 @@
 static bool save_dir(const OPXProject* project, char* out, size_t capacity) {
     const char* custom = getenv("OPXIUM_SAVE_DIR");
     int n = custom && *custom ? snprintf(out, capacity, "%s", custom)
-                              : snprintf(out, capacity, "%s/saves", project->root);
+          : project->saves[0]   ? snprintf(out, capacity, "%s", project->saves)
+                                : snprintf(out, capacity, "%s/saves", project->root);
     return n > 0 && (size_t)n < capacity;
 }
 
@@ -64,6 +65,8 @@ bool opx_save_file_write(const OPXProject* project, const char* name, const cJSO
         fprintf(stderr, "[Opxium Save] The path to the saves folder is too long\n");
         return false;
     }
+    if (project->saves[0])   // ~/.local/share may not be there yet
+        for (char* p = dir + 1; (p = strchr(p, '/')); p++) { *p = '\0'; mkdir(dir, 0755); *p = '/'; }
     if (mkdir(dir, 0755) != 0 && errno != EEXIST) {
         fprintf(stderr, "[Opxium Save] Could not create %s: %s\n", dir, strerror(errno));
         return false;

@@ -1,13 +1,22 @@
+#define _POSIX_C_SOURCE 200809L
+#define _DARWIN_C_SOURCE
 #include "opxium/project.h"
 #include "cJSON.h"
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#endif
 
 #ifndef OPXIUM_ROOT_DEFAULT
 #define OPXIUM_ROOT_DEFAULT "."
 #endif
+
+static char sharedEngine[OPX_PATH_MAX];   // the engine inside a packed game
 
 static const char* const DIR_NAMES[OPX_DIR_COUNT] = {
     "assets", "audio", "input", "scenes", "scripts", "ui", "config",
@@ -28,6 +37,66 @@ static bool join_path(char* out, size_t capacity, const char* a, const char* b, 
     return n >= 0 && (size_t)n < capacity;
 }
 
+// ── Packed games ──────────────────────────────────────────────────────────────
+
+static bool program_path(char* out, size_t capacity) {
+#ifdef __APPLE__
+    char path[OPX_PATH_MAX], real[PATH_MAX];
+    uint32_t size = sizeof(path);
+    if (_NSGetExecutablePath(path, &size) != 0 || !realpath(path, real)) return false;
+    return snprintf(out, capacity, "%s", real) < (int)capacity;
+#else
+    ssize_t n = readlink("/proc/self/exe", out, capacity);
+    if (n <= 0 || (size_t)n >= capacity) return false;
+    out[n] = '\0';
+    return true;
+#endif
+}
+
+bool opx_project_find_shared(char* out, size_t capacity) {
+    char program[OPX_PATH_MAX], mark[OPX_PATH_MAX];
+    if (!program_path(program, sizeof(program))) return false;
+    char* slash = strrchr(program, '/');
+    if (!slash) return false;
+    *slash = '\0';
+    static const char* const PLACES[] = {"../Resources/game", "game"};   // in a Mac app, and next to the program
+    for (int i = 0; i < 2; i++) {
+        struct stat st;
+        if (join_path(out, capacity, program, PLACES[i], NULL) && join_path(mark, sizeof(mark), out, OPX_SHARED_MARK, NULL) &&
+            stat(mark, &st) == 0)
+            return true;
+    }
+    return false;
+}
+
+// Reads the mark, if there is one, and works out where this player's saves go
+static void open_shared(OPXProject* project) {
+    char mark[OPX_PATH_MAX], name[128] = "";
+    if (!join_path(mark, sizeof(mark), project->root, OPX_SHARED_MARK, NULL)) return;
+    FILE* f = fopen(mark, "r");
+    if (!f) return;
+    if (fgets(name, sizeof(name), f)) name[strcspn(name, "\r\n")] = '\0';
+    fclose(f);
+    project->shared = true;
+    if (!join_path(sharedEngine, sizeof(sharedEngine), project->root, "engine", NULL)) sharedEngine[0] = '\0';
+
+    const char* home = getenv("HOME");
+    bool ok = home && *home && name[0] && name[0] != '.' && !strchr(name, '/');
+#ifdef __APPLE__
+    ok = ok && join_path(project->saves, sizeof(project->saves), home, "Library/Application Support", name);
+#else
+    const char* data = getenv("XDG_DATA_HOME");
+    if (data && data[0] == '/') ok = ok && join_path(project->saves, sizeof(project->saves), data, name, NULL);
+    else ok = ok && join_path(project->saves, sizeof(project->saves), home, ".local/share", name);
+#endif
+    if (!ok) {
+        project->saves[0] = '\0';
+        fprintf(stderr, "[Opxium Project] There is no place for saves: HOME is not set\n");
+    }
+}
+
+// ── Opening ───────────────────────────────────────────────────────────────────
+
 OpxiumResult opx_project_open(OPXProject* project, const char* root) {
     memset(project, 0, sizeof(*project));
     if (!root || !*root) root = ".";
@@ -41,8 +110,10 @@ OpxiumResult opx_project_open(OPXProject* project, const char* root) {
         return OPXIUM_ERROR_PROJECT_INVALID;
     }
 
+    open_shared(project);
+
     int missing = 0;
-    for (int i = 0; i < OPX_DIR_COUNT; i++) {
+    for (int i = 0; !project->shared && i < OPX_DIR_COUNT; i++) {
         char path[OPX_PATH_MAX];
         if (!join_path(path, sizeof(path), project->root, DIR_NAMES[i], NULL) || !is_directory(path)) {
             fprintf(stderr, "[Opxium Project] Missing folder: %s/\n", DIR_NAMES[i]);
@@ -114,7 +185,7 @@ char* opx_project_read_file(const OPXProject* project, OPXProjectDir dir, const 
     return read_whole_file(path, outSize);
 }
 
-void opx_project_load_config(OPXProject* project, OpxiumConfig* config) {
+static void read_config(OPXProject* project, OpxiumConfig* config) {
     char* text = opx_project_read_file(project, OPX_DIR_CONFIG, "game.json", NULL);
     if (!text) return;
 
@@ -145,9 +216,14 @@ void opx_project_load_config(OPXProject* project, OpxiumConfig* config) {
     cJSON_Delete(json);
 }
 
+void opx_project_load_config(OPXProject* project, OpxiumConfig* config) {
+    read_config(project, config);
+    if (project->shared) config->hotReload = config->enableValidation = false;   // tools for whoever makes the game
+}
+
 bool opx_engine_resource_path(const char* relative, char* out, size_t capacity) {
     if (!relative || !relative_path_is_safe(relative)) return false;
     const char* root = getenv("OPXIUM_ROOT");
-    if (!root || !*root) root = OPXIUM_ROOT_DEFAULT;
+    if (!root || !*root) root = sharedEngine[0] ? sharedEngine : OPXIUM_ROOT_DEFAULT;
     return join_path(out, capacity, root, relative, NULL);
 }

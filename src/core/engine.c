@@ -91,6 +91,7 @@ static void record_command_buffer(OpxiumEngine* engine, VkCommandBuffer cmd, uin
     rpInfo.clearValueCount   = 1;
     rpInfo.pClearValues      = &clearColor;
 
+    if (engine->uiReady) opx_uirender_upload(&engine->uiRenderer, cmd);   // not allowed inside the pass
     vkCmdBeginRenderPass(cmd, &rpInfo, VK_SUBPASS_CONTENTS_INLINE);
     if (engine->spritesReady) opx_sprites_record(&engine->sprites, cmd, engine->swapchain.extent);
     if (engine->uiReady) opx_uirender_record(&engine->uiRenderer, cmd, engine->swapchain.extent);
@@ -144,7 +145,7 @@ static void update_ui(OpxiumEngine* engine, uint32_t frame) {
     int winW, winH;
     glfwGetWindowSize(engine->window.handle, &winW, &winH);
     if (winW <= 0 || winH <= 0) {
-        engine->uiRenderer.vertexCount = 0;
+        opx_uirender_begin(&engine->uiRenderer, frame, 1, 1, 1);
         return;
     }
 
@@ -158,10 +159,12 @@ static void update_ui(OpxiumEngine* engine, uint32_t frame) {
     input.mouseDown     = down;
     input.mouseClicked  = down && !engine->mouseWasDown;
     input.mouseReleased = !down && engine->mouseWasDown;
+    input.scroll        = engine->input.scroll;
     engine->mouseWasDown = down;
 
-    opx_uirender_begin(&engine->uiRenderer, frame, (float)winW, (float)winH);
-    opx_clay_ui_begin(&engine->clayUi, &input, (float)winW, (float)winH);
+    opx_uirender_begin(&engine->uiRenderer, frame, (float)winW, (float)winH,
+                       (float)engine->swapchain.extent.width / (float)winW);
+    opx_clay_ui_begin(&engine->clayUi, &input, (float)winW, (float)winH, engine->deltaTime);
     if (engine->uiFn) engine->uiFn(engine, &input, engine->deltaTime, engine->uiUserData);
     opx_clay_ui_end(&engine->clayUi, engine->deltaTime);
 }
@@ -288,7 +291,10 @@ OpxiumResult opxium_engine_init(OpxiumEngine* engine, const OpxiumConfig* reques
     OpxiumResult result;
 
     // The project layout is mandatory; config/game.json may override window settings
-    result = opx_project_open(&engine->project, requested->projectRoot);
+    char packed[OPX_PATH_MAX];
+    const char* root = requested->projectRoot;
+    if ((!root || !*root || strcmp(root, ".") == 0) && opx_project_find_shared(packed, sizeof(packed))) root = packed;
+    result = opx_project_open(&engine->project, root);
     if (result != OPXIUM_SUCCESS) return result;
     opx_project_load_config(&engine->project, &engine->config);
     printf("[Opxium] Project: %s\n", engine->project.root);
@@ -421,9 +427,8 @@ OpxiumResult opxium_engine_init(OpxiumEngine* engine, const OpxiumConfig* reques
         opx_engine_resource_path("build/shaders/ui.frag.spv", fragPath, sizeof(fragPath)) &&
         opx_engine_resource_path("resources/fonts/default.ttf", fontPath, sizeof(fontPath))) {
         result = opx_uirender_create(&engine->uiRenderer, engine->device, engine->physicalDevice,
-                                     engine->graphicsQueue, engine->renderer.commandPool,
                                      engine->renderer.renderPass, engine->swapchain.imageFormat,
-                                     vertPath, fragPath, fontPath);
+                                     vertPath, fragPath, fontPath, engine->spritesReady ? &engine->sprites : NULL);
     } else {
         result = OPXIUM_ERROR_INIT_FAILED;
     }

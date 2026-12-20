@@ -39,6 +39,7 @@ typedef struct {
     bool  mouseDown;       // left button
     bool  mouseClicked;    // pressed this frame
     bool  mouseReleased;   // released this frame
+    float scroll;          // mouse wheel this frame; up is positive
 } OPXUIInput;
 
 // ── Layout cursor ─────────────────────────────────────────────────────────────
