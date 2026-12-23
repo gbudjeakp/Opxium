@@ -1,6 +1,6 @@
 # Opxium Game Engine
 
-A lightweight Vulkan-based game engine written in C.
+A lightweight game engine for 2D and 2.5D games, written in C. It draws with Vulkan, runs on macOS, Linux and Windows, and keeps to a few percent of the processor; a computer without a graphics card works too.
 
 ## Supports 2D and 2.5D
 
@@ -65,6 +65,7 @@ if (paused) OPX_UI_DIALOG("Paused") {
 - GLFW 3.3+
 - pkg-config
 - glslc (for shader compilation)
+- A Vulkan driver. Without a graphics card, a driver that draws with the processor works: `mesa-vulkan-drivers` on Linux, Mesa from MSYS2 on Windows.
 
 ### Installing Dependencies
 

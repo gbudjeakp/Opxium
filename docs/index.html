@@ -285,8 +285,8 @@ opxium live            # build it, run it, and start it again whenever you save
 <p>All your games share the installed engine. To try changes to the engine that are not released yet, run <code>make install</code> in your checkout.</p>
 <h3 id="install-release">Releasing a new version of the engine</h3>
 <p>Raise the version and merge it. That is all:</p>
-<pre><code class="language-bash">make version V=0.4.0   # writes the new number everywhere it is needed
-git commit -am "Version 0.4.0"   # in a branch, then merge the pull request
+<pre><code class="language-bash">make version V=1.2.3   # writes the new number everywhere it is needed
+git commit -am "Version 1.2.3"   # in a branch, then merge the pull request
 </code></pre>
 <p>When <code>main</code> has a version that is not released yet and all tests have passed on Linux, macOS and Windows, the CI workflow tags it and publishes it on GitHub with a list of what changed. <code>opxium update</code> then finds it. Merges that leave the version alone release nothing.</p>
 <h2 id="share">Share your game</h2>
@@ -327,7 +327,7 @@ make test              # unit tests
 make doctor            # check that everything needed is installed
 make debug             # engine without optimization, for stepping through in a debugger
 make release           # engine fully optimized, without debug information
-make version V=0.4.0   # change the engine's version; merging that into main releases it
+make version V=1.2.3   # change the engine's version; merging that into main releases it
 make lib               # only libopxium.a and the shaders
 make clean
 make rebuild
@@ -357,65 +357,6 @@ int main(void) {
 }
 </code></pre>
 <p>Leave out the functions you do not need. There is also <code>.stop</code>, called once at the end. <code>opx_game_run</code> opens the window, runs the game until it is closed and cleans up; the window's title and size come from <code>config/game.json</code>. If you need control over those steps, call <code>opxium_engine_init</code>, <code>opxium_engine_run</code> and <code>opxium_engine_shutdown</code> yourself.</p>
-<h2 id="getting-started-engine-repository-layout">Engine repository layout</h2>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Path</th>
-<th>Contents</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>include/opxium/</code></td>
-<td>Public headers</td>
-</tr>
-<tr>
-<td><code>src/core/</code></td>
-<td>Engine init, main loop, shutdown, project layout, assets, levels and scenes (<code>engine.c</code>, <code>project.c</code>, <code>assets.c</code>, <code>level.c</code>, <code>scene.c</code>, <code>save.c</code>)</td>
-</tr>
-<tr>
-<td><code>src/art/</code></td>
-<td>Reads pictures and animations: Aseprite, GIF, Piskel, sheets, folders, text</td>
-</tr>
-<tr>
-<td><code>src/platform/</code></td>
-<td>GLFW window</td>
-</tr>
-<tr>
-<td><code>src/renderer/</code></td>
-<td>Vulkan setup, the UI and sprite renderers, camera, sprite sheets and animation</td>
-</tr>
-<tr>
-<td><code>src/input/</code></td>
-<td>Action-map input</td>
-</tr>
-<tr>
-<td><code>src/ui/</code></td>
-<td>Clay plumbing (<code>clay_ui.c</code>) and the older immediate-mode <code>ui.c</code> (unused)</td>
-</tr>
-<tr>
-<td><code>src/audio/</code>, <code>src/ecs/</code>, <code>src/physics/</code>, <code>src/world/</code></td>
-<td>Subsystems (<code>world</code> = tilemap, map generators, pathfinding, raycasts, tilemap drawing; <code>physics</code> = 3D bodies, 2.5D and platformer bodies, 2D shapes)</td>
-</tr>
-<tr>
-<td><code>shaders/</code>, <code>resources/</code></td>
-<td>Engine GLSL and the default font</td>
-</tr>
-<tr>
-<td><code>mk/</code>, <code>templates/</code>, <code>tools/</code></td>
-<td>Build rules for games, the project scaffold, the generator script</td>
-</tr>
-<tr>
-<td><code>examples/tiny/</code>, <code>examples/coin-quest/</code>, <code>examples/features/</code>, <code>examples/demo/</code></td>
-<td>A game in one file, the game built in the <a href="tutorial.html">tutorial</a>, and two feature showcases</td>
-</tr>
-<tr>
-<td><code>vendor/</code></td>
-<td>Third-party libraries: <code>clay.h</code>, <code>miniaudio.h</code>, <code>stb_*</code>, <code>cJSON</code></td>
-</tr>
-</tbody>
-</table></div>
 <h2 id="getting-started-troubleshooting">Troubleshooting</h2>
 <p>Start with <code>make doctor</code>: it lists what is missing and the command that installs it.</p>
 <ul>
@@ -424,7 +365,7 @@ int main(void) {
 <li><strong><code>VK_ERROR_INCOMPATIBLE_DRIVER</code> (-9)</strong> on macOS: MoltenVK could not reach Metal. This happens inside restricted sandboxes; run from a normal terminal.</li>
 <li><strong><code>glslc: No such file or directory</code></strong>: install <code>shaderc</code>.</li>
 <li><strong>The wrong graphics card is used</strong>: the engine picks a separate graphics card, then a built-in one, then one drawn by the processor. The terminal says which (<code>Drawing with built-in GPU: ...</code>). Set <code>OPXIUM_GPU=integrated</code>, <code>discrete</code>, <code>cpu</code> or part of the card's name to choose.</li>
-<li><strong>No graphics card that can do Vulkan</strong>: install a driver that draws with the processor. On Linux that is <code>mesa-vulkan-drivers</code>; on Windows, in MSYS2, <code>pacman -S mingw-w64-ucrt-x86_64-mesa</code>. The engine says <code>No GPU: the processor draws</code> and keeps to 30 frames a second, which is plenty for 2D, menus and games told in words. Every Mac can draw with Metal.</li>
+<li><strong>No graphics card that can do Vulkan</strong>: install a driver that draws with the processor. On Linux that is <code>mesa-vulkan-drivers</code>. On Windows, in MSYS2, <code>pacman -S mingw-w64-ucrt-x86_64-mesa</code>, then add the path of its <code>lvp_icd</code> JSON file (in <code>C:\msys64\ucrt64\share\vulkan\icd.d</code>) as a DWORD value 0 under <code>HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\Drivers</code> (the Windows CI job in <code>.github/workflows/ci.yml</code> shows the commands). The engine says <code>No GPU: the processor draws</code> and keeps to 30 frames a second, which is plenty for 2D, menus and games told in words. Every Mac can draw with Metal.</li>
 <li><strong><code>Validation layers requested but not available</code></strong>: harmless; install the Vulkan validation layers to silence it.</li>
 </ul>
 </section>
@@ -516,6 +457,7 @@ draw:
     your draw callback        you queue sprites here
     your UI callback          you declare the HUD here
     present                   sprites are sorted and drawn, then the UI on top
+sleep                         until the next frame is due, so the computer stays cool
 </code></pre>
 <p>Two clocks, on purpose:</p>
 <ul>
@@ -852,10 +794,11 @@ examples/tiny     a whole game in one C file (`make tiny`)
 examples/demo     a feature showcase project (`make demo`)
 examples/features a showcase of movement, map generators, rebinding and saves (`make features`)
 examples/coin-quest the tutorial game (`make tutorial`)
+examples/bench    a stress test with frame timings (`make bench`)
 tools/            new-project.sh (behind `make project`), install.sh and update.sh (`make install`, `opxium update`), share.sh (`opxium share`), version.sh (`make version`), opxium.sh (the `opxium` command), doctor.sh (`make doctor`), live.sh (`make live`), art_info.c (`make art`), docs art generators
 projects/         your games (git-ignored, created by `make project`)
 tests/            unit tests (`make test`)
-docs/             the docs site: one hand-written static page, index.html
+docs/             the docs site: these docs, the tutorial, Learn C and the roadmap, as hand-written pages
 </code></pre>
 </section>
 <section class="page narrow" id="architecture-section">
@@ -881,15 +824,16 @@ docs/             the docs site: one hand-written static page, index.html
 <pre><code>poll window events
 read changed art, shaders and levels   (twice a second, unless hotReload is off)
 update input actions
+game time                (dt: 0 while paused, scaled by opx_time_scale), fades, sound fades
 update callback          (your scripts/ code, optional)
 update-phase ECS systems
 fixed steps (0..5)       for each: fixed update callback, fixed-phase ECS systems, physics step
 draw_frame:
-    wait for this frame's fence
-    update UI   (mouse input, Clay begin, ui callback, Clay end, queue draw commands)
-    acquire swapchain image
-    record command buffer (clear, then UI draw)
-    submit, present
+    wait for this frame's fence          (2 seconds at most, then try again)
+    draw: the scene's map, your draw callback, sprites sorted
+    UI: Clay begin, your UI callback, Clay end
+    acquire a swapchain image, record (clear, map chunks and sprites, UI), submit, present
+sleep until the next frame is due      (maxFps, backgroundFps, lowPower; input wakes it)
 </code></pre>
 <p><code>MAX_FRAMES_IN_FLIGHT</code> is 2, so CPU work for frame N+1 overlaps GPU work for frame N. Per-frame resources (command buffer, semaphores, fence, UI vertex buffer) are indexed by <code>currentFrame</code>.</p>
 <div class="callout note">
@@ -1061,11 +1005,11 @@ if (name.state == OPX_TEXT_CANCELLED) { /* Escape */ }
 </tr>
 <tr>
 <td><code>src/renderer/device.c</code></td>
-<td>Physical device selection (graphics + present queue, swapchain support), logical device, <code>VK_KHR_portability_subset</code> when exposed</td>
+<td>Picks the device (a separate graphics card, then a built-in one, then one that draws with the processor; <code>OPXIUM_GPU</code> chooses), logical device, <code>VK_KHR_portability_subset</code> when exposed</td>
 </tr>
 <tr>
 <td><code>src/renderer/swapchain.c</code></td>
-<td>Surface format (prefers <code>B8G8R8A8_SRGB</code>), present mode (prefers mailbox, falls back to FIFO), image views, and replacing it all when the window is resized</td>
+<td>Surface format (prefers <code>B8G8R8A8_SRGB</code>), present mode (FIFO, which waits for the screen; mailbox when <code>vsync</code> is off), image views, and replacing it all when the window is resized</td>
 </tr>
 <tr>
 <td><code>src/renderer/renderer.c</code></td>
@@ -1600,8 +1544,6 @@ CLAY_TEXT(CLAY_STRING(&quot;Yadew&quot;), CLAY_TEXT_CONFIG({.fontId = title, .fo
 <p><code>make features</code> shows all of this on its last page; the code is <a href="https://github.com/gbudjeakp/Opxium/blob/main/examples/features/ui/interface.c">interface.c</a>.</p>
 <h2 id="ui-pointer-input">Pointer input</h2>
 <p>The engine reads the cursor and left mouse button from GLFW each frame and passes <code>OPXUIInput</code> (position, down, clicked, released, scroll) to your callback. For keyboard and gamepad use <a href="#input">input actions</a>.</p>
-<h2 id="ui-demo-panel">Demo panel</h2>
-<p><code>examples/demo/ui/hud.c</code> shows the title, FPS, a <strong>Play Sound</strong> button and a <strong>Volume</strong> slider. It exists to prove the pipeline end to end.</p>
 </section>
 <section class="page narrow" id="widgets-section">
 <h1 id="widgets">Ready-made controls</h1>

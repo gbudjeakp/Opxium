@@ -56,6 +56,7 @@ draw:
     your draw callback        you queue sprites here
     your UI callback          you declare the HUD here
     present                   sprites are sorted and drawn, then the UI on top
+sleep                         until the next frame is due, so the computer stays cool
 ```
 
 Two clocks, on purpose:
