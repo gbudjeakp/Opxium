@@ -137,6 +137,8 @@ struct OpxiumEngine {
     char             fadeScene[OPX_SCENE_NAME_MAX]; // changed to once the screen is covered
     OPXSoundHandle   music;                         // see opx_music_play
     OPXEvents        events;                        // the game's events, see events.h
+    bool             softwareGpu;     // no GPU: the picture is drawn by the processor (slower)
+    double           redrawUntil;     // lowPower: draw at the full rate until then (opx_redraw)
 
     // Game hooks
     OpxiumUpdateFn   updateFn;

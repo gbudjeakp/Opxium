@@ -186,6 +186,14 @@ static void read_config(OPXProject* project, OpxiumConfig* config) {
     const cJSON* hotReload = cJSON_GetObjectItemCaseSensitive(json, "hotReload");
     if (cJSON_IsBool(hotReload)) config->hotReload = cJSON_IsTrue(hotReload);
     if (cJSON_IsBool(validation)) config->enableValidation = cJSON_IsTrue(validation);
+    const cJSON* vsync = cJSON_GetObjectItemCaseSensitive(json, "vsync");
+    if (cJSON_IsBool(vsync)) config->vsync = cJSON_IsTrue(vsync);
+    const cJSON* maxFps = cJSON_GetObjectItemCaseSensitive(json, "maxFps");
+    if (cJSON_IsNumber(maxFps) && maxFps->valuedouble >= 0) config->maxFps = (int)maxFps->valuedouble;
+    const cJSON* backgroundFps = cJSON_GetObjectItemCaseSensitive(json, "backgroundFps");
+    if (cJSON_IsNumber(backgroundFps) && backgroundFps->valuedouble >= 0) config->backgroundFps = (int)backgroundFps->valuedouble;
+    const cJSON* lowPower = cJSON_GetObjectItemCaseSensitive(json, "lowPower");
+    if (cJSON_IsBool(lowPower)) config->lowPower = cJSON_IsTrue(lowPower);
 
     cJSON_Delete(json);
 }

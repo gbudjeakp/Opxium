@@ -393,14 +393,16 @@ static bool upload_alone(OPXSpriteRenderer* r, OPXTexture* t, int width, int hei
 // ── Atlas pages ───────────────────────────────────────────────────────────────
 
 static bool open_page(OPXSpriteRenderer* r, OPXAtlasPage* p) {
-    unsigned char* clear = calloc((size_t)OPX_ATLAS_SIZE * OPX_ATLAS_SIZE, 4);
+    int size = p == &r->pages[0] ? OPX_ATLAS_FIRST : OPX_ATLAS_SIZE;
+    unsigned char* clear = calloc((size_t)size * size, 4);
     if (!clear) return false;
     memset(p, 0, sizeof(*p));
-    bool ok = opx_vk_create_image_rgba(r->device, r->physicalDevice, r->queue, r->commandPool, OPX_ATLAS_SIZE,
-                                       OPX_ATLAS_SIZE, texture_format(r), clear, &p->image, &p->memory, &p->view);
+    bool ok = opx_vk_create_image_rgba(r->device, r->physicalDevice, r->queue, r->commandPool, size,
+                                       size, texture_format(r), clear, &p->image, &p->memory, &p->view);
     free(clear);
     if (ok && make_set(r, p->view, &p->set)) {
         p->used = true;
+        p->size = size;
         return true;
     }
     if (p->view) vkDestroyImageView(r->device, p->view, NULL);
@@ -415,11 +417,11 @@ static bool find_room(OPXAtlasPage* p, int w, int h, int* x, int* y) {
     int best = -1;
     for (int i = 0; i < p->shelfCount; i++) {
         int sh = p->shelves[i].height;
-        if (h <= sh && h * 4 >= sh * 3 && p->shelves[i].x + w <= OPX_ATLAS_SIZE &&
+        if (h <= sh && h * 4 >= sh * 3 && p->shelves[i].x + w <= p->size &&
             (best < 0 || sh < p->shelves[best].height))
             best = i;
     }
-    if (best < 0 && p->top + h <= OPX_ATLAS_SIZE && p->shelfCount < OPX_ATLAS_SHELVES) {
+    if (best < 0 && p->top + h <= p->size && p->shelfCount < OPX_ATLAS_SHELVES) {
         best = p->shelfCount++;
         p->shelves[best].y = p->top;
         p->shelves[best].height = h;
@@ -562,8 +564,8 @@ bool opx_texture_place(const OPXSpriteRenderer* r, OPXTextureHandle texture, OPX
     const OPXTexture* t = &r->textures[texture.id];
     bool paged = t->page > 0;
     if (place) *place = (OPXRect){(float)t->atlasX, (float)t->atlasY, (float)t->width, (float)t->height};
-    if (imageWidth) *imageWidth = paged ? OPX_ATLAS_SIZE : t->width;
-    if (imageHeight) *imageHeight = paged ? OPX_ATLAS_SIZE : t->height;
+    if (imageWidth) *imageWidth = paged ? r->pages[t->page - 1].size : t->width;
+    if (imageHeight) *imageHeight = paged ? r->pages[t->page - 1].size : t->height;
     return true;
 }
 
@@ -866,8 +868,8 @@ static uint32_t record_tile_item(OPXSpriteRenderer* r, VkCommandBuffer cmd, cons
     push.cell[0]   = (float)l->cellW;               push.cell[1]   = (float)l->cellH;
     push.stride[0] = (float)(l->cellW + l->spacing); push.stride[1] = (float)(l->cellH + l->spacing);
     push.start[0]  = (float)(l->margin + tex->atlasX); push.start[1] = (float)(l->margin + tex->atlasY);
-    push.image[0]  = paged ? (float)OPX_ATLAS_SIZE : (float)tex->width;
-    push.image[1]  = paged ? (float)OPX_ATLAS_SIZE : (float)tex->height;
+    push.image[0]  = paged ? (float)r->pages[tex->page - 1].size : (float)tex->width;
+    push.image[1]  = paged ? (float)r->pages[tex->page - 1].size : (float)tex->height;
     push.columns   = (float)(l->columns > 0 ? l->columns : 1);
 
     VkDeviceSize offset = 0;
@@ -889,8 +891,8 @@ static uint32_t record_tile_item(OPXSpriteRenderer* r, VkCommandBuffer cmd, cons
 
 static void emit_sprite(const OPXSpriteRenderer* r, const OPXSpriteDraw* s, const OPXTexture* tex, SpriteInstance* out) {
     const int texW = tex->width, texH = tex->height;
-    const float pageW = tex->page > 0 ? (float)OPX_ATLAS_SIZE : (float)texW;
-    const float pageH = tex->page > 0 ? (float)OPX_ATLAS_SIZE : (float)texH;
+    const float pageW = tex->page > 0 ? (float)r->pages[tex->page - 1].size : (float)texW;
+    const float pageH = tex->page > 0 ? (float)r->pages[tex->page - 1].size : (float)texH;
     const float ox = (float)tex->atlasX, oy = (float)tex->atlasY;
     // As opx_sprite() leaves them: no part chosen means all of it, no size means its own
     OPXRect src = s->src;

@@ -298,7 +298,7 @@ git commit -am "Version 0.4.0"   # in a branch, then merge the pull request
 <thead><tr><th>Made on</th><th>You get</th><th>The player needs</th></tr></thead>
 <tbody>
 <tr><td>macOS</td><td>a <code>.zip</code> with an app</td><td>the same kind of Mac (Apple silicon or Intel), with at least the macOS that <code>opxium share</code> prints. That comes from the GLFW and Vulkan libraries on your Mac, and Homebrew builds those for the macOS you have.</td></tr>
-<tr><td>Windows</td><td>a <code>.zip</code> with a folder: the <code>.exe</code> and what it needs</td><td>Windows 10 or 11, 64-bit, and a graphics card with Vulkan</td></tr>
+<tr><td>Windows</td><td>a <code>.zip</code> with a folder: the <code>.exe</code> and what it needs</td><td>Windows 10 or 11, 64-bit, and a Vulkan driver: every graphics card of the last ten years has one, and without a card a driver that draws with the processor works too</td></tr>
 <tr><td>Linux</td><td>a <code>.tar.gz</code> with a folder</td><td>the same kind of processor, a C library at least as new as yours, and a Vulkan driver</td></tr>
 </tbody>
 </table></div>
@@ -424,7 +424,7 @@ int main(void) {
 <li><strong><code>VK_ERROR_INCOMPATIBLE_DRIVER</code> (-9)</strong> on macOS: MoltenVK could not reach Metal. This happens inside restricted sandboxes; run from a normal terminal.</li>
 <li><strong><code>glslc: No such file or directory</code></strong>: install <code>shaderc</code>.</li>
 <li><strong>The wrong graphics card is used</strong>: the engine picks a separate graphics card, then a built-in one, then one drawn by the processor. The terminal says which (<code>Drawing with built-in GPU: ...</code>). Set <code>OPXIUM_GPU=integrated</code>, <code>discrete</code>, <code>cpu</code> or part of the card's name to choose.</li>
-<li><strong>No graphics card that can do Vulkan</strong>: on Linux, <code>mesa-vulkan-drivers</code> gives one that runs on the processor (llvmpipe). It is slow but works, which is enough for testing and for servers.</li>
+<li><strong>No graphics card that can do Vulkan</strong>: install a driver that draws with the processor. On Linux that is <code>mesa-vulkan-drivers</code>; on Windows, in MSYS2, <code>pacman -S mingw-w64-ucrt-x86_64-mesa</code>. The engine says <code>No GPU: the processor draws</code> and keeps to 30 frames a second, which is plenty for 2D, menus and games told in words. Every Mac can draw with Metal.</li>
 <li><strong><code>Validation layers requested but not available</code></strong>: harmless; install the Vulkan validation layers to silence it.</li>
 </ul>
 </section>
@@ -762,7 +762,7 @@ int main(void) {
   scenes/             levels kept in files instead of C
   scripts/            gameplay C code, compiled automatically
   ui/                 UI layout C code and themes, compiled automatically
-  config/             game.json (title, window size, fullscreen, hotReload, validation)
+  config/             game.json (title, window size, fullscreen, hotReload, validation, frame rate)
 </code></pre>
 <div class="table-wrap"><table>
 <thead>
@@ -806,7 +806,7 @@ int main(void) {
 <tr>
 <td><code>config/</code></td>
 <td>data</td>
-<td><code>game.json</code>: <code>title</code>, <code>width</code>, <code>height</code>, <code>fullscreen</code>, <code>hotReload</code> (<a href="#scenes-live">read files again when they change</a>; default true), <code>validation</code>. All optional.</td>
+<td><code>game.json</code>: <code>title</code>, <code>width</code>, <code>height</code>, <code>fullscreen</code>, <code>hotReload</code> (<a href="#scenes-live">read files again when they change</a>; default true), <code>validation</code>, and <code>vsync</code>, <code>maxFps</code>, <code>backgroundFps</code> and <code>lowPower</code> (<a href="#architecture-light">how hard the computer works</a>). All optional.</td>
 </tr>
 </tbody>
 </table></div>
@@ -910,6 +910,17 @@ draw_frame:
 <li>The ground and wall layers of a map are sent to the GPU once, in pieces of 32 × 32 tiles, and only sent again when a tile in the piece changes. Drawing a whole zoomed-out map then costs a few draw calls, and animated tiles move on the GPU. <code>engine-&gt;stats.tiles</code> counts the tiles drawn that way; <code>OPXIUM_GPU_TILES=0</code> draws them as sprites instead. Isometric maps, and the object layers, are drawn as sprites.</li>
 </ul>
 <p>What is still to come for large games, such as worker threads, is on the <a href="roadmap.html">roadmap</a>.</p>
+<h2 id="architecture-light">Light on the computer</h2>
+<p>A game should not make a laptop hot or its fans loud. By default the engine draws one frame for each one the screen shows and sleeps in between, and draws 15 frames a second while its window is behind others. Without a GPU it keeps to 30. In <code>config/game.json</code>:</p>
+<pre><code class="language-json">{ "maxFps": 60, "backgroundFps": 15, "vsync": true, "lowPower": false }
+</code></pre>
+<ul>
+<li><code>maxFps</code>: at most this many frames a second (0: as many as the screen shows).</li>
+<li><code>backgroundFps</code>: while the window is not in front (0: as when it is).</li>
+<li><code>vsync</code>: false draws as fast as the computer can, for measuring. It costs a whole processor core and buys nothing you can see.</li>
+<li><code>lowPower</code>: for menus, card games and games told in words. The game waits for a key, a click or the mouse, then draws at the full rate for half a second, and else about 4 times a second. A menu then uses almost nothing. Call <code>opx_redraw(engine, seconds)</code> for an animation that starts by itself; fades already count. Gamepad buttons are noticed at the idle rate, so keep <code>lowPower</code> off for action games.</li>
+</ul>
+<p>Memory is kept small too: the first shared texture page is 1024 × 1024 (4 MB), and buffers start small and grow with the game.</p>
 <h2 id="architecture-coordinates-and-hidpi">Coordinates and HiDPI</h2>
 <p>UI layout uses logical window units (what GLFW reports for the window and cursor). The swapchain is in physical pixels, which is larger on Retina displays. The UI vertex shader converts logical units to clip space with a push constant, so layout and mouse input stay in the same space regardless of DPI.</p>
 <h2 id="architecture-resize">Resizing the window</h2>
