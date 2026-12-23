@@ -6,7 +6,9 @@
 
 bool features_init(Features* f, OpxiumEngine* engine) {
     if (!movement_init(&f->movement) || !worlds_init(&f->worlds) || !heights_init(&f->heights, engine) ||
-        !sparks_init(&f->sparks)) return false;
+        !sparks_init(&f->sparks) || !toolkit_init(&f->toolkit, engine)) return false;
+    widgets_page_reset(&f->widgets);
+    story_page_init(&f->story, engine);
     crates_init(&f->crates, engine);
     interface_init(&f->interface, engine);
 
@@ -26,8 +28,10 @@ bool features_init(Features* f, OpxiumEngine* engine) {
 void features_shutdown(Features* f) {
     opx_tilemap_destroy(&f->movement.map);
     opx_tilemap_destroy(&f->heights.map);
+    opx_tilemap_destroy(&f->toolkit.map);
     worlds_shutdown(&f->worlds);
     opx_particles_destroy(&f->sparks.particles);
+    story_page_shutdown(&f->story);
 }
 
 void features_save(Features* f, OpxiumEngine* engine) {
@@ -77,6 +81,9 @@ void features_update(OpxiumEngine* engine, float dt, void* userData) {
         case PAGE_MACHINES: crates_update(&f->crates, engine, f->page == PAGE_MACHINES, !f->menuOpen); break;
         case PAGE_SPARKS:  sparks_update(&f->sparks, engine, dt, !f->menuOpen); break;
         case PAGE_INTERFACE: opx_art_update(&f->interface.gem, dt); break;
+        case PAGE_TOOLKIT: toolkit_update(&f->toolkit, engine); break;
+        case PAGE_WIDGETS: widgets_page_update(&f->widgets, dt); break;
+        case PAGE_STORY:   story_page_update(&f->story, engine); break;
         default:           movement_update(&f->movement, engine); break;
     }
 }
@@ -89,7 +96,13 @@ void features_fixed_update(OpxiumEngine* engine, float dt, void* userData) {
         case PAGE_CRATES:
         case PAGE_MACHINES: break;   // the engine steps its physics world by itself
         case PAGE_SPARKS:
-        case PAGE_INTERFACE: break;
+        case PAGE_INTERFACE:
+        case PAGE_WIDGETS:
+        case PAGE_STORY: break;
+        case PAGE_TOOLKIT:
+            engine->cameraShake.strength = f->widgets.shake ? 12.0f : 0.0f;   // the switch on the next page
+            toolkit_fixed_update(&f->toolkit, engine, dt);
+            break;
         default:           movement_fixed_update(&f->movement, engine, dt); break;
     }
 }
@@ -103,7 +116,10 @@ void features_draw(OpxiumEngine* engine, float dt, void* userData) {
         case PAGE_CRATES:
         case PAGE_MACHINES: crates_draw(&f->crates, engine); break;
         case PAGE_SPARKS:  sparks_draw(&f->sparks, engine); break;
-        case PAGE_INTERFACE: break;
+        case PAGE_INTERFACE:
+        case PAGE_WIDGETS:
+        case PAGE_STORY: break;
+        case PAGE_TOOLKIT: toolkit_draw(&f->toolkit, engine); break;
         default:           movement_draw(&f->movement, engine); break;
     }
 }

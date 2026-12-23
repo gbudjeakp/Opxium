@@ -92,7 +92,7 @@ bool opx_raw_pack(OPXRawArt* raw, OPXArt* art) {
                 art->frameCount, art->frameW, art->frameH);
         return false;
     }
-    art->sheet = (OPXSpriteSheet){art->frameW, art->frameH, columns, rows, gap};
+    art->sheet = (OPXSpriteSheet){art->frameW, art->frameH, columns, rows, gap, 0};
 
     art->pixels    = calloc((size_t)art->sheetW * (size_t)art->sheetH, 4);
     art->durations = malloc(sizeof(float) * (size_t)art->frameCount);

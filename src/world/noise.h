@@ -41,7 +41,7 @@ static inline float opx_noise_fractal(float x, float y, uint32_t seed, int octav
 }
 
 // splitmix32: small, fast and good enough for placing things
-static inline uint32_t opx_random_next(uint32_t* state) {
+static inline uint32_t opx_noise_next(uint32_t* state) {
     uint32_t z = (*state += 0x9E3779B9u);
     z = (z ^ (z >> 16)) * 0x21F0AAADu;
     z = (z ^ (z >> 15)) * 0x735A2D97u;
@@ -49,8 +49,8 @@ static inline uint32_t opx_random_next(uint32_t* state) {
 }
 
 // Whole number from lo to hi, both included
-static inline int opx_random_range(uint32_t* state, int lo, int hi) {
-    return hi <= lo ? lo : lo + (int)(opx_random_next(state) % (uint32_t)(hi - lo + 1));
+static inline int opx_noise_range(uint32_t* state, int lo, int hi) {
+    return hi <= lo ? lo : lo + (int)(opx_noise_next(state) % (uint32_t)(hi - lo + 1));
 }
 
 #endif // OPXIUM_NOISE_H

@@ -26,15 +26,15 @@ static float height_pixels(const OPXCamera* cam, float z) {
 Vec2 opx_camera_world_to_screen(const OPXCamera* cam, Vec3 world) {
     Vec2 p = project_plane(cam, vec2(world.x, world.y));
     Vec2 c = project_plane(cam, cam->position);
-    float sx = (p.x - c.x) * cam->zoom + cam->viewW * 0.5f;
-    float sy = (p.y - c.y - height_pixels(cam, world.z)) * cam->zoom + cam->viewH * 0.5f;
+    float sx = (p.x - c.x) * cam->zoom + cam->viewW * 0.5f + cam->shake.x;
+    float sy = (p.y - c.y - height_pixels(cam, world.z)) * cam->zoom + cam->viewH * 0.5f + cam->shake.y;
     return vec2(sx, sy);
 }
 
 Vec2 opx_camera_screen_to_world(const OPXCamera* cam, Vec2 screen, float z) {
     Vec2 c = project_plane(cam, cam->position);
-    float px = (screen.x - cam->viewW * 0.5f) / cam->zoom + c.x;
-    float py = (screen.y - cam->viewH * 0.5f) / cam->zoom + c.y + height_pixels(cam, z);
+    float px = (screen.x - cam->shake.x - cam->viewW * 0.5f) / cam->zoom + c.x;
+    float py = (screen.y - cam->shake.y - cam->viewH * 0.5f) / cam->zoom + c.y + height_pixels(cam, z);
     if (cam->projection != OPX_PROJ_ISO) return vec2(px, py);
 
     // Invert px = (tx - ty) * w/2, py = (tx + ty) * h/2

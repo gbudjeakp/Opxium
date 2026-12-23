@@ -102,6 +102,18 @@ void opx_platformer_drop_down(OPXPlatformBody* body);
 // True once the body has fallen below the last row of the map
 bool opx_platformer_below_map(const OPXTilemap* map, const OPXPlatformBody* body);
 
+// Runs with a little weight instead of starting and stopping at once: speeds velocity.x up towards
+// direction * speed (direction -1 to 1) by `acceleration` world units per second squared, and slows
+// it the same way. Instead of setting velocity.x yourself. Call it before opx_platformer_step.
+void opx_platformer_run(OPXPlatformBody* body, float direction, float speed, float acceleration, float dt);
+
+// Throws the body up so it rises `height` world units: a spring, a trampoline, a stomp on an enemy
+void opx_platformer_bounce(OPXPlatformBody* body, const OPXPlatformConfig* cfg, float height);
+
+// True if the body came down on top of the box (centre, half size), as when jumping on an enemy:
+// it is falling and its feet are in the top part of the box
+bool opx_platformer_stomps(const OPXPlatformBody* body, Vec2 position, Vec2 halfExtents);
+
 // Advances the body by dt seconds: jump handling, gravity, then movement with collision.
 // Fast bodies are moved in small steps so they cannot pass through thin floors.
 void opx_platformer_step(const OPXTilemap* map, OPXPlatformBody* body, const OPXPlatformConfig* cfg, float dt);

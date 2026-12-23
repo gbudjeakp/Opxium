@@ -4,8 +4,10 @@
 #include "ui.h"
 #include "ui_renderer.h"
 #include "art.h"
+#include "input.h"
 
-// Clay plumbing: owns Clay's memory and draws its output through OPXUIRenderer.
+// Clay plumbing: owns Clay's memory and draws its output through OPXUIRenderer. For ready-made
+// buttons, sliders, panels and dialogs see widgets.h; this is for layouts of your own.
 // Game UI layout lives in the project's ui/ folder; the engine calls it between begin and end.
 //
 // Besides boxes and text, elements can have round corners, borders, pictures and a clipped inside:
@@ -27,6 +29,7 @@ typedef struct {
     OPXUIRenderer* renderer;
     OPXUIPicture   pictures[OPX_UI_MAX_PICTURES];   // of this frame
     int            pictureCount;
+    OPXInput*      keyboard;                        // for typing into text fields; may be NULL
 } OPXClayUI;
 
 // What Clay wants as an element's `.image`. Inside your ui function only: it lasts one frame.

@@ -235,6 +235,22 @@ OPXCollider* opx_collider_get(OPXPhysicsWorld* world, uint32_t id);
 Vec3     opx_collider_centre(const OPXPhysicsWorld* world, uint32_t id);
 void     opx_collider_remove(OPXPhysicsWorld* world, uint32_t id);
 
+// ── The quick way ─────────────────────────────────────────────────────────────
+// One call for a body with one shape, in a flat (2D) world. Give a mass of 0 for one that never
+// moves: the ground, a wall. They return the body's id.
+//
+//   uint32_t ground = opx_physics_box2d(&engine->physics, vec2(0, -1), vec2(20, 1), 0);
+//   uint32_t crate  = opx_physics_box2d(&engine->physics, vec2(0, 4), vec2(1, 1), 1);
+//   uint32_t ball   = opx_physics_ball2d(&engine->physics, vec2(0.3f, 8), 0.5f, 1);
+
+uint32_t opx_physics_box2d(OPXPhysicsWorld* world, Vec2 position, Vec2 size, float mass);
+uint32_t opx_physics_ball2d(OPXPhysicsWorld* world, Vec2 position, float radius, float mass);
+// A pill standing up: a person, a barrel on its end. `height` is from end to end.
+uint32_t opx_physics_capsule2d(OPXPhysicsWorld* world, Vec2 position, float radius, float height, float mass);
+// Where a body is and how far it has turned (radians, anticlockwise, as physics has Y up)
+Vec2     opx_physics_position2d(OPXPhysicsWorld* world, uint32_t body);
+float    opx_physics_angle2d(OPXPhysicsWorld* world, uint32_t body);
+
 // Joints hold two bodies the way they are when you call this, so place them first. Points and
 // axes are in the world. To hang something from the world, join it to a static body. In a 2D world
 // a hinge has the axis (0, 0, 1). All return OPX_INVALID_BODY when a body does not exist.

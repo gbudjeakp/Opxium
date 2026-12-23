@@ -69,6 +69,28 @@ bool opx_platformer_below_map(const OPXTilemap* map, const OPXPlatformBody* body
     return body->position.y - body->halfExtents.y > (float)map->height * map->tileSize;
 }
 
+void opx_platformer_run(OPXPlatformBody* body, float direction, float speed, float acceleration, float dt) {
+    float wanted = opx_clamp(direction, -1.0f, 1.0f) * speed;
+    body->velocity.x = acceleration > 0.0f ? opx_approach(body->velocity.x, wanted, acceleration * dt) : wanted;
+}
+
+void opx_platformer_bounce(OPXPlatformBody* body, const OPXPlatformConfig* cfg, float height) {
+    if (body->climbing) body->ladderTimer = LADDER_TIME;
+    body->climbing    = false;
+    body->velocity.y  = -sqrtf(2.0f * cfg->gravity * fmaxf(height, 0.0f));
+    body->coyoteTimer = 0.0f;
+    body->jumpBuffer  = 0.0f;
+    body->justJumped  = true;
+}
+
+bool opx_platformer_stomps(const OPXPlatformBody* body, Vec2 position, Vec2 halfExtents) {
+    if (body->velocity.y <= 0.0f) return false;
+    float feet = body->position.y + body->halfExtents.y;
+    float top  = position.y - halfExtents.y;
+    bool across = fabsf(body->position.x - position.x) < body->halfExtents.x + halfExtents.x;
+    return across && feet >= top && feet <= top + fmaxf(halfExtents.y, 4.0f);
+}
+
 // ── Moving platforms ──────────────────────────────────────────────────────────
 
 OPXMovingPlatform opx_moving_platform_make(Vec2 from, Vec2 to, Vec2 halfExtents, float speed) {

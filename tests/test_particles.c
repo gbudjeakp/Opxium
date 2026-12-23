@@ -142,6 +142,9 @@ static void test_drawing(void) {
     static OPXSpriteDraw queue[OPX_MAX_SPRITES];
     static OPXSpriteRenderer r;   // only the queue is used, so no GPU is needed
     r.drawQueue = queue;
+    r.capacity = OPX_MAX_SPRITES;
+    r.whiteTexture = (OPXTextureHandle){1};   // a texture as the GPU would have made it
+    r.textures[1] = (OPXTexture){.used = true, .width = 1, .height = 1};
     OPXCamera cam = opx_camera_default();
     cam.viewW = 200; cam.viewH = 100; cam.zoom = 2;
 

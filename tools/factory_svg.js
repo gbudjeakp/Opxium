@@ -11,44 +11,35 @@ const num = (n) => +n.toFixed(1);
 const poly = (pts) => pts.map((p) => num(p[0]) + ',' + num(p[1])).join(' ');
 
 // The single source for the roadmap: the factory art and the station tiles are both generated
-// from this. status: built | next | planned. prio is the order planned work will be done in.
+// from this. status: next | planned; finished work leaves the roadmap and is listed under
+// "Where things stand" and in the docs. prio is the order planned work will be done in.
 const LANES_FULL = [
   { id: 'l-render', name: 'Rendering', tag: 'Gets pictures on screen.', st: [
-    { sym: 'Vk', status: 'built', title: 'Vulkan core', text: 'Window, swapchain, render pass and frame sync. Runs on MoltenVK too.' },
-    { sym: 'Ui', status: 'built', title: '2D UI renderer', text: 'Batched rectangles and text, with Clay layouts and mouse input.' },
-    { sym: 'Sp', status: 'built', title: 'Sprite renderer', text: 'Sprites in layer and depth order, and a flat, top-down 2.5D or isometric camera. Draws tilemaps with cliff faces.' },
-    { sym: 'Rz', status: 'built', title: 'Window resize', text: 'The picture follows the window at any size, minimized or fullscreen. Sprites are sorted on the CPU, so no camera has needed a depth buffer.' },
-    { sym: 'Sd', status: 'built', title: 'Your own shaders', text: 'Put a <code>.frag</code> file in <code>assets/shaders/</code> and name it on a sprite or a tile: glow, waves, outlines.' },
-    { sym: 'Uc', status: 'built', title: 'Richer UI', text: 'Pictures, frames that stretch, round corners, lists that scroll, your own fonts and the letters of many languages.' },
-    { sym: 'Pt', status: 'built', title: 'Particles', text: 'Dust, sparks, rain and smoke that fall, bounce, trail and glow. Any sprite can glow too.' } ] },
+    { sym: 'Fx', status: 'planned', prio: 12, title: 'Screen effects', text: 'Shaders for the whole screen (bloom, a CRT look, colour grading), and wipes and other changes between levels beyond the fade there is now.' },
+    { sym: 'Is', status: 'planned', prio: 8, title: 'Isometric worlds', text: 'Isometric tiles and cliffs from ordinary tile art, isometric maps from Tiled, and clicking, sorting and walking checked on them like the top-down camera.' },
+    { sym: 'Lt', status: 'planned', prio: 17, title: 'Lights and shadows', text: 'Lights that glow and flicker, darkness you set per level, shadows cast by solid tiles, and in 2.5D light that falls by height, with cliffs that shade what is below them.' },
+    { sym: 'Lc', status: 'planned', prio: 19, title: 'More languages', text: 'Writing that joins its letters or goes from right to left, such as Arabic and Hebrew, and numbers and plurals written the way each language does.' } ] },
   { id: 'l-map', name: 'Map', tag: 'Makes the world the game happens in.', st: [
-    { sym: 'Tm', status: 'built', title: 'Tilemap', text: 'Tiles with an id, a height and flags (blocked, one-way, hazard). JSON load and save.' },
-    { sym: 'Lv', status: 'built', title: 'Levels in C', text: 'Draw a level with text in your code and say what each character means. Tiles, animated tiles, coins and the player come from one picture.' },
-    { sym: 'Tg', status: 'built', title: 'Terrain generator', text: 'Seeded noise islands that come out the same on every platform.' },
-    { sym: 'Mg', status: 'built', title: 'More generators', text: 'Connected caves, rooms with corridors, rivers that run downhill, and biome rules.' },
-    { sym: 'Mi', status: 'next', prio: 1, title: 'Tiled and LDtk maps', text: 'Use maps drawn in the two popular free map editors as levels.' } ] },
+    { sym: 'Tx', status: 'planned', prio: 13, title: 'More map files', text: 'Tiled XML (<code>.tmx</code>), compressed and infinite maps, flipped and turned tiles, and several tileset pictures in one map.' } ] },
   { id: 'l-move', name: 'Movement', tag: 'Gets things across the map.', st: [
-    { sym: 'Tc', status: 'built', title: 'Tile collision', text: 'Box movement that slides along walls and respects step height.' },
-    { sym: 'Pf', status: 'built', title: 'A* pathfinding', text: 'Height limits, diagonals, and no cutting corners.' },
-    { sym: 'Px', status: 'built', title: 'Pathfinding extras', text: 'Path smoothing, a request queue that spreads the work over frames, and jump-point search for large maps.' },
-    { sym: 'Rc', status: 'built', title: 'Tile raycasts', text: 'Line of sight and picking across the grid, in both top-down and side view, with tile heights and slopes.' } ] },
+    { sym: 'Eb', status: 'planned', prio: 10, title: 'Enemy behaviours', text: 'Patrol, chase, flee, wander and keep distance, ready to use, built on the state machines there are now.' },
+    { sym: 'Ff', status: 'planned', prio: 18, title: 'Flow fields', text: 'Hundreds of units finding their way to one goal at once, for strategy and tower-defence games.' } ] },
   { id: 'l-sim', name: 'Simulation', tag: 'Keeps the game running the same at any frame rate.', st: [
-    { sym: 'Ft', status: 'built', title: 'Fixed timestep', text: 'Frame-rate independent updates, with a fixed-update callback.' },
-    { sym: 'Ec', status: 'built', title: 'ECS systems', text: 'The engine runs your systems each frame and at the fixed timestep. No fixed number of entities, and only the ones that matter are visited.' },
-    { sym: 'Ph', status: 'built', title: 'Rigid bodies', text: 'Boxes, balls, capsules and polygons that tumble and stack, with hinges, motors, springs and ropes. What lies still costs nothing, in 3D or flat.' },
-    { sym: 'Gb', status: 'built', title: 'Gravity bodies', text: '2.5D bodies that jump, fall off ledges, climb ladders and ride lifts and ferries, and side-view platformer bodies with one-way platforms, coyote time and jump buffering.' },
-    { sym: 'Sl', status: 'built', title: 'Slopes and moving platforms', text: 'Steep and gentle slopes, ladders and platforms that carry the body, and 2D boxes and circles for things that touch.' } ] },
+    { sym: 'As', status: 'planned', prio: 11, title: 'Animation states', text: 'Say when to go from idle to run to jump, and the art plays the right clip; events on frames for footsteps and hits.' } ] },
+  { id: 'l-story', name: 'Story and menus', tag: 'For games told in words, choices and screens of menus.', st: [
+    { sym: 'Rt', status: 'next', prio: 1, title: 'Rich text and logs', text: 'Colours, bold and icons inside a line, text that types itself out, and a scrolling log of what happened.' },
+    { sym: 'Iv', status: 'planned', prio: 3, title: 'Items and inventory', text: 'Items described in a file, stacks, carry weight, equipment slots, shops and loot tables with weighted drops.' },
+    { sym: 'Tb', status: 'planned', prio: 5, title: 'Turn-based battles', text: 'Turn order by speed, attacks, skills and items, effects that last some turns, and a battle log, for menus or for sprites.' },
+    { sym: 'Ct', status: 'planned', prio: 7, title: 'Real-time timers', text: 'Energy that refills and jobs that finish by the clock, even while the game is closed, kept in the save.' } ] },
+  { id: 'l-scale', name: 'Speed and scale', tag: 'Keeps a large game fast: big worlds, many things, every core.', st: [
+    { sym: 'Jb', status: 'planned', prio: 2, title: 'Worker threads', text: 'A job system, so physics, pathfinding, particles and your own work run on every core of the computer.' },
+    { sym: 'Al', status: 'planned', prio: 4, title: 'Loading in the background', text: 'Art, sounds and levels read on another thread while the game runs, with a loading screen or none at all.' },
+    { sym: 'Ec', status: 'planned', prio: 6, title: 'ECS for millions', text: 'Entities stored side by side by what they have, so systems run through millions of them without wasting time.' },
+    { sym: 'Bw', status: 'planned', prio: 14, title: 'Big worlds', text: 'Maps in chunks that load and unload around the camera, so a world can be far larger than memory.' },
+    { sym: 'Mm', status: 'planned', prio: 15, title: 'Memory budgets', text: 'Memory that belongs to a level and goes with it at once, and a report of what each part of the engine uses.' } ] },
   { id: 'l-plumb', name: 'Plumbing', tag: 'Gets a game from files to a running window.', st: [
-    { sym: 'Pl', status: 'built', title: 'Project layout', text: 'Standard folders enforced at startup, plus <code>make project</code>.' },
-    { sym: 'Ai', status: 'built', title: 'Action input', text: 'Keyboard, mouse and gamepad buttons mapped by <code>controls.json</code>.' },
-    { sym: 'Au', status: 'built', title: 'Audio', text: 'miniaudio playback of WAV, MP3, FLAC and OGG, streaming music and generated tones. Effects overlap, and sounds with a place fade and pan as the camera moves.' },
-    { sym: 'As', status: 'built', title: 'Assets and spawners', text: 'Cached loading from <code>assets/</code> and <code>audio/</code>, level switching, and spawners that say what each thing in a level is.' },
-    { sym: 'An', status: 'built', title: 'Art loader', text: 'Frames, timings and named clips from Aseprite, GIF, Piskel, sprite sheets, folders of PNGs, or pixels typed in C.' },
-    { sym: 'Lr', status: 'built', title: 'Live reload', text: 'Save art, a shader or a level file and it changes in the running game. <code>make live</code> does the same for C code.' },
-    { sym: 'Ix', status: 'built', title: 'Input extras', text: 'Analog sticks and triggers, rebinding while the game runs, and text entry.' },
-    { sym: 'Sv', status: 'built', title: 'Save data', text: 'Named values written safely to <code>saves/</code>, with a backup if a file is damaged.' },
-    { sym: 'In', status: 'built', title: 'Install and update', text: '<code>make install</code> gives you the <code>opxium</code> command: games in folders of their own, and <code>opxium update</code> for the newest release.' },
-    { sym: 'Sh', status: 'built', title: 'Share your game', text: 'One command packs the game, its files and the engine, so someone without Opxium can play it. For macOS and Linux.' } ] },
+    { sym: 'Db', status: 'planned', prio: 9, title: 'Debug view', text: 'One key shows the frame times of <code>engine-&gt;stats</code> as a graph, hit boxes, tile flags, paths and areas over the game, and a list of entities to look inside.' },
+    { sym: 'Wn', status: 'planned', prio: 16, title: 'Windows', text: 'Build, run and share games on Windows as on macOS and Linux.' } ] },
 ];
 const NEXT = LANES_FULL.flatMap((l) => l.st).find((s) => s.status === 'next');
 const LANES = LANES_FULL.map((l) => ({ name: l.name, st: l.st.map((s) => [s.sym, s.status]) }));
@@ -136,7 +127,7 @@ const vb = [minX - pad, minY - pad, maxX - minX + 2 * pad, maxY - minY + 2 * pad
 
 const svg = `<svg class="factory-svg" viewBox="${vb}" role="img" aria-labelledby="factory-title factory-desc">
 <title id="factory-title">The Opxium production line</title>
-<desc id="factory-desc">An isometric factory with five conveyor lanes: rendering, map, movement, simulation and game plumbing. Solid machines are built, the tall one in a contrasting colour (${NEXT.title.toLowerCase()}) is next. All lanes feed an outlined output block marked Game.</desc>
+<desc id="factory-desc">An isometric factory with one conveyor lane for each part of the engine: ${LANES_FULL.map((l) => l.name.toLowerCase()).join(', ')}. The tall machine in a contrasting colour is next (${NEXT ? NEXT.title.toLowerCase() : 'nothing'}); outlined ones are planned. All lanes feed an outlined output block marked Game.</desc>
 ${out.join('\n')}
 </svg>`;
 

@@ -166,11 +166,15 @@ static void test_asset_map(void) {
     CHECK(!opx_assetmap_add(map, longKey, 1));
 
     char key[32];
-    for (int i = 1; i < OPX_ASSET_MAX; i++) {
+    for (int i = 1; i < 5000; i++) {   // no limit: it grows
         snprintf(key, sizeof(key), "file%d", i);
         CHECK(opx_assetmap_add(map, key, (uint32_t)i));
     }
-    CHECK(!opx_assetmap_add(map, "full", 1));
+    CHECK(map->count == 5000);
+    CHECK(opx_assetmap_find(map, "file4321", &v) && v == 4321);
+    CHECK(opx_assetmap_find(map, "sprites/hero.png", &v) && v == 8);
+    opx_assetmap_free(map);
+    CHECK(map->count == 0 && !opx_assetmap_find(map, "file1", &v));
     free(map);
 }
 

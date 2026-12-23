@@ -107,7 +107,64 @@ typedef struct {
 void interface_init(Interface* page, OpxiumEngine* engine);
 void interface_ui(Interface* page, OpxiumEngine* engine, const OPXUIInput* input);   // ui/interface.c
 
-typedef enum { PAGE_MOVEMENT, PAGE_WORLDS, PAGE_HEIGHTS, PAGE_CRATES, PAGE_MACHINES, PAGE_SPARKS, PAGE_INTERFACE, PAGE_COUNT } Page;
+// ── Page 8: the toolkit ───────────────────────────────────────────────────────
+
+#define TOOLKIT_BALLS 24
+
+typedef struct {
+    OPXTilemap      map;
+    OPXTileset      tiles;
+    uint32_t        seed;
+    OPXPlatformBody hero;
+    bool            facingLeft, jumpPressed, jumpReleased;
+    OPXArea         pad;
+    OPXSpring       squash;              // of the pad's spring
+    int             bounces;
+    OPXProjectile   balls[TOOLKIT_BALLS];
+    int             ballCount;           // thrown; the oldest is replaced
+} Toolkit;
+
+bool toolkit_init(Toolkit* t, OpxiumEngine* engine);
+void toolkit_update(Toolkit* t, OpxiumEngine* engine);
+void toolkit_fixed_update(Toolkit* t, OpxiumEngine* engine, float dt);
+void toolkit_draw(Toolkit* t, OpxiumEngine* engine);
+
+// ── Page 9: ready-made controls ───────────────────────────────────────────────
+
+typedef struct {
+    float        health, mana, loading, time;
+    float        music, effects;
+    int          lives, quality, theme, hand;
+    bool         timer, shake, dialog;
+    OPXTextField name;
+} WidgetsPage;
+
+void widgets_page_reset(WidgetsPage* w);
+void widgets_page_update(WidgetsPage* w, float dt);
+void widgets_page_ui(WidgetsPage* w, OpxiumEngine* engine);   // ui/widgets_page.c
+
+// ── Page 10: a story with stats, checks and menu screens ──────────────────────
+
+typedef struct {
+    OPXStory*   story;
+    OPXStats    hero;
+    OPXXp       xp;
+    double      xpSeen;          // the story's "xp" already put into levels
+    bool        worn[4];
+    int         tab;
+    OPXMenu     menu;
+    float       music, effects, ui;
+    char        log[96];
+    const char* checkedAt;       // the passage the last check was written down for
+} StoryPage;
+
+bool story_page_init(StoryPage* s, OpxiumEngine* engine);
+void story_page_shutdown(StoryPage* s);
+void story_page_update(StoryPage* s, OpxiumEngine* engine);
+void story_page_ui(StoryPage* s, OpxiumEngine* engine);   // ui/story_page.c
+
+typedef enum { PAGE_MOVEMENT, PAGE_WORLDS, PAGE_HEIGHTS, PAGE_CRATES, PAGE_MACHINES, PAGE_SPARKS, PAGE_INTERFACE,
+               PAGE_TOOLKIT, PAGE_WIDGETS, PAGE_STORY, PAGE_COUNT } Page;
 
 typedef struct {
     Page         page;
@@ -117,6 +174,9 @@ typedef struct {
     Crates       crates;
     Sparks       sparks;
     Interface    interface;
+    Toolkit      toolkit;
+    WidgetsPage  widgets;
+    StoryPage    story;
     bool         menuOpen;
     char         rebinding[OPX_ACTION_NAME_MAX];   // the action waiting for a key, or ""
     char         message[96];  // last thing the menu did

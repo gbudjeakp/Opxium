@@ -399,7 +399,10 @@ void opx_uirender_border(OPXUIRenderer* r, OPXRect box, const float radii[4], co
 void opx_uirender_picture(OPXUIRenderer* r, const OPXUIPicture* p, OPXRect box, const float radii[4],
                           const float over[4]) {
     int w, h;
-    if (!r->sprites || !opx_texture_size(r->sprites, p->texture, &w, &h)) return;
+    OPXRect place;
+    int iw, ih;   // the image it is in: its atlas page, or itself
+    if (!r->sprites || !opx_texture_size(r->sprites, p->texture, &w, &h) ||
+        !opx_texture_place(r->sprites, p->texture, &place, &iw, &ih)) return;
     OPXRect src = p->src.w > 0 && p->src.h > 0 ? p->src : (OPXRect){0, 0, (float)w, (float)h};
     float extra[4] = {0}, tint[4] = {255, 255, 255, 255};
     const uint8_t* t = p->tint;
@@ -414,7 +417,8 @@ void opx_uirender_picture(OPXUIRenderer* r, const OPXUIPicture* p, OPXRect box, 
     for (int j = 0; j < 3; j++) {
         for (int i = 0; i < 3; i++) {
             OPXRect part = {box.x + dx[i], box.y + dy[j], dx[i + 1] - dx[i], dy[j + 1] - dy[j]};
-            OPXRect uv = {(src.x + sx[i]) / (float)w, (src.y + sy[j]) / (float)h, (sx[i + 1] - sx[i]) / (float)w, (sy[j + 1] - sy[j]) / (float)h};
+            OPXRect uv = {(place.x + src.x + sx[i]) / (float)iw, (place.y + src.y + sy[j]) / (float)ih,
+                          (sx[i + 1] - sx[i]) / (float)iw, (sy[j + 1] - sy[j]) / (float)ih};
             if (p->flipX) {
                 part.x = box.x + box.w - dx[i + 1];
                 uv.x += uv.w;

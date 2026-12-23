@@ -25,4 +25,8 @@ bool opx_vk_create_image_rgba(VkDevice device, VkPhysicalDevice phys, VkQueue qu
                               const unsigned char* pixels, VkImage* image, VkDeviceMemory* memory,
                               VkImageView* view);
 
+// Writes pixels into part of such an image; it must be ready for shaders, and is again afterwards
+bool opx_vk_write_image_region(VkDevice device, VkPhysicalDevice phys, VkQueue queue, VkCommandPool pool,
+                               VkImage image, int x, int y, int width, int height, const unsigned char* pixels);
+
 #endif // OPXIUM_VK_UTIL_H

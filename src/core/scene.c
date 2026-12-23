@@ -2,6 +2,7 @@
 #include "opxium/engine.h"
 #include "opxium/assets.h"
 #include "opxium/level.h"
+#include "opxium/mapfile.h"
 #include "cJSON.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -19,8 +20,10 @@ static float number_or(const cJSON* item, float fallback) {
 static void place_entities(OPXScene* scene, float tileSize, const OPXTilemap* map) {
     for (int i = 0; i < scene->entityCount; i++) {
         OPXSceneEntity* e = &scene->entities[i];
-        e->position.x = ((float)e->tileX + 0.5f) * tileSize;
-        e->position.y = ((float)e->tileY + 0.5f) * tileSize;
+        if (!e->hasPosition) {
+            e->position.x = ((float)e->tileX + 0.5f) * tileSize;
+            e->position.y = ((float)e->tileY + 0.5f) * tileSize;
+        }
         if (!e->hasZ) {
             const OPXTile* t = map ? opx_tilemap_at(map, e->tileX, e->tileY) : NULL;
             e->position.z = t ? (float)t->height : 0.0f;
@@ -220,6 +223,8 @@ static bool destroy_spawned(OPXWorld* world, OPXEntity entity, void* userData) {
 void opx_scene_free(OPXScene* scene, OPXWorld* world) {
     if (world && scene->lastSpawned) opx_world_each(world, 0, destroy_spawned, scene);
     if (scene->hasMap) opx_tilemap_destroy(&scene->map);
+    for (int i = 0; i < scene->layerCount; i++) opx_tilemap_destroy(&scene->layers[i]);
+    free(scene->layers);
     free(scene->entities);
     if (scene->document) cJSON_Delete(scene->document);
     memset(scene, 0, sizeof(*scene));
@@ -244,26 +249,71 @@ void opx_scene_draw(OpxiumEngine* engine) {
     const OPXScene* scene = &engine->scene;
     if (!engine->sceneLoaded || !scene->hasMap || !scene->hasTileset) return;
     opx_tilemap_draw(&engine->sprites, &scene->map, &scene->tileset, &engine->camera, NULL);
+    OPXTileDrawOptions over = opx_tile_draw_options();
+    over.topsOnly = true;
+    over.heightShade = 0;
+    for (int i = 0; i < scene->layerCount; i++)
+        opx_tilemap_draw(&engine->sprites, &scene->layers[i], &scene->tileset, &engine->camera, &over);
 }
 
-// A scene from scenes/<name>.json, with its map and tiles
+static char* read_in_scenes(const char* path, void* userData) {
+    OpxiumEngine* engine = userData;
+    return opx_project_read_file(&engine->project, OPX_DIR_SCENES, path, NULL);
+}
+
+// Reads a Tiled or LDtk map (see mapfile.h)
+static bool read_map_file(OpxiumEngine* engine, OPXScene* next, const char* name, const char* file,
+                          const char* text, const char* level) {
+    OPXMapFileOptions options = {"scenes", read_in_scenes, engine};
+    const char* dot = strrchr(file, '.');
+    bool ok = dot && strcmp(dot, ".ldtk") == 0 ? opx_ldtk_parse(next, name, text, level, &options)
+                                                : opx_tiled_parse(next, name, text, &options);
+    if (ok) snprintf(next->sourceFile, sizeof(next->sourceFile), "%s", file);
+    return ok;
+}
+
+// A scene from scenes/<name>.json, or a map from Tiled or LDtk, with its map and tiles. "world:Level_2"
+// is the level Level_2 in a map with many levels.
 static bool read_scene_file(OpxiumEngine* engine, OPXScene* next, const char* name) {
-    char file[OPX_SCENE_NAME_MAX + 8];
-    snprintf(file, sizeof(file), "%s.json", name);
-    char* text = opx_project_read_file(&engine->project, OPX_DIR_SCENES, file, NULL);
+    char base[OPX_SCENE_NAME_MAX], file[OPX_SCENE_NAME_MAX + 8];
+    snprintf(base, sizeof(base), "%s", name);
+    char* colon = strchr(base, ':');
+    const char* level = NULL;
+    if (colon) { *colon = '\0'; level = colon + 1; }
+
+    static const char* const kinds[] = {".json", ".tmj", ".ldtk"};
+    char* text = NULL;
+    for (int i = 0; i < 3 && !text; i++) {
+        snprintf(file, sizeof(file), "%s%s", base, kinds[i]);
+        text = opx_project_read_file(&engine->project, OPX_DIR_SCENES, file, NULL);
+    }
     if (!text) {
         fprintf(stderr, "[Opxium Scene] No level called \"%s\": none is registered with opx_level_register, and "
-                        "scenes/%s does not exist\n", name, file);
+                        "scenes/ has no %s.json, %s.tmj or %s.ldtk\n", name, base, base, base);
         return false;
     }
-    bool ok = opx_scene_parse(next, name, text);
+
+    bool ok;
+    bool fromEditor = strstr(file, ".ldtk") || opx_mapfile_is_tiled(text);
+    if (fromEditor) ok = read_map_file(engine, next, name, file, text, level);
+    else ok = opx_scene_parse(next, name, text) && opx_tilemap_load(&next->map, &engine->project, next->tilemapFile);
     free(text);
     if (!ok) return false;
-    if (!opx_tilemap_load(&next->map, &engine->project, next->tilemapFile)) return false;
     next->hasMap = true;
-    if (next->tilesetFile[0] &&
-        opx_assets_tileset(engine, next->tilesetFile, next->tileW, next->tileH, next->tileSpacing, &next->tileset))
-        next->hasTileset = true;
+
+    if (next->tilesetFile[0]) {
+        OPXTileEffect effects[OPX_TILESET_MAX_EFFECTS];   // from the map; loading the picture clears them
+        int effectCount = next->tileset.effectCount;
+        memcpy(effects, next->tileset.effects, sizeof(effects));
+        if (opx_assets_tileset(engine, next->tilesetFile, next->tileW, next->tileH, next->tileSpacing, &next->tileset)) {
+            next->hasTileset = true;
+            memcpy(next->tileset.effects, effects, sizeof(effects));
+            next->tileset.effectCount = effectCount;
+            int w, h;
+            if (next->tileMargin > 0 && opx_texture_size(&engine->sprites, next->tileset.texture, &w, &h))
+                next->tileset.sheet = opx_sheet_make_margin(w, h, next->tileW, next->tileH, next->tileSpacing, next->tileMargin);
+        }
+    }
     return true;
 }
 

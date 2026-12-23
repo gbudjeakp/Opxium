@@ -2,6 +2,7 @@
 #include <clay.h>
 
 #include "opxium/clay_ui.h"
+#include "opxium/widgets.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -118,9 +119,11 @@ void opx_clay_ui_begin(OPXClayUI* ui, const OPXUIInput* input, float width, floa
     Clay_UpdateScrollContainers(false, (Clay_Vector2){0, input->scroll * SCROLL_SPEED}, deltaTime);
     stay_inside();
     Clay_BeginLayout();
+    opx_widgets_begin(input, ui->keyboard, ui, width, height, deltaTime);
 }
 
 void opx_clay_ui_end(OPXClayUI* ui, float deltaTime) {
+    opx_widgets_end(deltaTime);
     Clay_RenderCommandArray cmds = Clay_EndLayout(deltaTime);
     render_commands(ui->renderer, cmds);
 }

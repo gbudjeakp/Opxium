@@ -2,13 +2,20 @@
 #include <math.h>
 
 OPXSpriteSheet opx_sheet_make(int textureW, int textureH, int cellW, int cellH, int spacing) {
+    return opx_sheet_make_margin(textureW, textureH, cellW, cellH, spacing, 0);
+}
+
+OPXSpriteSheet opx_sheet_make_margin(int textureW, int textureH, int cellW, int cellH, int spacing, int margin) {
     OPXSpriteSheet sheet = {0};
-    if (cellW <= 0 || cellH <= 0 || spacing < 0) return sheet;
+    if (cellW <= 0 || cellH <= 0 || spacing < 0 || margin < 0) return sheet;
     sheet.cellW    = cellW;
     sheet.cellH    = cellH;
     sheet.spacing  = spacing;
-    sheet.columns  = (textureW + spacing) / (cellW + spacing);
-    sheet.rows     = (textureH + spacing) / (cellH + spacing);
+    sheet.margin   = margin;
+    sheet.columns  = (textureW - 2 * margin + spacing) / (cellW + spacing);
+    sheet.rows     = (textureH - 2 * margin + spacing) / (cellH + spacing);
+    if (sheet.columns < 0) sheet.columns = 0;
+    if (sheet.rows < 0) sheet.rows = 0;
     return sheet;
 }
 
@@ -21,8 +28,8 @@ OPXRect opx_sheet_frame(const OPXSpriteSheet* sheet, int index) {
     if (index < 0 || index >= opx_sheet_frame_count(sheet)) return r;
     int col = index % sheet->columns;
     int row = index / sheet->columns;
-    r.x = (float)(col * (sheet->cellW + sheet->spacing));
-    r.y = (float)(row * (sheet->cellH + sheet->spacing));
+    r.x = (float)(sheet->margin + col * (sheet->cellW + sheet->spacing));
+    r.y = (float)(sheet->margin + row * (sheet->cellH + sheet->spacing));
     r.w = (float)sheet->cellW;
     r.h = (float)sheet->cellH;
     return r;
