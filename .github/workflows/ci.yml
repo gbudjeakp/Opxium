@@ -1,6 +1,6 @@
 name: CI
 
-# Every pull request, and every push to main, must build and pass the tests on Linux, macOS and Windows.
+# Every pull request, and every push to main, must build and pass the tests on Linux and Windows. macOS is tested on a Mac by hand.
 # Branch protection on main requires the two "Build and test" jobs below.
 on:
   pull_request:
@@ -66,38 +66,9 @@ jobs:
           name: packed-game-on-linux
           path: ${{ runner.temp }}/packed.png
 
-  macos:
-    name: Build and test (macOS)
-    runs-on: macos-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install dependencies
-        run: brew install glfw vulkan-headers vulkan-loader molten-vk shaderc
-
-      - name: Build the engine and shaders
-        run: make lib
-
-      - name: Run the tests
-        run: make test
-
-      - name: Build the tutorial game
-        run: make tutorial-check
-
-      - name: Build the one-file game
-        run: make tiny-check
-
-      - name: Build the feature showcase
-        run: make features-check
-
-      - name: Install it, make a game, and pack the game
-        run: |
-          make install PREFIX="$RUNNER_TEMP/opxium" BINDIR="$RUNNER_TEMP/bin"
-          cd "$RUNNER_TEMP"
-          bin/opxium new --tiny packed-game
-          cd packed-game
-          "$RUNNER_TEMP/bin/opxium" share
+  # macOS is not built here: GitHub's Mac machines are often not available, and every change
+  # is built and tested on a Mac before it is pushed (make test, make tutorial-check tiny-check
+  # features-check, opxium share)
 
   windows:
     name: Build and test (Windows)
@@ -173,7 +144,7 @@ jobs:
   # Merging a new version number (make version V=1.2.3) is what makes a release: `opxium update` gets it
   release:
     name: Release a new version
-    needs: [linux, macos, windows]
+    needs: [linux, windows]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5

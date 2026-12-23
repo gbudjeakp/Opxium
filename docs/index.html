@@ -288,7 +288,7 @@ opxium live            # build it, run it, and start it again whenever you save
 <pre><code class="language-bash">make version V=1.2.3   # writes the new number everywhere it is needed
 git commit -am "Version 1.2.3"   # in a branch, then merge the pull request
 </code></pre>
-<p>When <code>main</code> has a version that is not released yet and all tests have passed on Linux, macOS and Windows, the CI workflow tags it and publishes it on GitHub with a list of what changed. <code>opxium update</code> then finds it. Merges that leave the version alone release nothing.</p>
+<p>When <code>main</code> has a version that is not released yet and all tests have passed on Linux and Windows (macOS is tested by hand on a Mac before pushing), the CI workflow tags it and publishes it on GitHub with a list of what changed. <code>opxium update</code> then finds it. Merges that leave the version alone release nothing.</p>
 <h2 id="share">Share your game</h2>
 <p>One command packs your game for people who do not have Opxium:</p>
 <pre><code class="language-bash">opxium share           # in the game's folder (in an engine checkout: make share)
