@@ -149,10 +149,13 @@ jobs:
           mkdir -p "$driver"
           cp /ucrt64/bin/vulkan_lvp.dll "$driver/"
           ldd /ucrt64/bin/vulkan_lvp.dll | awk '$3 ~ /^\/ucrt64\// { print $3 }' | xargs -r cp -t "$driver/"
-          sed 's#"library_path": *"[^"]*"#"library_path": "vulkan_lvp.dll"#' /ucrt64/share/vulkan/icd.d/lvp_icd*.json > "$driver/lvp_icd.json"
-          ls "$driver"
-          export VK_DRIVER_FILES="$(cygpath -w "$driver/lvp_icd.json")"
-          export VK_LOADER_DEBUG=error,warn,driver
+          sed "s#\"library_path\": *\"[^\"]*\"#\"library_path\": \"$(cygpath -m "$driver/vulkan_lvp.dll")\"#" \
+            /ucrt64/share/vulkan/icd.d/lvp_icd*.json > "$driver/lvp_icd.json"
+          cat "$driver/lvp_icd.json"
+          # Installed as a driver installer would: Vulkan ignores VK_DRIVER_FILES in a program run as
+          # administrator, which is how CI runs everything
+          MSYS2_ARG_CONV_EXCL='*' reg add 'HKLM\SOFTWARE\Khronos\Vulkan\Drivers' /v "$(cygpath -w "$driver/lvp_icd.json")" /t REG_DWORD /d 0 /f
+          export VK_LOADER_DEBUG=error,warn
           export OPXIUM_SCREENSHOT="$(cygpath -m "$RUNNER_TEMP")/packed.png"
           cd "$player/packed-game"
           status=0
