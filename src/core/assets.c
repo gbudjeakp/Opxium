@@ -13,29 +13,49 @@
 #include <strings.h>
 #include <sys/stat.h>
 
+static uint32_t key_hash(const char* key) {
+    uint32_t h = 2166136261u;   // FNV-1a
+    for (const unsigned char* c = (const unsigned char*)key; *c; c++) h = (h ^ *c) * 16777619u;
+    return h;
+}
+
+static OPXAssetEntry* find_entry(const OPXAssetMap* map, const char* key, uint32_t hash) {
+    for (int i = 0; i < map->count; i++)
+        if (map->entries[i].hash == hash && strcmp(map->entries[i].key, key) == 0) return &map->entries[i];
+    return NULL;
+}
+
 bool opx_assetmap_find(const OPXAssetMap* map, const char* key, uint32_t* value) {
-    for (int i = 0; i < map->count; i++) {
-        if (strcmp(map->entries[i].key, key) == 0) {
-            if (value) *value = map->entries[i].value;
-            return true;
-        }
-    }
-    return false;
+    const OPXAssetEntry* e = find_entry(map, key, key_hash(key));
+    if (e && value) *value = e->value;
+    return e != NULL;
 }
 
 bool opx_assetmap_add(OPXAssetMap* map, const char* key, uint32_t value) {
     if (strlen(key) >= OPX_ASSET_KEY_MAX) return false;
-    for (int i = 0; i < map->count; i++) {
-        if (strcmp(map->entries[i].key, key) == 0) {
-            map->entries[i].value = value;
-            return true;
-        }
+    uint32_t hash = key_hash(key);
+    OPXAssetEntry* e = find_entry(map, key, hash);
+    if (e) {
+        e->value = value;
+        return true;
     }
-    if (map->count >= OPX_ASSET_MAX) return false;
-    snprintf(map->entries[map->count].key, OPX_ASSET_KEY_MAX, "%s", key);
-    map->entries[map->count].value = value;
-    map->count++;
+    if (map->count >= map->capacity) {
+        int bigger = map->capacity ? map->capacity * 2 : 64;
+        OPXAssetEntry* grown = realloc(map->entries, sizeof(OPXAssetEntry) * (size_t)bigger);
+        if (!grown) return false;
+        map->entries = grown;
+        map->capacity = bigger;
+    }
+    e = &map->entries[map->count++];
+    snprintf(e->key, OPX_ASSET_KEY_MAX, "%s", key);
+    e->value = value;
+    e->hash = hash;
     return true;
+}
+
+void opx_assetmap_free(OPXAssetMap* map) {
+    free(map->entries);
+    memset(map, 0, sizeof(*map));
 }
 
 // ── Noticing that files change ────────────────────────────────────────────────
@@ -279,6 +299,8 @@ uint64_t opx_assets_scene_stamp(const OpxiumEngine* engine) {
         if (!level->level->file) return 0;   // it is in the C code
         return opx_project_resolve(&engine->project, OPX_DIR_SCENES, level->level->file, path, sizeof(path)) ? opx_assets_stamp(path) : 0;
     }
+    if (engine->scene.sourceFile[0])   // a map from Tiled or LDtk
+        return opx_project_resolve(&engine->project, OPX_DIR_SCENES, engine->scene.sourceFile, path, sizeof(path)) ? opx_assets_stamp(path) : 0;
     uint64_t stamp = 0;
     snprintf(relative, sizeof(relative), "%s.json", engine->scene.name);
     if (opx_project_resolve(&engine->project, OPX_DIR_SCENES, relative, path, sizeof(path))) stamp = opx_assets_stamp(path);
@@ -320,6 +342,10 @@ void opx_assets_free(OpxiumEngine* engine) {
     engine->arts = NULL;
     engine->watches = NULL;
     engine->artCount = engine->watchCount = 0;
+    opx_assetmap_free(&engine->textureCache);
+    opx_assetmap_free(&engine->soundCache);
+    opx_assetmap_free(&engine->shaderCache);
+    opx_assetmap_free(&engine->fontCache);
 }
 
 // ── Textures, tilesets and sounds ─────────────────────────────────────────────
@@ -415,5 +441,7 @@ OPXSoundHandle opx_assets_sound(OpxiumEngine* engine, const char* relative) {
 }
 
 OPXSoundHandle opx_assets_music(OpxiumEngine* engine, const char* relative) {
-    return load_sound(engine, relative, true);
+    OPXSoundHandle music = load_sound(engine, relative, true);
+    if (music.id != OPX_INVALID_SOUND.id) opx_sound_set_group(engine->audio, music, OPX_AUDIO_MUSIC);
+    return music;
 }

@@ -77,8 +77,8 @@
   <div class="land-main">
     <div class="land-copy">
       <p class="eyebrow">A game engine in C, using Vulkan. MIT licensed.</p>
-      <h1 class="land-title">A small engine for <mark>2.5D</mark> games</h1>
-      <p class="lead">Opxium is a game engine written in C for 2D and 2.5D games. Draw a level with text, load your art straight from Aseprite or a GIF, and see each change in the running game the moment you save it.</p>
+      <h1 class="land-title">A small engine for <mark>2.5D</mark> and 2D games</h1>
+      <p class="lead">Opxium is a game engine written in C for 2D and, above all, 2.5D games: top-down worlds with real height, cliffs and ledges, made as easily as a flat game. It is general-purpose, so platformers, puzzles, strategy and story games fit too. Draw a level with text, load your art straight from Aseprite or a GIF, and see each change in the running game the moment you save it.</p>
       <div class="buttons">
         <a class="btn primary" href="tutorial.html">Start the tutorial</a>
         <a class="btn" href="#getting-started">Get started</a>
@@ -126,8 +126,15 @@
     <a class="el" href="#ecs"><i>19</i><b>Ec</b><span>ECS</span><small>Entities and systems</small></a>
     <a class="el" href="#physics"><i>20</i><b>Ph</b><span>Physics</span><small>Bodies, shapes, joints</small></a>
     <a class="el" href="#gravity"><i>21</i><b>Gm</b><span>Gravity modes</span><small>Jumping, slopes, ladders, lifts</small></a>
-    <a class="el" href="#math"><i>22</i><b>Ma</b><span>Math</span><small>Vectors and matrices</small></a>
-    <a class="el plan" href="roadmap.html"><i>23</i><b>Rm</b><span>Roadmap</span><small>Built and planned</small></a>
+    <a class="el" href="#math"><i>22</i><b>Ma</b><span>Maths</span><small>Vectors, rects, random, easing</small></a>
+    <a class="el" href="#widgets"><i>23</i><b>Wd</b><span>Controls</span><small>Buttons, sliders, dialogs</small></a>
+    <a class="el" href="#mapfiles"><i>24</i><b>Mi</b><span>Tiled and LDtk</span><small>Maps from map editors</small></a>
+    <a class="el" href="#tiletools"><i>25</i><b>Tt</b><span>Tile tools</span><small>Paint, fill, autotile</small></a>
+    <a class="el" href="#movers"><i>26</i><b>Mv</b><span>Movers</span><small>Bullets, walkers, areas</small></a>
+    <a class="el" href="#story"><i>27</i><b>St</b><span>Stories and stats</span><small>Choices, checks, levels</small></a>
+    <a class="el" href="#gameplay"><i>28</i><b>Gp</b><span>Gameplay helpers</span><small>Pause, fades, events, states</small></a>
+    <a class="el" href="#translate"><i>29</i><b>Tr</b><span>Languages</span><small>Text in other languages</small></a>
+    <a class="el plan" href="roadmap.html"><i>30</i><b>Rm</b><span>Roadmap</span><small>What comes next</small></a>
   </div>
 </section>
 <section class="page narrow" id="overview-section">
@@ -164,7 +171,7 @@
 </tr>
 <tr>
 <td><a href="#ui">UI</a></td>
-<td>Clay layout rendered with a font atlas; game UI lives in the project's <code>ui/</code> folder</td>
+<td>Ready-made <a href="#widgets">controls</a> (buttons, sliders, ticks, choices, text boxes, bars, dialogs, tooltips, messages, lists, tabs, tables and menu screens) over Clay layouts rendered with a font atlas; game UI lives in the project's <code>ui/</code> folder</td>
 </tr>
 <tr>
 <td><a href="#input">Input</a></td>
@@ -176,11 +183,11 @@
 </tr>
 <tr>
 <td><a href="#audio">Audio</a></td>
-<td>miniaudio engine, file playback (WAV, MP3, FLAC, OGG), generated tones, master volume</td>
+<td>miniaudio engine, file playback (WAV, MP3, FLAC, OGG), generated tones, sounds with a place, fades, music that crossfades, and volume groups (effects, music, voice, menus)</td>
 </tr>
 <tr>
 <td><a href="#scenes">Assets and levels</a></td>
-<td>Levels drawn with text in C (or scene files), spawners, level switching, cached loading, and files that reload while the game runs</td>
+<td>Levels drawn with text in C, scene files, or maps from <a href="#mapfiles">Tiled and LDtk</a>; spawners, level switching, cached loading, and files that reload while the game runs</td>
 </tr>
 <tr>
 <td><a href="#saves">Saves</a></td>
@@ -192,7 +199,7 @@
 </tr>
 <tr>
 <td><a href="#world">World</a></td>
-<td>Tilemap with heights, seeded terrain, caves, rooms, rivers and biomes, tile collision, raycasts and line of sight, pathfinding with smoothing and a queue, fixed timestep</td>
+<td>Tilemap with heights, <a href="#tiletools">tile tools and autotiling</a>, seeded terrain, caves, rooms, rivers and biomes, tile collision, raycasts and line of sight, pathfinding with smoothing and a queue, fixed timestep</td>
 </tr>
 <tr>
 <td><a href="#physics">Physics</a></td>
@@ -200,16 +207,24 @@
 </tr>
 <tr>
 <td><a href="#gravity">Gravity modes</a></td>
-<td>2.5D bodies (jumping, ledges, ladders, lifts and ferries) and 2D platformer bodies (one-way and moving platforms, slopes, ladders, coyote time) on a tilemap, and 2D shapes for touching things</td>
+<td>2.5D bodies (jumping, ledges, ladders, lifts and ferries) and 2D platformer bodies (one-way and moving platforms, slopes, ladders, coyote time) on a tilemap, 2D shapes for touching things, and <a href="#movers">movers</a>: bullets, bouncing balls, top-down walkers, trigger areas</td>
+</tr>
+<tr>
+<td><a href="#story">Stories and stats</a></td>
+<td>Choice stories written in text files, character numbers with gear bonuses, levels from experience, and checks with odds</td>
+</tr>
+<tr>
+<td><a href="#gameplay">Gameplay helpers</a></td>
+<td>Pause, slow motion, hit stop, screen fades, events, state machines, a grid for finding what is near, and <a href="#translate">languages</a></td>
 </tr>
 <tr>
 <td><a href="#math">Math</a></td>
-<td>Header-only Vec2/3/4, Quat, Mat4</td>
+<td>Vectors, angles, rectangles, shapes, 2D transforms, Quat, Mat4, seeded random numbers and noise, easing, tweens, timers, springs and shake</td>
 </tr>
 </tbody>
 </table></div>
 <h2 id="overview-what-does-not-exist-yet">What does not exist yet</h2>
-<p>Reading maps made in Tiled or LDtk, and your own shaders for the whole screen. See the <a href="roadmap.html">roadmap</a>.</p>
+<p>Your own shaders for the whole screen, and Tiled's XML maps (<code>.tmx</code>). See the <a href="roadmap.html">roadmap</a>.</p>
 <h2 id="overview-where-to-start">Where to start</h2>
 <ol>
 <li><a href="learn-c.html">Learn C</a>: never programmed before? Fourteen short lessons that run in your terminal, using the engine's own code as examples.</li>
@@ -310,7 +325,8 @@ make demo              # run the feature demo (terrain, pathfinding, ECS, UI, so
 make tutorial          # run the tutorial game (Coin Quest: a 2.5D island and a 2D tower)
 make test              # unit tests
 make doctor            # check that everything needed is installed
-make release           # optimized engine build
+make debug             # engine without optimization, for stepping through in a debugger
+make release           # engine fully optimized, without debug information
 make version V=0.4.0   # change the engine's version; merging that into main releases it
 make lib               # only libopxium.a and the shaders
 make clean
@@ -319,6 +335,7 @@ make help              # list everything
 </code></pre>
 <p><code>make project</code> takes the name as a plain argument. If the name matches a make target (for example <code>test</code>), write <code>make project NAME=test</code> instead. <code>make project NAME=my-game DIR=~/games</code> puts the project in another folder.</p>
 <p>The engine finds its shaders and default font through the directory it was built in; set <code>OPXIUM_ROOT</code> if you move the engine.</p>
+<p>Builds use every core of the machine and are optimized with debug information (<code>-O2 -g</code>), so a game runs at full speed and can still be stepped through. Change it for one build with <code>make run OPTIMIZE=-O0</code>; a change of flags rebuilds what it must by itself.</p>
 <div class="callout important">
 <p>A game folder missing any standard folder is rejected at startup with a message listing what is missing. If the UI shaders or default font cannot be found, the engine still starts but prints <code>UI disabled</code> and shows only the clear color.</p>
 </div>
@@ -406,6 +423,8 @@ int main(void) {
 <li><strong>A key does nothing:</strong> look for <code>No action called '...' in input/controls.json</code> in the terminal. The name in your code and the one in the file must match exactly.</li>
 <li><strong><code>VK_ERROR_INCOMPATIBLE_DRIVER</code> (-9)</strong> on macOS: MoltenVK could not reach Metal. This happens inside restricted sandboxes; run from a normal terminal.</li>
 <li><strong><code>glslc: No such file or directory</code></strong>: install <code>shaderc</code>.</li>
+<li><strong>The wrong graphics card is used</strong>: the engine picks a separate graphics card, then a built-in one, then one drawn by the processor. The terminal says which (<code>Drawing with built-in GPU: ...</code>). Set <code>OPXIUM_GPU=integrated</code>, <code>discrete</code>, <code>cpu</code> or part of the card's name to choose.</li>
+<li><strong>No graphics card that can do Vulkan</strong>: on Linux, <code>mesa-vulkan-drivers</code> gives one that runs on the processor (llvmpipe). It is slow but works, which is enough for testing and for servers.</li>
 <li><strong><code>Validation layers requested but not available</code></strong>: harmless; install the Vulkan validation layers to silence it.</li>
 </ul>
 </section>
@@ -486,7 +505,7 @@ int main(void) {
 <h2 id="how-it-works-what-happens-every-frame">What happens every frame</h2>
 <pre><code>poll window events
 update input actions          so opx_action_pressed(...) is current
-your update callback          once per frame, dt = real frame time
+your update callback          once per frame, dt = game time (0 while paused)
 update-phase ECS systems      once per frame
 repeat 0 to 5 times, at a constant step (default 1/60 s):
     your fixed-update callback
@@ -500,7 +519,7 @@ draw:
 </code></pre>
 <p>Two clocks, on purpose:</p>
 <ul>
-<li><strong>Update</strong> runs once per rendered frame and gets the real elapsed time. Use it for input handling, menus and animation.</li>
+<li><strong>Update</strong> runs once per rendered frame and gets the elapsed game time (<code>engine-&gt;realDeltaTime</code> is the real time, which goes on during a pause). Use it for input handling, menus and animation.</li>
 <li><strong>Fixed update</strong> runs at a constant step no matter the frame rate. Use it for movement, AI and anything where speed must not change with FPS.</li>
 </ul>
 <h2 id="how-it-works-where-your-code-goes">Where your code goes</h2>
@@ -568,7 +587,9 @@ draw:
 <p><strong>World data.</strong> <code>OPXTilemap</code> is a grid of tiles with an id, a height and flags. <code>opx_terrain_generate</code> fills one from a seed. <code>opx_tilemap_move_box</code> moves a character through it with collision, <code>opx_path_find</code> finds a route across it, and <code>opx_tilemap_raycast</code> checks what a straight line hits. There are generators for caves, rooms, rivers and biomes too. They are plain functions that take your map, so they work anywhere in your code.</p>
 <p><strong>ECS.</strong> Instead of one big struct, you can describe things as entities with components (<code>Position</code>, <code>Velocity</code>) and register a system that runs on every entity having certain components. The engine calls registered systems for you, in the update or fixed phase. Use it when you have many similar things (enemies, pickups). A single player is fine as plain data.</p>
 <p><strong>Drawing.</strong> Two layers. <em>Sprites</em> (pictures, tiles, coloured rectangles in the world) are queued from your draw callback with <code>opx_sprite_draw(&amp;engine-&gt;sprites, ...)</code> and sorted by layer and depth, so the order you queue them in does not matter much. The <em>UI</em> (Clay panels and text) is declared in your UI callback and is always drawn on top of the sprites. A scene's tilemap is drawn for you before your draw callback. See <a href="#sprites">Sprites and camera</a>.</p>
-<p><strong>Audio.</strong> <code>opx_sound_load</code> (a file in <code>audio/</code>) or <code>opx_sound_create_tone</code> (generated) gives you a handle. <code>opx_sound_play(engine-&gt;audio, handle)</code> plays it.</p>
+<p><strong>Audio.</strong> <code>opx_sound_load</code> (a file in <code>audio/</code>) or <code>opx_sound_create_tone</code> (generated) gives you a handle. <code>opx_sound_play(engine-&gt;audio, handle)</code> plays it, and <code>opx_music_play(engine, "music/forest.ogg", 1.5f)</code> crossfades music. Volume groups (effects, music, voice, menus) give an options screen its sliders.</p>
+<p><strong>Stories and stats.</strong> A story file in <code>assets/story/</code> holds passages, choices and the numbers they change; <code>opx_ui_story</code> shows one with its choices as buttons. <code>OPXStats</code> keeps a character's numbers with bonuses from gear, and <code>opx_check</code> rolls a skill against a difficulty. See <a href="#story">Stories and stats</a>.</p>
+<p><strong>Gameplay helpers.</strong> Pause, slow motion, hit stop and screen fades are one call each, <code>engine-&gt;events</code> lets parts of a game tell each other what happened, <code>OPXStateMachine</code> runs enemies and menus, and <code>OPXGrid</code> finds what is near. See <a href="#gameplay">Gameplay helpers</a>.</p>
 <p><strong>Saves.</strong> <code>opx_save_write</code> and <code>opx_save_load</code> keep named values in <code>saves/</code>. See <a href="#saves">Saves</a>.</p>
 <p><strong>Project files.</strong> Use <code>opx_project_resolve(&amp;engine-&gt;project, OPX_DIR_AUDIO, "sfx/jump.wav", path, size)</code> to turn a name into a real path, rather than building paths by hand.</p>
 <h2 id="how-it-works-a-complete-small-game">A complete small game</h2>
@@ -716,6 +737,8 @@ int main(void) {
 <li>Use real art: put an Aseprite file, a GIF or a PNG in <code>assets/sprites/</code> and swap <code>opx_assets_pixels</code> for <a href="#art"><code>opx_assets_art</code></a>.</li>
 <li>Draw the level yourself instead of generating it: give it <code>.rows</code> and a <code>.legend</code>. See <a href="#levels">Levels in C</a>.</li>
 <li>Make it a platformer: slopes, ladders and moving platforms are in <a href="#gravity">Gravity modes</a>, and <code>make features</code> shows them.</li>
+<li>Add a pause menu with <a href="#widgets-menus">menu screens</a> that open over each other; <code>opx_pause(engine, true)</code> stops the game under it.</li>
+<li>Tell a story with choices: write it in a text file and show it with <code>opx_ui_story</code>. See <a href="#story">Stories and stats</a>.</li>
 <li>Change the terrain: edit the <code>OPXTerrainParams</code> (seed, water level, height). See <a href="#world">World</a>.</li>
 <li>Read the demo: <code>make demo</code> runs it, and its source in <code>examples/demo</code> shows the world, pathfinding and ECS together. <code>make tutorial</code> runs Coin Quest, which shows sprites, levels and gravity.</li>
 </ul>
@@ -872,6 +895,21 @@ draw_frame:
 <div class="callout note">
 <p>Simulation runs on a fixed timestep (<code>config.fixedTimestep</code>, default <code>1/60</code>): an accumulator turns the real frame time into 0 to 5 whole steps per frame, so game speed does not depend on frame rate. See <a href="#world-fixed-timestep">World</a>.</p>
 </div>
+<h2 id="architecture-speed">Speed and big games</h2>
+<p>Each frame, <code>engine-&gt;stats</code> says how long the last one took and where the time went, in milliseconds: <code>update</code>, <code>fixed</code> (all fixed steps and physics), <code>draw</code>, <code>ui</code>, <code>record</code> (sorting and handing sprites to the GPU), <code>busy</code> (those added up) and <code>frame</code> (with waiting for the screen, so about 16.7 at 60 frames a second). It also counts the sprites drawn, those left out because they were off the screen, and the draw calls. Show them in your UI while you work:</p>
+<pre><code class="language-c">opx_ui_small("%.2f ms busy, %u sprites, %u draw calls", engine-&gt;stats.busy, engine-&gt;stats.sprites, engine-&gt;stats.drawCalls);
+</code></pre>
+<ul>
+<li>There is no limit on the sprites of a frame. One off the screen is dropped the moment it is queued, so draw everything and let the engine leave out what cannot be seen.</li>
+<li>Sprites that share a texture and shader are drawn in one batch. Fewer pictures (tiles and characters on one sheet) means fewer draw calls.</li>
+<li>A game run with <code>make run</code>, and the engine under it, are optimized and keep their debug information (<code>-O2 -g</code>), so what you measure is close to what players get. <code>make debug</code> builds the engine without optimization for a debugger, and that runs several times slower.</li>
+<li><code>make bench</code> runs a stress test, optimized: a 1024 × 1024 2.5D map with 100 000 moving things. <code>BENCH_SPRITES</code> and <code>BENCH_ZOOM</code> change it, and <code>OPXIUM_BENCH_FRAMES=600</code> stops it after that many frames with the averages. Run it before and after a change to the engine.</li>
+</ul>
+<ul>
+<li>Small pictures (up to 512 × 512) are put together on shared 2048 × 2048 pages, so sprites from different files are still drawn in one batch. <code>engine-&gt;stats.atlasPages</code> says how many pages there are. <code>OPXIUM_ATLAS=0</code> turns it off.</li>
+<li>The ground and wall layers of a map are sent to the GPU once, in pieces of 32 × 32 tiles, and only sent again when a tile in the piece changes. Drawing a whole zoomed-out map then costs a few draw calls, and animated tiles move on the GPU. <code>engine-&gt;stats.tiles</code> counts the tiles drawn that way; <code>OPXIUM_GPU_TILES=0</code> draws them as sprites instead. Isometric maps, and the object layers, are drawn as sprites.</li>
+</ul>
+<p>What is still to come for large games, such as worker threads, is on the <a href="roadmap.html">roadmap</a>.</p>
 <h2 id="architecture-coordinates-and-hidpi">Coordinates and HiDPI</h2>
 <p>UI layout uses logical window units (what GLFW reports for the window and cursor). The swapchain is in physical pixels, which is larger on Retina displays. The UI vertex shader converts logical units to clip space with a push constant, so layout and mouse input stay in the same space regardless of DPI.</p>
 <h2 id="architecture-resize">Resizing the window</h2>
@@ -1200,6 +1238,21 @@ OPXSoundHandle   song = opx_assets_music(engine, &quot;music/theme.ogg&quot;);  
 </table></div>
 <p>A bad file prints what is wrong and the scene does not load. A spawner reads the <code>props</code> with <code>opx_entity_prop_number(ctx-&gt;entity, "value", 1)</code> and <code>opx_entity_prop_string</code>; <code>"value"</code> is also in <code>ctx-&gt;entity-&gt;value</code>.</p>
 </section>
+<section class="page narrow" id="mapfiles-section">
+<h1 id="mapfiles">Maps from Tiled and LDtk</h1>
+<p>Draw a level in <a href="https://www.mapeditor.org">Tiled</a> or <a href="https://ldtk.io">LDtk</a>, the two popular free map editors, and save it in <code>scenes/</code>. Put its tileset picture anywhere under <code>assets/</code>. Then it is a level like any other:</p>
+<pre><code class="language-c">opx_scene_change(engine, "forest");          // scenes/forest.tmj (or forest.json, or forest.ldtk)
+opx_scene_change(engine, "world:Level_2");   // one level of scenes/world.ldtk
+</code></pre>
+<p>Objects (Tiled) and entities (LDtk) go to your <a href="#scenes">spawners</a> by their type, with their custom properties in <code>props</code>, and their name, width and height. Saving the map in the editor reloads it in the running game.</p>
+<h2 id="mapfiles-tiles">Saying what a tile is</h2>
+<ul>
+<li><strong>Tiled</strong>: a custom property on a tile of the tileset, or on a whole layer: a bool named <code>blocked</code>, <code>oneway</code>, <code>hazard</code> or <code>ladder</code> (also <code>solid</code>, <code>wall</code>, <code>platform</code>, <code>spikes</code>, <code>climb</code> ...), an int <code>height</code>, a string <code>slope</code>, or a class with one of those names. A layer called <code>collision</code> is not drawn, and what is painted on it is solid. Animated tiles play.</li>
+<li><strong>LDtk</strong>: IntGrid values named like those (<code>wall</code>, <code>ladder</code> ...), or enum tags on tiles. An IntGrid layer called <code>collision</code> makes every value solid.</li>
+</ul>
+<p>Custom properties of the map (Tiled) or level fields (LDtk) set <code>mode</code> (<code>sideview2d</code> or <code>topdown25d</code>), <code>zoom</code>, <code>heightScale</code> and <code>music</code>. The bottom tile layer is the scene's map; the others are drawn over it in <code>scene.layers</code>.</p>
+<p>Not read: Tiled's XML files (<code>.tmx</code>; save as JSON), infinite maps, compressed layers (use CSV or uncompressed Base64), more than one tileset picture in a map, flipped tiles, and isometric or hexagonal maps. The parsers need no GPU: <code>opx_tiled_parse</code> and <code>opx_ldtk_parse</code> in <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/mapfile.h">mapfile.h</a>.</p>
+</section>
 <section class="page narrow" id="art-section">
 <h1 id="art">Art and animation</h1>
 <p>Put your art in <code>assets/sprites/</code>, the way your drawing program saves it. The engine reads the frames, how long each one is shown, and the named animations, called <strong>clips</strong>. Headers: <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/art.h">art.h</a> and <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/assets.h">assets.h</a>.</p>
@@ -1445,6 +1498,20 @@ opx_camera_clamp(&amp;engine-&gt;camera, vec2(0, 0), mapSizeInWorldUnits);    //
 <p>The engine draws the current level's tilemap before your draw callback. To draw a map yourself, call <code>opx_tilemap_draw(&amp;engine-&gt;sprites, &amp;map, &amp;tileset, &amp;engine-&gt;camera, NULL)</code>. A tile's <code>id</code> is its frame number in the tileset sheet; <code>OPX_TILE_NONE</code> draws nothing. In <code>TOPDOWN_25D</code> raised tiles are lifted and the cliff face under them is drawn with darker copies of the tile, and higher ground is shaded slightly lighter. Pass an <code>OPXTileDrawOptions</code> (<code>opx_tile_draw_options()</code> gives the defaults) to change shades or draw on the objects layer so tall tiles can hide things behind them.</p>
 <h2 id="sprites-screenshots">Screenshots</h2>
 <p>Set <code>OPXIUM_SCREENSHOT=out.png</code> and the engine saves frame 30 (change it with <code>OPXIUM_SCREENSHOT_FRAME</code>) and quits. It is how the images on this site were made, and a quick way to check that a game still starts.</p>
+<h2 id="sprites-shortcuts">The mouse, the camera and quick drawing</h2>
+<p><a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/shortcuts.h">shortcuts.h</a> does the common things in one line, using the engine's camera and current scene:</p>
+<pre><code class="language-c">Vec2 aim = opx_mouse_world(engine);                 // the mouse, in world units
+OPXTileCoord t = opx_mouse_tile(engine);            // the tile of the scene under it
+opx_camera_track(engine, hero.position, dt);        // follow smoothly, never past the map's edge
+opx_camera_track_in(engine, hero.position, opx_tilemap_bounds(&amp;myMap), dt);   // a map you made
+opx_camera_shake(engine, 0.6f);                     // 0.3 a hit, 1 an explosion; dies away by itself
+
+opx_draw_art_frame(engine, coinArt, 2, feet, false);                       // one frame, standing at feet
+opx_draw_box(engine, opx_rect(x, y, 16, 16), 0xFFD166, 0.5f, OPX_LAYER_OBJECTS);   // colours are 0xRRGGBB
+opx_draw_outline(engine, hitBox, 0xFF0000, 1, OPX_LAYER_OVERLAY);          // for seeing hit boxes
+opx_draw_line(engine, from, to, 0xFFFFFF, 1, OPX_LAYER_OVERLAY);
+</code></pre>
+<p>A sheet with a border around the frames is read with <code>opx_sheet_make_margin(w, h, frameW, frameH, spacing, margin)</code>.</p>
 </section>
 <section class="page narrow" id="ui-section">
 <h1 id="ui">UI</h1>
@@ -1455,7 +1522,7 @@ opx_camera_clamp(&amp;engine-&gt;camera, vec2(0, 0), mapSizeInWorldUnits);    //
 <li><code>vendor/clay.h</code>: Clay. <code>CLAY_IMPLEMENTATION</code> is defined in exactly one engine file, <code>src/ui/clay_ui.c</code>. Game code just <code>#include &lt;clay.h&gt;</code>.</li>
 <li><code>src/ui/clay_ui.c</code> and <code>include/opxium/clay_ui.h</code>: engine plumbing (memory, text measurement, drawing).</li>
 <li><code>&lt;project&gt;/ui/*.c</code>: your layouts. See <code>examples/demo/ui/hud.c</code>.</li>
-<li><code>src/ui/ui.c</code>: an older custom immediate-mode UI. It is compiled but no longer used by the engine.</li>
+<li><code>src/ui/widgets.c</code> and <code>include/opxium/widgets.h</code>: <a href="#widgets">ready-made controls</a> built on Clay. Most games need only these.</li>
 </ul>
 <h2 id="ui-per-frame-flow">Per-frame flow</h2>
 <p>Hand your UI function to the engine as <code>.ui</code> of <a href="#getting-started-what-a-games-mainc-looks-like"><code>opx_game_run</code></a>.</p>
@@ -1465,7 +1532,7 @@ opx_camera_clamp(&amp;engine-&gt;camera, vec2(0, 0), mapSizeInWorldUnits);    //
 <li>Calls <code>hud_draw(engine, input, dt, userData)</code>. Declare elements with <code>CLAY(...)</code> and <code>CLAY_TEXT(...)</code> here.</li>
 <li>Calls <code>Clay_EndLayout</code> and draws the returned commands: boxes, borders, text, pictures and clipping. Custom elements are ignored.</li>
 </ol>
-<p>Inside the callback, handle interaction using <strong>last frame's layout</strong> (<code>Clay_PointerOver</code>, <code>Clay_GetElementData</code>) before declaring elements. <code>input-&gt;mouseClicked</code> is true on the frame the left button goes down.</p>
+<p>Inside the callback, handle interaction using <strong>last frame's layout</strong> (<code>Clay_PointerOver</code>, <code>Clay_GetElementData</code>) before declaring elements. <code>input-&gt;mouseClicked</code> is true on the frame the left button goes down. You can mix your own <code>CLAY(...)</code> elements with the <a href="#widgets">ready-made controls</a> in the same function.</p>
 <h2 id="ui-text-measurement">Text measurement</h2>
 <p>Clay needs text sizes before drawing. <code>measure_text</code> in <code>clay_ui.c</code> asks the same fonts the renderer draws with, so measured and drawn widths agree. Line height is <code>fontSize * 1.25</code>.</p>
 <h2 id="ui-writing-a-layout">Writing a layout</h2>
@@ -1525,6 +1592,94 @@ CLAY_TEXT(CLAY_STRING(&quot;Yadew&quot;), CLAY_TEXT_CONFIG({.fontId = title, .fo
 <h2 id="ui-demo-panel">Demo panel</h2>
 <p><code>examples/demo/ui/hud.c</code> shows the title, FPS, a <strong>Play Sound</strong> button and a <strong>Volume</strong> slider. It exists to prove the pipeline end to end.</p>
 </section>
+<section class="page narrow" id="widgets-section">
+<h1 id="widgets">Ready-made controls</h1>
+<p><a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/widgets.h">widgets.h</a> gives a clean, crisp UI one line at a time. Call them from your UI function. Each control returns true when it is used, so there is nothing to wire up:</p>
+<pre><code class="language-c">void hud_draw(OpxiumEngine* engine, const OPXUIInput* input, float dt, void* userData) {
+    Game* g = userData;
+    OPX_UI_SCREEN(OPX_UI_TOP_LEFT) {                       // a corner of the screen
+        opx_ui_meter("Health", g-&gt;health, 100, OPX_UI_HEX(0xE5484D));
+        opx_ui_text("Coins: %d", g-&gt;coins);                // printf, and the text is copied
+    }
+    if (g-&gt;paused) OPX_UI_DIALOG("Paused") {               // dims the game, takes the mouse and keys
+        opx_ui_slider("Music", &amp;g-&gt;music, 0, 1);
+        opx_ui_checkbox("Screen shake", &amp;g-&gt;shake);
+        OPX_UI_ROW() {
+            if (opx_ui_button_styled("Resume", OPX_UI_PRIMARY)) g-&gt;paused = false;
+            if (opx_ui_button_styled("Quit", OPX_UI_DANGER))    opxium_engine_request_quit(engine);
+        }
+    }
+}
+</code></pre>
+<h2 id="widgets-blocks">Where things go</h2>
+<ul>
+<li><code>OPX_UI_SCREEN(anchor)</code>: a column at one of nine places on the screen (<code>OPX_UI_TOP_LEFT</code> ... <code>OPX_UI_BOTTOM_RIGHT</code>, <code>OPX_UI_CENTER</code>). <code>OPX_UI_SCREEN_PANEL</code> is the same on a panel.</li>
+<li><code>OPX_UI_PANEL()</code>, <code>OPX_UI_ROW()</code>, <code>OPX_UI_COLUMN()</code>: a panel, side by side, one under another.</li>
+<li><code>OPX_UI_DIALOG(title)</code>: in the middle, over a dimmed game. Nothing behind it can be clicked.</li>
+<li><code>OPX_UI_SCROLL(height)</code>: a list that scrolls with the wheel.</li>
+</ul>
+<p>In a column, controls are as wide as the widest of them so their edges line up. <code>opx_ui_width(px)</code> sets the width of the next control, <code>opx_ui_width(OPX_UI_FILL)</code> fills the space, <code>opx_ui_grow()</code> pushes what follows to the far side of a row.</p>
+<h2 id="widgets-list">The controls</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Control</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>opx_ui_button</code>, <code>_button_styled</code>, <code>_icon_button</code></td><td>Clicked when the button is let go over it. Styles: <code>OPX_UI_NORMAL</code>, <code>PRIMARY</code>, <code>DANGER</code>, <code>GHOST</code>.</td></tr>
+<tr><td><code>opx_ui_checkbox</code>, <code>_toggle</code>, <code>_radio</code></td><td>A tick, a switch, one of several (<code>&amp;value, option</code>).</td></tr>
+<tr><td><code>opx_ui_slider</code>, <code>_slider_int</code></td><td>Drag, or left and right. 0 to 1 shows a percentage.</td></tr>
+<tr><td><code>opx_ui_choice</code></td><td>One of a list of words, with arrows either side.</td></tr>
+<tr><td><code>opx_ui_text_field</code></td><td>Typing into an <code>OPXTextField</code>; true when Enter is pressed.</td></tr>
+<tr><td><code>opx_ui_text</code>, <code>_title</code>, <code>_small</code>, <code>_text_colored</code></td><td>Words, in printf style.</td></tr>
+<tr><td><code>opx_ui_progress</code>, <code>_meter</code></td><td>A bar; a bar with a name and numbers on it.</td></tr>
+<tr><td><code>opx_ui_image</code>, <code>_art_image</code></td><td>A picture, or what an animation shows now.</td></tr>
+<tr><td><code>opx_ui_separator</code>, <code>_space</code>, <code>_grow</code></td><td>A line, a gap, a gap that fills.</td></tr>
+<tr><td><code>opx_ui_tooltip</code></td><td>Words by the mouse while it is over the control made just before.</td></tr>
+<tr><td><code>opx_ui_toast</code></td><td>A message at the bottom that goes away by itself. Call it from anywhere.</td></tr>
+</tbody>
+</table></div>
+<p>Two controls with the same words need different ids: <code>"Play##level1"</code> shows "Play"; what follows <code>##</code> is not shown.</p>
+<h2 id="widgets-more">Lists, tabs and tables</h2>
+<pre><code class="language-c">static const char* const ITEMS[] = {"Sword", "Bow", "Staff"};
+opx_ui_list(&amp;g-&gt;weapon, ITEMS, 3);                 // one of them is picked; true when it changes
+opx_ui_tabs(&amp;g-&gt;tab, TABS, 3);                     // a strip of tabs; draw the one picked under it
+
+static const char* const HEADS[] = {"Name", "Level", "Gold"};
+static const float WIDTHS[] = {0, 60, 60};          // 0 fills what is left
+opx_ui_table_begin(HEADS, WIDTHS, 3);
+for (int i = 0; i &lt; count; i++) {
+    if (opx_ui_table_row(i == g-&gt;picked)) g-&gt;picked = i;   // a row is clicked
+    opx_ui_table_cell("%s", people[i].name);
+    opx_ui_table_cell("%d", people[i].level);
+    opx_ui_table_cell("%d", people[i].gold);
+}
+opx_ui_table_end();
+
+opx_ui_enabled(g-&gt;gold &gt;= 10);                     // the controls after it are faded and do nothing
+if (opx_ui_button("Buy")) buy();
+opx_ui_enabled(true);
+</code></pre>
+<h2 id="widgets-menus">Menu screens</h2>
+<p>An <code>OPXMenu</code> remembers which screens are open, one over another. Back (Escape, or B on a gamepad) and the button in the corner go to the one before:</p>
+<pre><code class="language-c">enum { MAIN, OPTIONS, CONTROLS };
+if (opx_action_pressed(&amp;engine-&gt;input, "pause")) opx_menu_open(&amp;g-&gt;menu, MAIN);
+
+if (opx_ui_menu_begin(&amp;g-&gt;menu, MAIN, "Paused")) {
+    if (opx_ui_button("Options")) opx_menu_open(&amp;g-&gt;menu, OPTIONS);
+    if (opx_ui_button("Resume"))  opx_menu_close(&amp;g-&gt;menu);
+    opx_ui_end();
+}
+if (opx_ui_menu_begin(&amp;g-&gt;menu, OPTIONS, "Options")) {
+    if (opx_ui_button("Controls")) opx_menu_open(&amp;g-&gt;menu, CONTROLS);
+    opx_ui_end();
+}
+</code></pre>
+<p>Also <code>opx_menu_replace</code> (in place of the one on top), <code>opx_menu_back</code>, <code>opx_menu_screen</code> and <code>opx_menu_is_open</code>, for example to pause the game while a menu is open.</p>
+<h2 id="widgets-keys">Keys and gamepad</h2>
+<p>In a dialog, the arrow keys move a highlight from control to control, Enter presses it, left and right change sliders, switches and choices. The gamepad's d-pad and A do the same. Outside dialogs this is off, so the keys that move your hero do not press HUD buttons; for a title screen, turn it on with <code>opx_ui_keys(true)</code>.</p>
+<p><code>opx_ui_wants_mouse()</code> is true while the mouse is over a panel or control: check it before a click shoots in the game.</p>
+<h2 id="widgets-theme">Look</h2>
+<p><code>opx_ui_theme()</code> is the theme in use; change its fields, or replace it: <code>*opx_ui_theme() = opx_ui_theme_light();</code>. It has the colours (<code>accent</code>, <code>panel</code>, <code>danger</code>, ...), the fonts, text sizes, corner radius, padding, gaps and control sizes. <code>OPX_UI_HEX(0x5EC8F2)</code>, <code>opx_ui_mix</code> and <code>opx_ui_fade</code> make colours.</p>
+<p><code>make features</code> shows every control on its page <em>Widgets</em>; the code is <a href="https://github.com/gbudjeakp/Opxium/blob/main/examples/features/ui/widgets_page.c">widgets_page.c</a>. Its page <em>Story</em> has tabs, tables and menu screens (<a href="https://github.com/gbudjeakp/Opxium/blob/main/examples/features/ui/story_page.c">story_page.c</a>).</p>
+</section>
 <section class="page narrow" id="audio-section">
 <h1 id="audio">Audio</h1>
 <p>Audio uses <a href="https://miniaud.io">miniaudio</a> (<code>vendor/miniaudio.h</code>, implemented once in <code>src/audio/audio.c</code>). The API is in <a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/audio.h">audio.h</a>.</p>
@@ -1574,6 +1729,18 @@ opx_audio_set_listener(engine-&gt;audio, ears);
 </code></pre>
 <h2 id="audio-scale">Many sounds at once</h2>
 <p>Play a sound for every one of a thousand enemies if you like. One that is too far away to hear costs nothing, and of the rest the 64 loudest are heard (<code>OPX_MAX_VOICES</code>). <code>opx_audio_loudness(audio, position)</code> tells you how loud something would be, for example to skip other work for things nobody notices.</p>
+<h2 id="audio-groups">Music, fades and volume groups</h2>
+<pre><code class="language-c">opx_music_play(engine, "music/forest.ogg", 1.5f);   // streams, loops, and crossfades from the music before
+opx_music_stop(engine, 2.0f);
+
+opx_sound_play_faded(engine-&gt;audio, wind, 3.0f);    // comes up from silence
+opx_sound_fade(engine-&gt;audio, wind, 0.3f, 1.0f);    // to a volume, over a second
+opx_sound_stop_faded(engine-&gt;audio, wind, 0.5f);    // down, then stopped
+
+opx_sound_set_group(engine-&gt;audio, click, OPX_AUDIO_UI);
+opx_audio_set_group_volume(engine-&gt;audio, OPX_AUDIO_MUSIC, settings.music);   // for an options screen
+</code></pre>
+<p>Every sound is in one of four groups: <code>OPX_AUDIO_EFFECTS</code> (where sounds start), <code>OPX_AUDIO_MUSIC</code> (where music started with <code>opx_music_play</code> or loaded with <code>opx_assets_music</code> goes), <code>OPX_AUDIO_VOICE</code> and <code>OPX_AUDIO_UI</code>. What is heard is a sound's own volume times its group's, times the master volume. The engine moves fades on every frame; with audio of your own and no engine, call <code>opx_audio_update(audio, dt)</code>.</p>
 <p><code>opx_audio_init_silent</code> starts audio without a sound card, and <code>opx_audio_render</code> gives you the samples. The engine's own tests use it to check what is really heard.</p>
 </section>
 <section class="page narrow" id="saves-section">
@@ -1800,6 +1967,26 @@ if (status == OPX_PATH_FOUND) { /* follow path[0..count) */ }
 <p>It runs zero or more times per frame with a constant <code>dt</code> (<code>config.fixedTimestep</code>, default <code>1/60</code>), right before the physics step, which now uses the same step. If a frame takes so long that more than 5 steps are owed, the backlog is dropped rather than letting the game spiral. The per-frame update callback still runs once per frame with the real frame time.</p>
 <h2 id="world-demo">Demo</h2>
 <p><code>examples/demo</code> generates an island, draws it as a minimap, and walks a marker to wherever you click using <code>opx_path_find</code> and a fixed-update callback. Press <code>R</code> for a new island. <code>make features</code> has a page with caves, rooms and rivers that shows a route before and after smoothing and darkens what the walker cannot see.</p>
+</section>
+<section class="page narrow" id="tiletools-section">
+<h1 id="tiletools">Tile tools</h1>
+<p>Building a map in C is a few calls (<a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/tilemap.h">tilemap.h</a>). <code>opx_tile(id, flags)</code> makes a tile; <code>OPX_TILE_NONE</code> as the id is an empty one.</p>
+<pre><code class="language-c">OPXTilemap map;
+opx_tilemap_create(&amp;map, 64, 26, 16);
+OPXTile ground = opx_tile(GROUND, OPX_TILE_BLOCKED);
+opx_tilemap_fill_rect(&amp;map, 0, 23, 64, 3, ground);       // the floor
+opx_tilemap_outline_rect(&amp;map, 0, 0, 64, 26, ground);    // walls round it
+opx_tilemap_fill_circle(&amp;map, 20, 23, 4, ground);       // a hill
+opx_tilemap_line(&amp;map, 30, 10, 40, 14, ground);         // a ramp of tiles
+opx_tilemap_set(&amp;map, 12, 22, opx_tile(SPIKES, OPX_TILE_HAZARD));
+</code></pre>
+<p>Also: <code>opx_tilemap_fill</code>, <code>flood_fill</code> (like a paint bucket), <code>copy_rect</code> and <code>paste</code> (for rooms you stamp), <code>count</code>, <code>find</code> and <code>find_all</code> (where the doors are), <code>set_flags_for</code> (every tile with this id is solid), and <code>opx_tilemap_bounds</code>, <code>tile_rect</code>, <code>at_world</code> and <code>snap</code> for going between tiles and the world.</p>
+<h2 id="tiletools-autotile">Autotiling</h2>
+<p>Paint with one tile that stands for a terrain, and autotiling picks the right piece (edge, corner, middle) from its neighbours:</p>
+<pre><code class="language-c">OPXAutotile rule = opx_autotile_3x3(GROUND, 0, 4);   // terrain id, first tile of a 3x3 block, columns in the sheet
+opx_tilemap_autotile(&amp;map, &amp;rule);
+</code></pre>
+<p>For other layouts fill <code>rule.tiles[16]</code> yourself: the index is which neighbours are the same terrain, <code>OPX_AUTO_UP | OPX_AUTO_RIGHT | OPX_AUTO_DOWN | OPX_AUTO_LEFT</code>. <code>edgesMatch</code> says if the border of the map counts as the same terrain.</p>
 </section>
 <section class="page narrow" id="ecs-section">
 <h1 id="ecs">Entity Component System</h1>
@@ -2116,41 +2303,213 @@ if (opx_shapes_contact(crate, cratePos, heroShape, hero.position, &amp;c))
 <h2 id="gravity-limits">Not included</h2>
 <p>Slopes come in two steepnesses, 45 degrees and half that, and only in side view. Characters do not push each other or objects by themselves: use <a href="#gravity-shapes">2D shapes</a> for that, or the <a href="#physics">physics world</a> for crates that tumble and stack.</p>
 </section>
+<section class="page narrow" id="movers-section">
+<h1 id="movers">Movers</h1>
+<p>Things that move on the tilemap with no physics world to set up (<a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/movers.h">movers.h</a>). Step them in your fixed update.</p>
+<pre><code class="language-c">// A bullet that stops at walls, a ball that falls and bounces
+OPXProjectile shot = opx_projectile_bullet(gun, vec2_scale(aim, 400), 2);
+OPXProjectile ball = opx_projectile_ball(hand, vec2(120, -200), 3, 600, 0.6f);   // gravity, bounce
+opx_projectile_step(&amp;map, &amp;ball, dt);     // false once it is gone; ball.hit on the step it touched
+
+// A top-down character: speeds up, slows down, slides along walls
+OPXMover hero = opx_mover_make(start, vec2(5, 5), 80);
+opx_mover_step(&amp;map, &amp;hero, opx_axis2(&amp;engine-&gt;input, "move_x", "move_y"), dt);
+opx_mover_dash(&amp;hero, hero.facing, 300, 0.15f);
+opx_mover_knockback(&amp;hero, vec2(-150, 0));
+
+// A place that notices who comes in and goes out
+OPXArea door = opx_area_rect(opx_rect(96, 64, 16, 32));
+opx_area_update(&amp;door, opx_shape_box(hero.halfExtents), hero.position, dt);
+if (door.entered) open_door();
+</code></pre>
+<p>Projectiles have <code>gravity</code>, <code>bounce</code>, <code>friction</code>, <code>drag</code>, <code>lifetime</code>, <code>maxBounces</code> and <code>dieOnHit</code> to change. <code>opx_push_out</code> and <code>opx_push_apart</code> move overlapping shapes off each other, and <code>opx_separate_all</code> keeps a crowd from standing in one place.</p>
+<p>For platformers, <code>opx_platformer_run</code> runs with acceleration instead of at once, <code>opx_platformer_bounce</code> throws the body up to a height (springs, bounce pads), and <code>opx_platformer_stomps</code> says if it landed on top of an enemy.</p>
+<h2 id="movers-physics">Quick rigid bodies</h2>
+<pre><code class="language-c">uint32_t crate = opx_physics_box2d(&amp;engine-&gt;physics, vec2(2, 5), vec2(1, 1), 1);   // position, size, mass
+opx_physics_add_tilemap(&amp;engine-&gt;physics, &amp;map, 1.0f);   // the solid tiles become walls, 1 metre each
+Vec2 where = opx_physics_to_map(&amp;map, opx_physics_position2d(&amp;engine-&gt;physics, crate), 1.0f);
+</code></pre>
+<p>Also <code>opx_physics_ball2d</code>, <code>opx_physics_capsule2d</code> and <code>opx_physics_angle2d</code>. The page <em>Toolkit</em> of <code>make features</code> uses all of this; the code is <a href="https://github.com/gbudjeakp/Opxium/blob/main/examples/features/scripts/toolkit.c">toolkit.c</a>.</p>
+</section>
 <section class="page narrow" id="math-section">
-<h1 id="math">Math</h1>
-<p><a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/math.h">math.h</a> is header-only with <code>static inline</code> functions.</p>
+<h1 id="math">Maths</h1>
+<p><a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/math.h">math.h</a> is header-only with <code>static inline</code> functions. Angles are in radians.</p>
 <div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Type</th>
-<th>Functions</th>
-</tr>
-</thead>
+<thead><tr><th>Type</th><th>Functions</th></tr></thead>
 <tbody>
-<tr>
-<td><code>Vec2</code></td>
-<td><code>vec2</code>, <code>add</code>, <code>sub</code>, <code>scale</code>, <code>dot</code>, <code>len</code>, <code>norm</code></td>
-</tr>
-<tr>
-<td><code>Vec3</code></td>
-<td><code>vec3</code>, <code>vec3_zero</code>, <code>add</code>, <code>sub</code>, <code>scale</code>, <code>neg</code>, <code>dot</code>, <code>len</code>, <code>norm</code>, <code>cross</code>, <code>lerp</code></td>
-</tr>
-<tr>
-<td><code>Vec4</code></td>
-<td><code>vec4</code>, <code>vec4_from_vec3</code></td>
-</tr>
-<tr>
-<td><code>Quat</code></td>
-<td><code>quat_identity</code>, <code>quat_axis_angle</code>, <code>quat_mul</code>, <code>quat_rotate</code></td>
-</tr>
-<tr>
-<td><code>Mat4</code></td>
-<td><code>mat4_identity</code>, <code>translate</code>, <code>scale</code>, <code>from_quat</code>, <code>mul</code>, <code>perspective</code>, <code>look_at</code></td>
-</tr>
+<tr><td><code>Vec2</code></td><td><code>vec2</code>, <code>add</code>, <code>sub</code>, <code>mul</code>, <code>div</code>, <code>scale</code>, <code>neg</code>, <code>dot</code>, <code>cross</code>, <code>len</code>, <code>len_sq</code>, <code>dist</code>, <code>norm</code>, <code>dir</code> (from one point towards another), <code>lerp</code>, <code>min</code>, <code>max</code>, <code>abs</code>, <code>floor</code>, <code>round</code>, <code>clamp</code>, <code>near</code>, <code>perp</code>, <code>angle</code>, <code>from_angle</code>, <code>rotate</code>, <code>rotate_around</code>, <code>angle_between</code>, <code>reflect</code>, <code>project</code>, <code>with_len</code>, <code>clamp_len</code>, <code>move_towards</code>, <code>damp</code></td></tr>
+<tr><td><code>Vec3</code></td><td><code>vec3</code>, <code>add</code>, <code>sub</code>, <code>mul</code>, <code>scale</code>, <code>neg</code>, <code>dot</code>, <code>cross</code>, <code>len</code>, <code>dist</code>, <code>norm</code>, <code>lerp</code>, <code>min</code>, <code>max</code>, <code>reflect</code>, <code>project</code>, <code>move_towards</code>, <code>vec3_xy</code>, <code>vec3_from_vec2</code></td></tr>
+<tr><td><code>Quat</code>, <code>Mat4</code></td><td><code>quat_axis_angle</code>, <code>mul</code>, <code>rotate</code>, <code>conjugate</code>, <code>norm</code>, <code>slerp</code>; <code>mat4_translate</code>, <code>scale</code>, <code>rotate_z</code>, <code>mul</code>, <code>ortho</code>, <code>perspective</code>, <code>look_at</code>, <code>transform_point</code></td></tr>
+<tr><td>Numbers</td><td><code>opx_clamp</code>, <code>clamp01</code>, <code>lerp</code>, <code>inverse_lerp</code>, <code>remap</code> (a number from one range to another), <code>remap_clamped</code>, <code>wrap</code>, <code>ping_pong</code>, <code>snap</code>, <code>opx_mod</code>, <code>approach</code>, <code>damp</code>, <code>smoothstep</code>, <code>sign</code>, <code>near</code>; angles: <code>opx_angle_wrap</code>, <code>diff</code>, <code>lerp</code>, <code>approach</code></td></tr>
+<tr><td><code>OPXRect</code></td><td><code>opx_rect</code>, <code>rect_centered</code>, <code>rect_corners</code>, <code>center</code>, <code>size</code>, <code>contains</code>, <code>overlaps</code>, <code>intersection</code>, <code>union</code>, <code>grow</code>, <code>move</code>, <code>clamp_point</code>, <code>rect_point</code> and <code>rect_fraction</code> (a point in one rectangle as a fraction and back), <code>rect_map</code> (a point from one rectangle onto another: screen to minimap), <code>rect_fit</code> (as large as fits, keeping its shape)</td></tr>
+<tr><td>Shapes</td><td><code>opx_closest_on_segment</code>, <code>segments_cross</code>, <code>point_in_circle</code>, <code>circle_overlaps_rect</code>, <code>point_in_triangle</code>, <code>point_in_polygon</code></td></tr>
+<tr><td><code>OPXTransform2D</code></td><td>A position, turn and size: <code>opx_transform_point</code>, <code>inverse_point</code>, <code>vector</code>, <code>combine</code> (a hand on an arm on a body)</td></tr>
 </tbody>
 </table></div>
-<p>Macros: <code>OPX_PI</code>, <code>OPX_DEG2RAD</code>, <code>OPX_RAD2DEG</code>, <code>OPX_CLAMP</code>, <code>OPX_MAX</code>, <code>OPX_MIN</code>.</p>
-<p>Vectors are unions, so you can use <code>v.x</code> or <code>v.v[0]</code>. Matrices are <code>m[4][4]</code>.</p>
+<p>Macros: <code>OPX_PI</code>, <code>OPX_TAU</code>, <code>OPX_DEG2RAD</code>, <code>OPX_RAD2DEG</code>, <code>OPX_CLAMP</code>, <code>OPX_MAX</code>, <code>OPX_MIN</code>. Vectors are unions, so you can use <code>v.x</code> or <code>v.v[0]</code>. Matrices are <code>m[4][4]</code>.</p>
+<h2 id="math-random">Random numbers</h2>
+<p><a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/random.h">random.h</a>: the same seed gives the same numbers on every computer.</p>
+<pre><code class="language-c">OPXRandom rng = opx_random_make(levelSeed);
+int   room  = opx_random_int(&amp;rng, 1, 6);          // 1 to 6, both included
+float speed = opx_random_float(&amp;rng, 40, 60);
+Vec2  spot  = opx_random_in_rect(&amp;rng, arena);
+int   loot  = opx_random_weighted(&amp;rng, weights, 4);   // 0 to 3, the heavier more often
+opx_random_shuffle(&amp;rng, deck, 52, sizeof(Card));
+
+if (opx_rand_chance(0.1f)) drop_gem();             // no generator to keep: seeded from the clock
+float n = opx_noise_detailed(x, y, seed, 4, 0.05f);   // smooth noise, 0 to 1
+</code></pre>
+<h2 id="math-motion">Easing, tweens, timers, springs</h2>
+<p><a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/tween.h">tween.h</a>:</p>
+<pre><code class="language-c">OPXTimer reload = opx_timer(0.5f, false);                     // true: starts again by itself
+if (opx_timer_update(&amp;reload, dt)) can_shoot = true;          // true on the frame it runs out
+
+OPXTween slide = opx_tween(-200, 0, 0.6f, OPX_EASE_OUT_BACK);  // from, to, seconds, ease
+float x = opx_tween_update(&amp;slide, dt);                         // .mode = OPX_TWEEN_LOOP or PING_PONG
+
+OPXSpring s = opx_spring(1, 4, 0.3f);    // value, how fast, how bouncy (0 wobbles, 1 settles)
+s.target = 1.4f;                         // it springs there
+opx_spring_update(&amp;s, dt);
+
+float t = opx_ease(OPX_EASE_IN_OUT_SINE, 0.25f);
+</code></pre>
+<p>Eases: linear, and in, out, and in-out of quad, cubic, quart, sine, expo, back, elastic and bounce. <code>OPXSpring2</code> springs a <code>Vec2</code>; <code>OPXShake</code> makes a shake that dies away (the camera has one: <a href="#sprites-shortcuts"><code>opx_camera_shake</code></a>).</p>
+</section>
+<section class="page narrow" id="story-section">
+<h1 id="story">Stories and stats</h1>
+<p>Games told in words and choices (a village to wander, a fight decided by numbers, a mission board) are built from three pieces that also work on their own: story files (<a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/story.h">story.h</a>), a character's numbers (<a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/stats.h">stats.h</a>) and controls that show them (<a href="#widgets">widgets.h</a>).</p>
+<h2 id="story-file">A story file</h2>
+<pre><code class="language-text">// assets/story/road.story
+== start
+The road is muddy after the rain. You have {gold} gold.
+@Innkeeper: Heading north? The pass is not kind to strangers.
+if start &gt; 1: @Innkeeper: Back again.
+* Buy a cloak [if not cloak] [needs gold &gt;= 15] [~ gold -= 15, cloak = 1] -&gt; start
+* Climb the goat trail [check agility vs 12] -&gt; over else slip
+* Tell them the news [once] [~ gold += 20] -&gt; start
+* Leave -&gt; END
+
+== slip
+You land hard.
+~ hp -= 4
+if hp &lt;= 0: -&gt; fainted
+* Try again -&gt; start
+</code></pre>
+<div class="table-wrap"><table>
+<thead><tr><th>Line</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>== name</code></td><td>Starts a passage. What comes before the first one is the passage <code>start</code>.</td></tr>
+<tr><td>Words</td><td>Shown. <code>{expression}</code> puts a number in them.</td></tr>
+<tr><td><code>@Name: words</code></td><td>Somebody speaks.</td></tr>
+<tr><td><code>~ a = 1, b += 2</code></td><td>Changes numbers (<code>=</code>, <code>+=</code>, <code>-=</code>, <code>*=</code>, <code>/=</code>).</td></tr>
+<tr><td><code>-&gt; name</code></td><td>Goes on to a passage at once. <code>-&gt; END</code> ends the story.</td></tr>
+<tr><td><code>if expression: line</code></td><td>The line only counts when the expression is true.</td></tr>
+<tr><td><code>* words ... -&gt; name</code></td><td>A choice. <code>[if c]</code> hides it, <code>[needs c]</code> shows it locked with what it needs, <code>[~ ...]</code> changes numbers, <code>[once]</code> takes it away after it is chosen, <code>[check skill vs difficulty]</code> rolls, and <code>else name</code> is where a failed roll goes.</td></tr>
+<tr><td><code>// words</code></td><td>A note for you.</td></tr>
+</tbody>
+</table></div>
+<p>Expressions have numbers, names, <code>+ - * / %</code>, comparisons, <code>and or not</code> (or <code>&amp;&amp; || !</code>), brackets, <code>true</code>, <code>false</code>, <code>random(a, b)</code>, <code>min</code>, <code>max</code>, <code>floor</code> and <code>abs</code>. A name is the story's own number, else a stat, else, written as a passage's name, how many times that passage was visited. A name never set is 0. After a check, <code>check</code> is 1 if it passed.</p>
+<h2 id="story-code">From C</h2>
+<pre><code class="language-c">OPXStory* story = opx_story_open(engine, "story/road.story");
+if (!story) return;                          // the terminal says which line is wrong, and why
+opx_story_use_stats(story, &amp;hero);           // stats are names in the story
+
+// in the UI function: the words, the speakers and the choices as buttons
+OPX_UI_SCREEN_PANEL(OPX_UI_BOTTOM_LEFT) opx_ui_story(story);
+
+// every frame: a saved change to the file shows at once (a file with mistakes is not taken)
+opx_story_reload_if_changed(story);
+</code></pre>
+<p>To draw it yourself, <code>opx_story_line_count</code> and <code>opx_story_line</code> give the lines with their speakers, <code>opx_story_choice</code> each choice with <code>enabled</code>, what it <code>needs</code> and the <code>chance</code> of its check, and <code>opx_story_choose(story, i)</code> takes one. Also <code>opx_story_go</code>, <code>restart</code>, <code>ended</code>, <code>get</code>, <code>set</code>, <code>eval</code> and <code>last_check</code>. <code>opx_story_save</code> and <code>opx_story_load_save</code> keep the place and the numbers in a <a href="#saves">save</a>.</p>
+<h2 id="story-stats">Stats</h2>
+<pre><code class="language-c">OPXStats hero = {0};
+opx_stat_set(&amp;hero, "strength", 10);
+opx_stat_set(&amp;hero, "max_hp", 20);
+opx_stat_set(&amp;hero, "hp", 20);
+opx_stat_limit_by(&amp;hero, "hp", 0, "max_hp");        // never below 0 or above max_hp
+
+opx_stat_modify(&amp;hero, "strength", "Iron sword", 3, 0);   // +3 while it is worn
+opx_stat_modify(&amp;hero, "max_hp", "Oak shield", 0, 25);    // +25%
+opx_stat_unmodify(&amp;hero, "Iron sword");                    // taken off again
+double now = opx_stat(&amp;hero, "strength");                 // the base with everything worn
+opx_stat_change(&amp;hero, "hp", -4);                          // kept within its limits
+</code></pre>
+<p><code>opx_stats_save</code> and <code>opx_stats_load</code> keep them in a save under a prefix.</p>
+<h2 id="story-levels">Levels and checks</h2>
+<pre><code class="language-c">OPXXp xp = opx_xp_make(100, 1.5);            // 100 for level 2, each level 1.5 times the one before
+int gained = opx_xp_add(&amp;xp, 250);           // levels gained; xp.level, opx_xp_progress for a bar
+
+OPXCheck c = opx_check(&amp;rng, opx_stat(&amp;hero, "agility"), 12);
+if (c.success) ...                           // c.critical, c.chance, c.roll
+</code></pre>
+<p>A check is 50% when the skill and the difficulty are equal, 5% more for each point above and less for each point below, and never below 5% or above 95%. A roll in the lowest tenth of the chance is a critical. <code>opx_check_chance</code> says the odds without rolling, as the choice buttons do.</p>
+<p>The page <em>Story</em> of <code>make features</code> puts it together, with gear, levels, tabs, tables and menu screens: <a href="https://github.com/gbudjeakp/Opxium/blob/main/examples/features/ui/story_page.c">story_page.c</a> and <a href="https://github.com/gbudjeakp/Opxium/blob/main/examples/features/assets/story/road.story">road.story</a>.</p>
+</section>
+<section class="page narrow" id="gameplay-section">
+<h1 id="gameplay">Gameplay helpers</h1>
+<h2 id="gameplay-time">Pause, slow motion and hit stop</h2>
+<pre><code class="language-c">opx_pause(engine, true);          // the game stops; the UI, fades and menus still work
+opx_time_scale(engine, 0.3f);     // slow motion
+opx_hit_stop(engine, 0.08f);      // a short freeze when a blow lands
+double t = opx_game_time(engine); // seconds of game time, not counting pauses
+</code></pre>
+<p><code>dt</code> in your update and fixed update, and <code>engine-&gt;deltaTime</code>, are game time: 0 while paused, smaller in slow motion. <code>engine-&gt;realDeltaTime</code> is the time that really passed, for things that must not stop.</p>
+<h2 id="gameplay-fades">Screen fades</h2>
+<pre><code class="language-c">opx_fade_to_scene(engine, "cave", 0.6f);   // to black, change the level, back again
+opx_fade_out(engine, 0.5f, 0xFFFFFF);                  // to white, and it stays
+opx_fade_in(engine, 0.5f);
+if (opx_fading(engine)) return;                        // ignore clicks while it is dark
+</code></pre>
+<h2 id="gameplay-events">Events</h2>
+<p>One part of a game tells others what happened without knowing who listens (<a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/events.h">events.h</a>). The engine has one list, <code>engine-&gt;events</code>:</p>
+<pre><code class="language-c">static void on_coin(const char* name, const void* data, void* user) {
+    Game* g = user;
+    g-&gt;score += *(const int*)data;
+}
+int id = opx_on(&amp;engine-&gt;events, "coin", on_coin, game);   // "*" hears every event
+int value = 10;
+opx_emit(&amp;engine-&gt;events, "coin", &amp;value);                 // how many heard it
+opx_off(&amp;engine-&gt;events, id);
+</code></pre>
+<p>Listening and stopping while an event is being sent is safe.</p>
+<h2 id="gameplay-states">State machines</h2>
+<pre><code class="language-c">enum { IDLE, CHASE, ATTACK };
+OPXStateMachine ai = opx_states(IDLE);
+
+opx_state_update(&amp;ai, dt);
+switch (ai.state) {
+    case IDLE:   if (sees_hero) opx_state_go(&amp;ai, CHASE); break;
+    case CHASE:  if (opx_state_entered(&amp;ai)) roar();               // the first frame in it
+                 if (close) opx_state_go(&amp;ai, ATTACK); break;
+    case ATTACK: if (opx_state_time(&amp;ai) &gt; 0.5f) opx_state_go(&amp;ai, CHASE); break;
+}
+</code></pre>
+<p><code>ai.previous</code> is the state before. Going to the state it is in does nothing; <code>opx_state_restart</code> starts it again.</p>
+<h2 id="gameplay-grid">What is near</h2>
+<p>A grid finds the things near a place without checking every one (<a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/spatial.h">spatial.h</a>). Fill it every frame with ids you choose:</p>
+<pre><code class="language-c">OPXGrid grid;
+opx_grid_init(&amp;grid, 64);                    // cells of 64 world units; about the size of a thing
+
+opx_grid_clear(&amp;grid);
+for (int i = 0; i &lt; enemyCount; i++) opx_grid_add(&amp;grid, i, enemies[i].box);
+
+int near[64];
+int n = opx_grid_query_circle(&amp;grid, hero.position, 100, near, 64);
+int closest = opx_grid_nearest(&amp;grid, hero.position, 300, -1);   // -1 if nothing is in range
+</code></pre>
+<p>Also <code>opx_grid_add_point</code> and <code>opx_grid_query</code> (a rectangle). Each id is given once, however many cells it covers.</p>
+</section>
+<section class="page narrow" id="translate-section">
+<h1 id="translate">Languages</h1>
+<p>Words are kept in a file for each language, <code>assets/lang/en.json</code>, <code>assets/lang/fr.json</code> and so on (<a href="https://github.com/gbudjeakp/Opxium/blob/main/include/opxium/translate.h">translate.h</a>):</p>
+<pre><code class="language-json">{ "menu": { "play": "Jouer", "quit": "Quitter" },
+  "coins": "{0} pièces sur {1}" }
+</code></pre>
+<pre><code class="language-c">opx_language(engine, "fr");
+if (opx_ui_button(opx_tr("menu.play"))) start();
+opx_ui_text("%s", opx_trf("coins", "3", "10"));      // "3 pièces sur 10"
+</code></pre>
+<p>Objects inside objects become names with dots. A word missing from the language is taken from the language loaded before it, and else the name itself is shown, so nothing is ever blank. <code>opx_tr_has</code> says if a word is there, <code>opx_language_name</code> which language is in use. For letters outside English, add a font that has them; see <a href="#ui-fonts">Fonts and languages</a>.</p>
 </section>
 </article></main>
 <footer>Opxium is MIT licensed. <a href="https://github.com/gbudjeakp/Opxium">Source on GitHub</a>.</footer>

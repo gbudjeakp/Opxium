@@ -8,19 +8,28 @@ layout(push_constant) uniform OpxPush {
     vec4  opx_params;
 };
 
-layout(location = 0) in vec2 inPos;
-layout(location = 1) in vec2 inUV;
-layout(location = 2) in vec4 inColor;
-layout(location = 3) in vec4 inRect;
+// One sprite per instance; its six corners (two triangles) are made here
+layout(location = 0) in vec4 inPosSize;           // screen position of the origin, size
+layout(location = 1) in vec4 inOriginTurnFlip;    // origin in pixels, rotation, flip (1: x, 2: y)
+layout(location = 2) in vec4 inRect;              // frame in the texture: left, top, right, bottom
+layout(location = 3) in vec4 inColor;
 
 layout(location = 0) out vec2 uv;
 layout(location = 1) out vec4 tint;
 layout(location = 2) flat out vec4 opx_rect;
 
+const vec2 CORNERS[6] = vec2[](vec2(0, 0), vec2(1, 0), vec2(1, 1), vec2(0, 0), vec2(1, 1), vec2(0, 1));
+
 void main() {
-    vec2 ndc = inPos / opx_screen * 2.0 - 1.0;
-    gl_Position = vec4(ndc, 0.0, 1.0);
-    uv = inUV;
+    vec2 corner = CORNERS[gl_VertexIndex];
+    vec2 local = corner * inPosSize.zw - inOriginTurnFlip.xy;
+    float c = cos(inOriginTurnFlip.z), s = sin(inOriginTurnFlip.z);
+    vec2 pos = inPosSize.xy + vec2(local.x * c - local.y * s, local.x * s + local.y * c);
+    gl_Position = vec4(pos / opx_screen * 2.0 - 1.0, 0.0, 1.0);
+
+    int flip = int(inOriginTurnFlip.w + 0.5);
+    vec2 t = vec2((flip & 1) != 0 ? 1.0 - corner.x : corner.x, (flip & 2) != 0 ? 1.0 - corner.y : corner.y);
+    uv = mix(inRect.xy, inRect.zw, t);
     tint = inColor;
     opx_rect = inRect;
 }

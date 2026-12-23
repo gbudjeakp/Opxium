@@ -6,14 +6,18 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define OPX_SPRITE_VERTEX_CAP (6 * OPX_MAX_SPRITES)
 
+// One sprite as the GPU gets it: 64 bytes. The vertex shader makes its four corners, so nothing is
+// written six times over.
 typedef struct {
-    float pos[2];
-    float uv[2];
+    float pos[2];      // where its origin is on the screen
+    float size[2];
+    float origin[2];   // in pixels from its top left corner
+    float rotation;
+    float flip;        // 1: mirrored left to right, 2: upside down, 3: both
+    float rect[4];     // where the frame lies in the texture: left, top, right, bottom
     float color[4];
-    float rect[4];   // where the frame lies in the texture: left, top, right, bottom
-} SpriteVertex;
+} SpriteInstance;
 
 // What every shader is given besides the vertices. shaders/include/opxium.glsl has the same list.
 typedef struct {
@@ -22,6 +26,22 @@ typedef struct {
     float unused;
     float params[4];
 } SpritePush;
+
+// The tile vertex shader's block: the sprite one, then how to place tiles (see shaders/tile.vert)
+typedef struct {
+    SpritePush base;
+    float camera[2], middle[2];
+    float zoom, tileSize, heightScale, frameCount;
+    float cell[2], stride[2], start[2], image[2];
+    float columns;
+    float pad[3];
+} TilePush;
+
+struct OPXTileDrawItem {
+    int         chunk;
+    int         layer;
+    OPXTileLook look;
+};
 
 #define PUSH_STAGES (VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT)
 
@@ -32,6 +52,14 @@ static float srgb_to_linear(float c255) {
 
 static VkFormat texture_format(const OPXSpriteRenderer* r) {
     return r->srgbTarget ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM;
+}
+
+// strdup is not in C11
+static char* copy_string(const char* text) {
+    size_t n = strlen(text) + 1;
+    char* copy = malloc(n);
+    if (copy) memcpy(copy, text, n);
+    return copy;
 }
 
 // ── Pipeline ──────────────────────────────────────────────────────────────────
@@ -59,17 +87,18 @@ static bool create_layout(OPXSpriteRenderer* r) {
     if (vkCreateDescriptorSetLayout(r->device, &layoutInfo, NULL, &r->descriptorLayout) != VK_SUCCESS)
         return false;
 
-    VkDescriptorPoolSize poolSize = {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, OPX_MAX_TEXTURES + 1};   // one spare, to replace with
+    // A set for every texture, one spare to replace with, and one for each atlas page
+    VkDescriptorPoolSize poolSize = {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, OPX_MAX_TEXTURES + 1 + OPX_ATLAS_MAX_PAGES};
     VkDescriptorPoolCreateInfo poolInfo = {0};
     poolInfo.sType         = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
     poolInfo.flags         = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT;
-    poolInfo.maxSets       = OPX_MAX_TEXTURES + 1;
+    poolInfo.maxSets       = OPX_MAX_TEXTURES + 1 + OPX_ATLAS_MAX_PAGES;
     poolInfo.poolSizeCount = 1;
     poolInfo.pPoolSizes    = &poolSize;
     if (vkCreateDescriptorPool(r->device, &poolInfo, NULL, &r->descriptorPool) != VK_SUCCESS)
         return false;
 
-    VkPushConstantRange push = {PUSH_STAGES, 0, sizeof(SpritePush)};
+    VkPushConstantRange push = {PUSH_STAGES, 0, sizeof(TilePush)};   // sprites use the first part
     VkPipelineLayoutCreateInfo plInfo = {0};
     plInfo.sType                  = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
     plInfo.setLayoutCount         = 1;
@@ -79,8 +108,9 @@ static bool create_layout(OPXSpriteRenderer* r) {
     return vkCreatePipelineLayout(r->device, &plInfo, NULL, &r->pipelineLayout) == VK_SUCCESS;
 }
 
-static bool create_pipeline(OPXSpriteRenderer* r, const char* fragPath, bool glow, VkPipeline* pipeline) {
-    VkShaderModule vert = opx_vk_load_shader(r->device, r->vertPath);
+static bool create_pipeline_from(OPXSpriteRenderer* r, const char* vertPath, const char* fragPath, bool glow, bool tiles,
+                                 VkPipeline* pipeline) {
+    VkShaderModule vert = opx_vk_load_shader(r->device, vertPath);
     VkShaderModule frag = opx_vk_load_shader(r->device, fragPath);
     if (!vert || !frag) {
         if (vert) vkDestroyShaderModule(r->device, vert, NULL);
@@ -98,18 +128,23 @@ static bool create_pipeline(OPXSpriteRenderer* r, const char* fragPath, bool glo
     stages[1].module = frag;
     stages[1].pName  = "main";
 
-    VkVertexInputBindingDescription bindingDesc = {0, sizeof(SpriteVertex), VK_VERTEX_INPUT_RATE_VERTEX};
+    VkVertexInputBindingDescription bindingDesc = {0, sizeof(SpriteInstance), VK_VERTEX_INPUT_RATE_INSTANCE};
     VkVertexInputAttributeDescription attrs[4] = {
-        {0, 0, VK_FORMAT_R32G32_SFLOAT,       offsetof(SpriteVertex, pos)},
-        {1, 0, VK_FORMAT_R32G32_SFLOAT,       offsetof(SpriteVertex, uv)},
-        {2, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(SpriteVertex, color)},
-        {3, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(SpriteVertex, rect)},
+        {0, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(SpriteInstance, pos)},        // pos, size
+        {1, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(SpriteInstance, origin)},     // origin, rotation, flip
+        {2, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(SpriteInstance, rect)},
+        {3, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(SpriteInstance, color)},
     };
+    if (tiles) {
+        bindingDesc.stride = sizeof(OPXTileInstance);
+        attrs[0] = (VkVertexInputAttributeDescription){0, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(OPXTileInstance, x)};
+        attrs[1] = (VkVertexInputAttributeDescription){1, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(OPXTileInstance, frames)};
+    }
     VkPipelineVertexInputStateCreateInfo vertexInput = {0};
     vertexInput.sType                           = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
     vertexInput.vertexBindingDescriptionCount   = 1;
     vertexInput.pVertexBindingDescriptions      = &bindingDesc;
-    vertexInput.vertexAttributeDescriptionCount = 4;
+    vertexInput.vertexAttributeDescriptionCount = tiles ? 2 : 4;
     vertexInput.pVertexAttributeDescriptions    = attrs;
 
     VkPipelineInputAssemblyStateCreateInfo assembly = {0};
@@ -174,6 +209,10 @@ static bool create_pipeline(OPXSpriteRenderer* r, const char* fragPath, bool glo
     return res == VK_SUCCESS;
 }
 
+static bool create_pipeline(OPXSpriteRenderer* r, const char* fragPath, bool glow, VkPipeline* pipeline) {
+    return create_pipeline_from(r, r->vertPath, fragPath, glow, false, pipeline);
+}
+
 // The shader twice: for sprites that cover what is behind them and for sprites that glow
 static bool create_pipelines(OPXSpriteRenderer* r, const char* fragPath, VkPipeline* plain, VkPipeline* glow) {
     *plain = *glow = VK_NULL_HANDLE;
@@ -184,6 +223,29 @@ static bool create_pipelines(OPXSpriteRenderer* r, const char* fragPath, VkPipel
 }
 
 // ── Lifecycle ─────────────────────────────────────────────────────────────────
+
+// The vertex buffer of one frame in flight, with room for `sprites` sprites. Only called for a
+// frame the GPU has finished with, so the old buffer can go at once.
+static bool make_vertex_buffer(OPXSpriteRenderer* r, int frame, uint32_t sprites) {
+    if (r->mapped[frame]) vkUnmapMemory(r->device, r->vertexMemory[frame]);
+    if (r->vertexBuffers[frame]) vkDestroyBuffer(r->device, r->vertexBuffers[frame], NULL);
+    if (r->vertexMemory[frame]) vkFreeMemory(r->device, r->vertexMemory[frame], NULL);
+    r->mapped[frame] = NULL;
+    r->vertexBuffers[frame] = VK_NULL_HANDLE;
+    r->vertexMemory[frame] = VK_NULL_HANDLE;
+    r->vertexCapacity[frame] = 0;
+
+    const VkDeviceSize size = sizeof(SpriteInstance) * (VkDeviceSize)sprites;
+    if (!opx_vk_create_buffer(r->device, r->physicalDevice, size, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
+                              VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+                              &r->vertexBuffers[frame], &r->vertexMemory[frame]) ||
+        vkMapMemory(r->device, r->vertexMemory[frame], 0, size, 0, &r->mapped[frame]) != VK_SUCCESS) {
+        r->mapped[frame] = NULL;
+        return false;
+    }
+    r->vertexCapacity[frame] = sprites;
+    return true;
+}
 
 OpxiumResult opx_sprites_create(OPXSpriteRenderer* r, VkDevice device, VkPhysicalDevice physicalDevice,
                                 VkQueue queue, VkCommandPool commandPool, VkRenderPass renderPass,
@@ -198,22 +260,30 @@ OpxiumResult opx_sprites_create(OPXSpriteRenderer* r, VkDevice device, VkPhysica
     r->srgbTarget     = swapchainFormat == VK_FORMAT_B8G8R8A8_SRGB ||
                         swapchainFormat == VK_FORMAT_R8G8B8A8_SRGB;
 
+    const char* atlas = getenv("OPXIUM_ATLAS");   // 0: every texture on its own, to compare
+    r->atlasOff       = atlas && strcmp(atlas, "0") == 0;
     r->renderPass     = renderPass;
     snprintf(r->vertPath, sizeof(r->vertPath), "%s", vertSpvPath);
+    // shaders/tile.vert is built next to sprite.vert
+    snprintf(r->tileVertPath, sizeof(r->tileVertPath), "%s", vertSpvPath);
+    char* name = strstr(r->tileVertPath, "sprite.vert.spv");
+    if (name) memcpy(name, "tile.vert.spv\0", 14);
+    FILE* tileShader = name ? fopen(r->tileVertPath, "rb") : NULL;
+    if (tileShader) fclose(tileShader);
+    const char* gpuTiles = getenv("OPXIUM_GPU_TILES");   // 0: every tile is a sprite, to compare
+    r->tilesOff = !tileShader || (gpuTiles && strcmp(gpuTiles, "0") == 0);
 
     r->drawQueue = malloc(sizeof(OPXSpriteDraw) * OPX_MAX_SPRITES);
+    r->capacity  = OPX_MAX_SPRITES;
+    for (int i = 0; i < 256; i++) r->srgbTable[i] = srgb_to_linear((float)i);
+    r->shaderPaths[0] = copy_string(fragSpvPath);
     if (!r->drawQueue || !create_layout(r) || !create_pipelines(r, fragSpvPath, &r->pipelines[0], &r->glowPipelines[0])) {
         opx_sprites_destroy(r);
         return OPXIUM_ERROR_VULKAN_FAILED;
     }
 
-    const VkDeviceSize bufSize = sizeof(SpriteVertex) * OPX_SPRITE_VERTEX_CAP;
     for (int i = 0; i < OPX_SPRITE_FRAMES; i++) {
-        if (!opx_vk_create_buffer(device, physicalDevice, bufSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
-                                  VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
-                                  &r->vertexBuffers[i], &r->vertexMemory[i]) ||
-            vkMapMemory(device, r->vertexMemory[i], 0, bufSize, 0, &r->mapped[i]) != VK_SUCCESS) {
-            r->mapped[i] = NULL;
+        if (!make_vertex_buffer(r, i, OPX_MAX_SPRITES)) {
             opx_sprites_destroy(r);
             return OPXIUM_ERROR_VULKAN_FAILED;
         }
@@ -241,6 +311,28 @@ void opx_sprites_destroy(OPXSpriteRenderer* r) {
         if (t->image) vkDestroyImage(r->device, t->image, NULL);
         if (t->memory) vkFreeMemory(r->device, t->memory, NULL);
     }
+    for (int i = 0; i < OPX_TILE_CHUNKS_KEPT; i++) {
+        OPXTileChunk* c = &r->chunks[i];
+        if (c->buffer) vkDestroyBuffer(r->device, c->buffer, NULL);
+        if (c->memory) vkFreeMemory(r->device, c->memory, NULL);
+        free(c->runs);
+    }
+    for (uint32_t i = 0; i < r->graveCount; i++) {
+        vkDestroyBuffer(r->device, r->graveyard[i].buffer, NULL);
+        vkFreeMemory(r->device, r->graveyard[i].memory, NULL);
+    }
+    free(r->graveyard);
+    free(r->tileQueue);
+    for (int i = 0; i < OPX_MAX_SHADERS; i++) {
+        if (r->tilePipelines[i]) vkDestroyPipeline(r->device, r->tilePipelines[i], NULL);
+        free(r->shaderPaths[i]);
+    }
+    for (int i = 0; i < OPX_ATLAS_MAX_PAGES; i++) {   // their sets go with the pool
+        OPXAtlasPage* p = &r->pages[i];
+        if (p->view) vkDestroyImageView(r->device, p->view, NULL);
+        if (p->image) vkDestroyImage(r->device, p->image, NULL);
+        if (p->memory) vkFreeMemory(r->device, p->memory, NULL);
+    }
     for (int i = 0; i < OPX_SPRITE_FRAMES; i++) {
         if (r->mapped[i]) vkUnmapMemory(r->device, r->vertexMemory[i]);
         if (r->vertexBuffers[i]) vkDestroyBuffer(r->device, r->vertexBuffers[i], NULL);
@@ -255,43 +347,142 @@ void opx_sprites_destroy(OPXSpriteRenderer* r) {
     if (r->descriptorLayout) vkDestroyDescriptorSetLayout(r->device, r->descriptorLayout, NULL);
     if (r->sampler) vkDestroySampler(r->device, r->sampler, NULL);
     free(r->drawQueue);
+    free(r->sortScratch);
     memset(r, 0, sizeof(*r));
 }
 
 // ── Textures ──────────────────────────────────────────────────────────────────
 
-static bool upload_texture(OPXSpriteRenderer* r, OPXTexture* t, int width, int height, const unsigned char* rgba) {
-    memset(t, 0, sizeof(*t));
-    if (!opx_vk_create_image_rgba(r->device, r->physicalDevice, r->queue, r->commandPool, width, height,
-                                  texture_format(r), rgba, &t->image, &t->memory, &t->view))
-        return false;
-
+static bool make_set(OPXSpriteRenderer* r, VkImageView view, VkDescriptorSet* set) {
     VkDescriptorSetAllocateInfo setInfo = {0};
     setInfo.sType              = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
     setInfo.descriptorPool     = r->descriptorPool;
     setInfo.descriptorSetCount = 1;
     setInfo.pSetLayouts        = &r->descriptorLayout;
-    if (vkAllocateDescriptorSets(r->device, &setInfo, &t->set) != VK_SUCCESS) {
+    if (vkAllocateDescriptorSets(r->device, &setInfo, set) != VK_SUCCESS) return false;
+    VkDescriptorImageInfo imageInfo = {r->sampler, view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+    VkWriteDescriptorSet write = {0};
+    write.sType           = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+    write.dstSet          = *set;
+    write.descriptorCount = 1;
+    write.descriptorType  = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    write.pImageInfo      = &imageInfo;
+    vkUpdateDescriptorSets(r->device, 1, &write, 0, NULL);
+    return true;
+}
+
+// A texture with an image of its own
+static bool upload_alone(OPXSpriteRenderer* r, OPXTexture* t, int width, int height, const unsigned char* rgba) {
+    memset(t, 0, sizeof(*t));
+    if (!opx_vk_create_image_rgba(r->device, r->physicalDevice, r->queue, r->commandPool, width, height,
+                                  texture_format(r), rgba, &t->image, &t->memory, &t->view))
+        return false;
+    if (!make_set(r, t->view, &t->set)) {
         vkDestroyImageView(r->device, t->view, NULL);
         vkDestroyImage(r->device, t->image, NULL);
         vkFreeMemory(r->device, t->memory, NULL);
         memset(t, 0, sizeof(*t));
         return false;
     }
-
-    VkDescriptorImageInfo imageInfo = {r->sampler, t->view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
-    VkWriteDescriptorSet write = {0};
-    write.sType           = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-    write.dstSet          = t->set;
-    write.descriptorCount = 1;
-    write.descriptorType  = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-    write.pImageInfo      = &imageInfo;
-    vkUpdateDescriptorSets(r->device, 1, &write, 0, NULL);
-
     t->used   = true;
     t->width  = width;
     t->height = height;
     return true;
+}
+
+// ── Atlas pages ───────────────────────────────────────────────────────────────
+
+static bool open_page(OPXSpriteRenderer* r, OPXAtlasPage* p) {
+    unsigned char* clear = calloc((size_t)OPX_ATLAS_SIZE * OPX_ATLAS_SIZE, 4);
+    if (!clear) return false;
+    memset(p, 0, sizeof(*p));
+    bool ok = opx_vk_create_image_rgba(r->device, r->physicalDevice, r->queue, r->commandPool, OPX_ATLAS_SIZE,
+                                       OPX_ATLAS_SIZE, texture_format(r), clear, &p->image, &p->memory, &p->view);
+    free(clear);
+    if (ok && make_set(r, p->view, &p->set)) {
+        p->used = true;
+        return true;
+    }
+    if (p->view) vkDestroyImageView(r->device, p->view, NULL);
+    if (p->image) vkDestroyImage(r->device, p->image, NULL);
+    if (p->memory) vkFreeMemory(r->device, p->memory, NULL);
+    memset(p, 0, sizeof(*p));
+    return false;
+}
+
+// Room for w x h in a page: along a shelf of about the same height, or on a new shelf
+static bool find_room(OPXAtlasPage* p, int w, int h, int* x, int* y) {
+    int best = -1;
+    for (int i = 0; i < p->shelfCount; i++) {
+        int sh = p->shelves[i].height;
+        if (h <= sh && h * 4 >= sh * 3 && p->shelves[i].x + w <= OPX_ATLAS_SIZE &&
+            (best < 0 || sh < p->shelves[best].height))
+            best = i;
+    }
+    if (best < 0 && p->top + h <= OPX_ATLAS_SIZE && p->shelfCount < OPX_ATLAS_SHELVES) {
+        best = p->shelfCount++;
+        p->shelves[best].y = p->top;
+        p->shelves[best].height = h;
+        p->shelves[best].x = 0;
+        p->top += h;
+    }
+    if (best < 0) return false;
+    *x = p->shelves[best].x;
+    *y = p->shelves[best].y;
+    p->shelves[best].x += w;
+    return true;
+}
+
+// The picture with a border of one pixel copied from its edge, so a sprite drawn between pixels
+// never picks up its neighbour in the page
+static unsigned char* with_border(int width, int height, const unsigned char* rgba) {
+    int w = width + 2, h = height + 2;
+    unsigned char* out = malloc((size_t)w * h * 4);
+    if (!out) return NULL;
+    for (int y = 0; y < h; y++) {
+        int sy = y - 1 < 0 ? 0 : y - 1 >= height ? height - 1 : y - 1;
+        for (int x = 0; x < w; x++) {
+            int sx = x - 1 < 0 ? 0 : x - 1 >= width ? width - 1 : x - 1;
+            memcpy(out + ((size_t)y * w + x) * 4, rgba + ((size_t)sy * width + sx) * 4, 4);
+        }
+    }
+    return out;
+}
+
+static bool write_into_page(OPXSpriteRenderer* r, const OPXAtlasPage* p, int x, int y, int width, int height,
+                            const unsigned char* rgba) {
+    unsigned char* bordered = with_border(width, height, rgba);
+    if (!bordered) return false;
+    bool ok = opx_vk_write_image_region(r->device, r->physicalDevice, r->queue, r->commandPool, p->image,
+                                        x - 1, y - 1, width + 2, height + 2, bordered);
+    free(bordered);
+    return ok;
+}
+
+static bool upload_to_atlas(OPXSpriteRenderer* r, OPXTexture* t, int width, int height, const unsigned char* rgba) {
+    if (r->atlasOff || width > OPX_ATLAS_LARGEST || height > OPX_ATLAS_LARGEST) return false;
+    for (int i = 0; i < OPX_ATLAS_MAX_PAGES; i++) {
+        OPXAtlasPage* p = &r->pages[i];
+        if (!p->used && !open_page(r, p)) return false;
+        int x, y;
+        if (!find_room(p, width + 2, height + 2, &x, &y)) continue;
+        if (!write_into_page(r, p, x + 1, y + 1, width, height, rgba)) return false;
+        memset(t, 0, sizeof(*t));
+        t->used   = true;
+        t->width  = width;
+        t->height = height;
+        t->set    = p->set;
+        t->page   = i + 1;
+        t->atlasX = x + 1;
+        t->atlasY = y + 1;
+        p->live++;
+        return true;
+    }
+    return false;   // every page is full: it gets its own image
+}
+
+static bool upload_texture(OPXSpriteRenderer* r, OPXTexture* t, int width, int height, const unsigned char* rgba) {
+    return upload_to_atlas(r, t, width, height, rgba) || upload_alone(r, t, width, height, rgba);
 }
 
 OPXTextureHandle opx_texture_create(OPXSpriteRenderer* r, int width, int height, const unsigned char* rgba) {
@@ -309,6 +500,16 @@ OPXTextureHandle opx_texture_create(OPXSpriteRenderer* r, int width, int height,
 }
 
 static void release_texture(OPXSpriteRenderer* r, OPXTexture* t) {
+    if (t->page > 0) {   // its corner of the page is left; an empty page starts again
+        OPXAtlasPage* p = &r->pages[t->page - 1];
+        if (--p->live <= 0) {
+            p->live = 0;
+            p->shelfCount = 0;
+            p->top = 0;
+        }
+        memset(t, 0, sizeof(*t));
+        return;
+    }
     vkDeviceWaitIdle(r->device); // a frame in flight may still be sampling it
     vkFreeDescriptorSets(r->device, r->descriptorPool, 1, &t->set);
     vkDestroyImageView(r->device, t->view, NULL);
@@ -319,10 +520,15 @@ static void release_texture(OPXSpriteRenderer* r, OPXTexture* t) {
 
 bool opx_texture_replace(OPXSpriteRenderer* r, OPXTextureHandle texture, int width, int height, const unsigned char* rgba) {
     if (texture.id >= OPX_MAX_TEXTURES || !r->textures[texture.id].used || width <= 0 || height <= 0 || !rgba) return false;
+    OPXTexture* t = &r->textures[texture.id];
+    if (t->page > 0 && t->width == width && t->height == height) {   // the same size: drawn over in place
+        vkDeviceWaitIdle(r->device);
+        return write_into_page(r, &r->pages[t->page - 1], t->atlasX, t->atlasY, width, height, rgba);
+    }
     OPXTexture fresh;
     if (!upload_texture(r, &fresh, width, height, rgba)) return false;   // the old picture stays
-    release_texture(r, &r->textures[texture.id]);
-    r->textures[texture.id] = fresh;
+    release_texture(r, t);
+    *t = fresh;
     return true;
 }
 
@@ -351,6 +557,22 @@ void opx_texture_destroy(OPXSpriteRenderer* r, OPXTextureHandle texture) {
     release_texture(r, &r->textures[texture.id]);
 }
 
+bool opx_texture_place(const OPXSpriteRenderer* r, OPXTextureHandle texture, OPXRect* place, int* imageWidth, int* imageHeight) {
+    if (texture.id >= OPX_MAX_TEXTURES || !r->textures[texture.id].used) return false;
+    const OPXTexture* t = &r->textures[texture.id];
+    bool paged = t->page > 0;
+    if (place) *place = (OPXRect){(float)t->atlasX, (float)t->atlasY, (float)t->width, (float)t->height};
+    if (imageWidth) *imageWidth = paged ? OPX_ATLAS_SIZE : t->width;
+    if (imageHeight) *imageHeight = paged ? OPX_ATLAS_SIZE : t->height;
+    return true;
+}
+
+int opx_atlas_pages(const OPXSpriteRenderer* r) {
+    int n = 0;
+    for (int i = 0; i < OPX_ATLAS_MAX_PAGES; i++) n += r->pages[i].used;
+    return n;
+}
+
 bool opx_texture_size(const OPXSpriteRenderer* r, OPXTextureHandle texture, int* width, int* height) {
     if (texture.id >= OPX_MAX_TEXTURES || !r->textures[texture.id].used) return false;
     if (width) *width = r->textures[texture.id].width;
@@ -364,6 +586,8 @@ OPXShaderHandle opx_shader_load(OPXSpriteRenderer* r, const char* fragSpvPath) {
     for (uint32_t i = 1; i < OPX_MAX_SHADERS; i++) {
         if (r->pipelines[i]) continue;
         if (!create_pipelines(r, fragSpvPath, &r->pipelines[i], &r->glowPipelines[i])) return OPX_DEFAULT_SHADER;
+        free(r->shaderPaths[i]);
+        r->shaderPaths[i] = copy_string(fragSpvPath);
         return (OPXShaderHandle){i};
     }
     fprintf(stderr, "[Opxium Sprites] Out of shader slots (max %d)\n", OPX_MAX_SHADERS);
@@ -378,6 +602,10 @@ bool opx_shader_reload(OPXSpriteRenderer* r, OPXShaderHandle shader, const char*
     if (r->glowPipelines[shader.id]) vkDestroyPipeline(r->device, r->glowPipelines[shader.id], NULL);
     r->pipelines[shader.id]     = fresh;
     r->glowPipelines[shader.id] = freshGlow;
+    if (r->tilePipelines[shader.id]) vkDestroyPipeline(r->device, r->tilePipelines[shader.id], NULL);
+    r->tilePipelines[shader.id] = VK_NULL_HANDLE;   // made again when tiles next use it
+    free(r->shaderPaths[shader.id]);
+    r->shaderPaths[shader.id] = copy_string(fragSpvPath);
     return true;
 }
 
@@ -386,6 +614,20 @@ bool opx_shader_reload(OPXSpriteRenderer* r, OPXShaderHandle shader, const char*
 void opx_sprites_begin(OPXSpriteRenderer* r, uint32_t frameIndex, float screenWidth, float screenHeight) {
     r->frame        = frameIndex % OPX_SPRITE_FRAMES;
     r->count        = 0;
+    r->culledNow    = 0;
+    r->tileQueueCount = 0;
+    r->frameCounter++;
+    // Chunk buffers replaced or let go of more frames ago than are in flight are no longer read
+    uint32_t kept = 0;
+    for (uint32_t i = 0; i < r->graveCount; i++) {
+        if (r->frameCounter - r->graveyard[i].frame > OPX_SPRITE_FRAMES + 1) {
+            vkDestroyBuffer(r->device, r->graveyard[i].buffer, NULL);
+            vkFreeMemory(r->device, r->graveyard[i].memory, NULL);
+        } else {
+            r->graveyard[kept++] = r->graveyard[i];
+        }
+    }
+    r->graveCount = kept;
     r->screenWidth  = screenWidth;
     r->screenHeight = screenHeight;
 }
@@ -408,8 +650,40 @@ OPXSpriteDraw opx_sprite_frame(OPXTextureHandle texture, const OPXSpriteSheet* s
     return s;
 }
 
+// False if the sprite cannot touch the screen, whichever way it is turned
+static bool on_screen(const OPXSpriteRenderer* r, const OPXSpriteDraw* s, int texW, int texH) {
+    float w = s->size.x, h = s->size.y;
+    if (w == 0.0f && h == 0.0f) {
+        w = s->src.w != 0.0f || s->src.h != 0.0f ? s->src.w : (float)texW;
+        h = s->src.w != 0.0f || s->src.h != 0.0f ? s->src.h : (float)texH;
+    }
+    float ox = s->origin.x * w, oy = s->origin.y * h;
+    float left = -ox, right = w - ox, top = -oy, bottom = h - oy;
+    if (s->rotation != 0.0f) {   // a circle round the origin holds every turn of it
+        float rx = fmaxf(fabsf(left), fabsf(right)), ry = fmaxf(fabsf(top), fabsf(bottom));
+        float radius = sqrtf(rx * rx + ry * ry);
+        left = top = -radius;
+        right = bottom = radius;
+    }
+    return s->pos.x + fmaxf(left, right) >= 0.0f && s->pos.x + fminf(left, right) <= r->screenWidth &&
+           s->pos.y + fmaxf(top, bottom) >= 0.0f && s->pos.y + fminf(top, bottom) <= r->screenHeight;
+}
+
 void opx_sprite_draw(OPXSpriteRenderer* r, const OPXSpriteDraw* sprite) {
-    if (r->count >= OPX_MAX_SPRITES) return;
+    // What has no picture or cannot be seen is not kept, so it costs nothing more
+    if (sprite->texture.id >= OPX_MAX_TEXTURES || !r->textures[sprite->texture.id].used) return;
+    const OPXTexture* tex = &r->textures[sprite->texture.id];
+    if (r->screenWidth > 0.0f && !on_screen(r, sprite, tex->width, tex->height)) {
+        r->culledNow++;
+        return;
+    }
+    if (r->count >= r->capacity) {   // more than ever before: make room, there is no limit
+        uint32_t bigger = r->capacity ? r->capacity * 2 : OPX_MAX_SPRITES;
+        OPXSpriteDraw* grown = realloc(r->drawQueue, sizeof(OPXSpriteDraw) * bigger);
+        if (!grown) return;
+        r->drawQueue = grown;
+        r->capacity = bigger;
+    }
     r->drawQueue[r->count++] = *sprite;
 }
 
@@ -432,60 +706,261 @@ int opx_sprite_compare(const OPXSpriteDraw* a, uint32_t seqA, const OPXSpriteDra
     return 0;
 }
 
-typedef struct { const OPXSpriteDraw* sprite; uint32_t seq; } SortEntry;
+// Sorting compares one number instead of following pointers: the layer in the top half, the depth
+// in the bottom (its bits turned so that integer order is float order). The submission order
+// breaks ties, as opx_sprite_compare does.
+typedef struct { uint64_t key; uint32_t seq; uint32_t pad; } SortEntry;
 
-static int compare_entries(const void* pa, const void* pb) {
-    const SortEntry* a = pa; const SortEntry* b = pb;
-    return opx_sprite_compare(a->sprite, a->seq, b->sprite, b->seq);
+static uint64_t sort_key(const OPXSpriteDraw* s) {
+    int layer = s->layer < -32768 ? -32768 : s->layer > 32767 ? 32767 : s->layer;
+    float depth = s->depth == 0.0f ? 0.0f : s->depth;   // -0 sorts as 0
+    uint32_t bits;
+    memcpy(&bits, &depth, sizeof(bits));
+    bits = (bits & 0x80000000u) ? ~bits : bits | 0x80000000u;
+    return ((uint64_t)(uint32_t)(layer + 32768) << 32) | bits;
 }
 
-static void emit_sprite(const OPXSpriteRenderer* r, const OPXSpriteDraw* sprite, int texW, int texH,
-                        SpriteVertex* out) {
-    // As opx_sprite() leaves them: no part chosen means all of it, no size means its own
-    OPXSpriteDraw whole = *sprite;
-    const OPXSpriteDraw* s = &whole;
-    if (whole.src.w == 0.0f && whole.src.h == 0.0f) whole.src = (OPXRect){0, 0, (float)texW, (float)texH};
-    if (whole.size.x == 0.0f && whole.size.y == 0.0f) whole.size = vec2(whole.src.w, whole.src.h);
-
-    float u0 = s->src.x / (float)texW,              v0 = s->src.y / (float)texH;
-    float u1 = (s->src.x + s->src.w) / (float)texW, v1 = (s->src.y + s->src.h) / (float)texH;
-    const float rect[4] = {u0, v0, u1, v1};
-    if (s->flipX) { float t = u0; u0 = u1; u1 = t; }
-    if (s->flipY) { float t = v0; v0 = v1; v1 = t; }
-
-    float col[4];
-    for (int i = 0; i < 3; i++)
-        col[i] = r->srgbTarget ? srgb_to_linear((float)s->color[i]) : (float)s->color[i] / 255.0f;
-    col[3] = (float)s->color[3] / 255.0f;
-
-    // Corners relative to the origin, then rotated
-    float ox = s->origin.x * s->size.x, oy = s->origin.y * s->size.y;
-    float cx[4] = {-ox, s->size.x - ox, s->size.x - ox, -ox};
-    float cy[4] = {-oy, -oy, s->size.y - oy, s->size.y - oy};
-    float us[4] = {u0, u1, u1, u0};
-    float vs[4] = {v0, v0, v1, v1};
-    float c = cosf(s->rotation), sn = sinf(s->rotation);
-
-    SpriteVertex corner[4];
-    for (int i = 0; i < 4; i++) {
-        corner[i].pos[0] = s->pos.x + cx[i] * c - cy[i] * sn;
-        corner[i].pos[1] = s->pos.y + cx[i] * sn + cy[i] * c;
-        corner[i].uv[0]  = us[i];
-        corner[i].uv[1]  = vs[i];
-        memcpy(corner[i].color, col, sizeof(col));
-        memcpy(corner[i].rect, rect, sizeof(rect));
+// Least significant byte first, each pass stable, so sprites with the same layer and depth keep
+// the order they were queued in. A byte that is the same in every key (most of the layer's) is
+// skipped. `spare` has room for `count` entries; the result ends up in `entries`.
+static void radix_sort(SortEntry* entries, SortEntry* spare, uint32_t count) {
+    SortEntry* from = entries;
+    SortEntry* to = spare;
+    for (int shift = 0; shift < 64; shift += 8) {
+        uint32_t counts[256] = {0};
+        for (uint32_t i = 0; i < count; i++) counts[(from[i].key >> shift) & 0xFF]++;
+        if (counts[(from[0].key >> shift) & 0xFF] == count) continue;   // all alike: nothing to do
+        uint32_t sum = 0;
+        for (int b = 0; b < 256; b++) { uint32_t c = counts[b]; counts[b] = sum; sum += c; }
+        for (uint32_t i = 0; i < count; i++) to[counts[(from[i].key >> shift) & 0xFF]++] = from[i];
+        SortEntry* t = from; from = to; to = t;
     }
-    static const int order[6] = {0, 1, 2, 0, 2, 3};
-    for (int i = 0; i < 6; i++) out[i] = corner[order[i]];
+    if (from != entries) memcpy(entries, from, sizeof(SortEntry) * count);
+}
+
+// ── Tiles kept on the GPU ─────────────────────────────────────────────────────
+
+bool opx_tiles_on_gpu(const OPXSpriteRenderer* r) { return r && r->device && !r->tilesOff; }
+
+static void bury(OPXSpriteRenderer* r, VkBuffer buffer, VkDeviceMemory memory) {
+    if (!buffer && !memory) return;
+    if (r->graveCount == r->graveCapacity) {
+        uint32_t bigger = r->graveCapacity ? r->graveCapacity * 2 : 64;
+        void* grown = realloc(r->graveyard, sizeof(*r->graveyard) * bigger);
+        if (!grown) {   // no room to wait: wait for the GPU instead
+            vkDeviceWaitIdle(r->device);
+            if (buffer) vkDestroyBuffer(r->device, buffer, NULL);
+            if (memory) vkFreeMemory(r->device, memory, NULL);
+            return;
+        }
+        r->graveyard = grown;
+        r->graveCapacity = bigger;
+    }
+    r->graveyard[r->graveCount].buffer = buffer;
+    r->graveyard[r->graveCount].memory = memory;
+    r->graveyard[r->graveCount].frame  = r->frameCounter;
+    r->graveCount++;
+}
+
+static void let_go(OPXSpriteRenderer* r, OPXTileChunk* c) {
+    bury(r, c->buffer, c->memory);
+    free(c->runs);
+    memset(c, 0, sizeof(*c));
+}
+
+int opx_tile_chunk_find(OPXSpriteRenderer* r, const void* owner, int cx, int cy, uint64_t hash) {
+    for (int i = 0; i < OPX_TILE_CHUNKS_KEPT; i++) {
+        OPXTileChunk* c = &r->chunks[i];
+        if (c->used && c->owner == owner && c->cx == cx && c->cy == cy) {
+            if (c->hash != hash) return -1;
+            c->lastFrame = r->frameCounter;
+            return i;
+        }
+    }
+    return -1;
+}
+
+int opx_tile_chunk_keep(OPXSpriteRenderer* r, const void* owner, int cx, int cy, uint64_t hash,
+                        const OPXTileInstance* tiles, uint32_t count, const OPXTileRun* runs, int runCount) {
+    // The same place made before from other tiles, else a free slot, else the one unseen longest
+    int slot = -1, oldest = -1;
+    for (int i = 0; i < OPX_TILE_CHUNKS_KEPT; i++) {
+        OPXTileChunk* c = &r->chunks[i];
+        if (c->used && c->owner == owner && c->cx == cx && c->cy == cy) { slot = i; break; }
+        if (!c->used) { if (slot < 0) slot = i; continue; }
+        if (c->lastFrame < r->frameCounter && (oldest < 0 || c->lastFrame < r->chunks[oldest].lastFrame)) oldest = i;
+    }
+    if (slot < 0) slot = oldest;
+    if (slot < 0) return -1;   // every kept chunk is on screen now
+    OPXTileChunk* c = &r->chunks[slot];
+    if (c->used) let_go(r, c);
+
+    OPXTileRun* runCopy = malloc(sizeof(OPXTileRun) * (size_t)(runCount > 0 ? runCount : 1));
+    if (!runCopy) return -1;
+    memcpy(runCopy, runs, sizeof(OPXTileRun) * (size_t)runCount);
+    if (count > 0) {
+        VkDeviceSize bytes = sizeof(OPXTileInstance) * (VkDeviceSize)count;
+        if (!opx_vk_create_buffer(r->device, r->physicalDevice, bytes, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
+                                  VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+                                  &c->buffer, &c->memory)) {
+            free(runCopy);
+            memset(c, 0, sizeof(*c));
+            return -1;
+        }
+        void* mapped;
+        vkMapMemory(r->device, c->memory, 0, bytes, 0, &mapped);
+        memcpy(mapped, tiles, (size_t)bytes);
+        vkUnmapMemory(r->device, c->memory);
+    }
+    c->used      = true;
+    c->owner     = owner;
+    c->cx        = cx;
+    c->cy        = cy;
+    c->hash      = hash;
+    c->lastFrame = r->frameCounter;
+    c->count     = count;
+    c->runs      = runCopy;
+    c->runCount  = runCount;
+    return slot;
+}
+
+void opx_tile_chunk_draw(OPXSpriteRenderer* r, int chunk, const OPXTileLook* look, int layer) {
+    if (chunk < 0 || chunk >= OPX_TILE_CHUNKS_KEPT || !r->chunks[chunk].used || r->chunks[chunk].count == 0) return;
+    if (r->tileQueueCount == r->tileQueueCapacity) {
+        uint32_t bigger = r->tileQueueCapacity ? r->tileQueueCapacity * 2 : 64;
+        struct OPXTileDrawItem* grown = realloc(r->tileQueue, sizeof(*grown) * bigger);
+        if (!grown) return;
+        r->tileQueue = grown;
+        r->tileQueueCapacity = bigger;
+    }
+    r->tileQueue[r->tileQueueCount++] = (struct OPXTileDrawItem){chunk, layer, *look};
+}
+
+static VkPipeline tile_pipeline(OPXSpriteRenderer* r, uint32_t shader) {
+    if (shader >= OPX_MAX_SHADERS || !r->pipelines[shader] || !r->shaderPaths[shader]) shader = 0;
+    if (!r->tilePipelines[shader] &&
+        !create_pipeline_from(r, r->tileVertPath, r->shaderPaths[shader], false, true, &r->tilePipelines[shader])) {
+        fprintf(stderr, "[Opxium Sprites] Cannot make the tile shader; tiles are drawn as sprites from now on\n");
+        r->tilesOff = true;
+        return VK_NULL_HANDLE;
+    }
+    return r->tilePipelines[shader];
+}
+
+static uint32_t record_tile_item(OPXSpriteRenderer* r, VkCommandBuffer cmd, const struct OPXTileDrawItem* item) {
+    const OPXTileChunk* c = &r->chunks[item->chunk];
+    const OPXTileLook* l = &item->look;
+    if (!c->used || l->texture.id >= OPX_MAX_TEXTURES || !r->textures[l->texture.id].used) return 0;
+    const OPXTexture* tex = &r->textures[l->texture.id];
+    bool paged = tex->page > 0;
+    TilePush push = {0};
+    push.base.screen[0] = r->screenWidth;
+    push.base.screen[1] = r->screenHeight;
+    push.base.time      = r->time;
+    push.camera[0] = l->camera.x;   push.camera[1] = l->camera.y;
+    push.middle[0] = l->middle.x;   push.middle[1] = l->middle.y;
+    push.zoom        = l->zoom;
+    push.tileSize    = l->tileSize;
+    push.heightScale = l->heightScale;
+    push.frameCount  = (float)l->frameCount;
+    push.cell[0]   = (float)l->cellW;               push.cell[1]   = (float)l->cellH;
+    push.stride[0] = (float)(l->cellW + l->spacing); push.stride[1] = (float)(l->cellH + l->spacing);
+    push.start[0]  = (float)(l->margin + tex->atlasX); push.start[1] = (float)(l->margin + tex->atlasY);
+    push.image[0]  = paged ? (float)OPX_ATLAS_SIZE : (float)tex->width;
+    push.image[1]  = paged ? (float)OPX_ATLAS_SIZE : (float)tex->height;
+    push.columns   = (float)(l->columns > 0 ? l->columns : 1);
+
+    VkDeviceSize offset = 0;
+    vkCmdBindVertexBuffers(cmd, 0, 1, &c->buffer, &offset);
+    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->pipelineLayout, 0, 1, &tex->set, 0, NULL);
+    vkCmdPushConstants(cmd, r->pipelineLayout, PUSH_STAGES, 0, sizeof(push), &push);
+    VkPipeline bound = VK_NULL_HANDLE;
+    uint32_t drawn = 0;
+    for (int i = 0; i < c->runCount; i++) {
+        VkPipeline p = tile_pipeline(r, c->runs[i].shader);
+        if (!p) return drawn;
+        if (p != bound) { vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, p); bound = p; }
+        vkCmdDraw(cmd, 6, c->runs[i].count, 0, c->runs[i].first);
+        r->drawCalls++;
+        drawn += c->runs[i].count;
+    }
+    return drawn;
+}
+
+static void emit_sprite(const OPXSpriteRenderer* r, const OPXSpriteDraw* s, const OPXTexture* tex, SpriteInstance* out) {
+    const int texW = tex->width, texH = tex->height;
+    const float pageW = tex->page > 0 ? (float)OPX_ATLAS_SIZE : (float)texW;
+    const float pageH = tex->page > 0 ? (float)OPX_ATLAS_SIZE : (float)texH;
+    const float ox = (float)tex->atlasX, oy = (float)tex->atlasY;
+    // As opx_sprite() leaves them: no part chosen means all of it, no size means its own
+    OPXRect src = s->src;
+    if (src.w == 0.0f && src.h == 0.0f) src = (OPXRect){0, 0, (float)texW, (float)texH};
+    Vec2 size = s->size;
+    if (size.x == 0.0f && size.y == 0.0f) size = vec2(src.w, src.h);
+
+    out->pos[0] = s->pos.x;
+    out->pos[1] = s->pos.y;
+    out->size[0] = size.x;
+    out->size[1] = size.y;
+    out->origin[0] = s->origin.x * size.x;
+    out->origin[1] = s->origin.y * size.y;
+    out->rotation = s->rotation;
+    out->flip = (float)((s->flipX ? 1 : 0) | (s->flipY ? 2 : 0));
+    out->rect[0] = (ox + src.x) / pageW;
+    out->rect[1] = (oy + src.y) / pageH;
+    out->rect[2] = (ox + src.x + src.w) / pageW;
+    out->rect[3] = (oy + src.y + src.h) / pageH;
+    for (int i = 0; i < 3; i++)
+        out->color[i] = r->srgbTarget ? r->srgbTable[s->color[i]] : (float)s->color[i] / 255.0f;
+    out->color[3] = (float)s->color[3] / 255.0f;
 }
 
 void opx_sprites_record(OPXSpriteRenderer* r, VkCommandBuffer cmd, VkExtent2D extent) {
-    if (r->count == 0) return;
+    r->drawn = r->drawCalls = r->tilesDrawn = 0;
+    r->culled = r->culledNow;
+    if (r->count == 0 && r->tileQueueCount == 0) return;
 
-    SortEntry* entries = malloc(sizeof(SortEntry) * r->count);
-    if (!entries) return;
-    for (uint32_t i = 0; i < r->count; i++) entries[i] = (SortEntry){&r->drawQueue[i], i};
-    qsort(entries, r->count, sizeof(SortEntry), compare_entries);
+    // Kept tiles in layer order, those of one layer in the order they were asked for
+    for (uint32_t i = 1; i < r->tileQueueCount; i++) {
+        struct OPXTileDrawItem item = r->tileQueue[i];
+        uint32_t j = i;
+        while (j > 0 && r->tileQueue[j - 1].layer > item.layer) { r->tileQueue[j] = r->tileQueue[j - 1]; j--; }
+        r->tileQueue[j] = item;
+    }
+    if (r->count == 0) {
+        VkViewport viewport = {0.0f, 0.0f, (float)extent.width, (float)extent.height, 0.0f, 1.0f};
+        VkRect2D scissor = {{0, 0}, extent};
+        vkCmdSetViewport(cmd, 0, 1, &viewport);
+        vkCmdSetScissor(cmd, 0, 1, &scissor);
+        for (uint32_t t = 0; t < r->tileQueueCount; t++) r->tilesDrawn += record_tile_item(r, cmd, &r->tileQueue[t]);
+        r->drawn = r->tilesDrawn;
+        return;
+    }
+
+    if (r->sortCapacity < r->count) {   // the entries and as many again to sort through
+        void* grown = realloc(r->sortScratch, sizeof(SortEntry) * 2 * (size_t)r->capacity);
+        if (!grown) return;
+        r->sortScratch = grown;
+        r->sortCapacity = r->capacity;
+    }
+    // A texture can be freed between queueing a sprite and now, so look again
+    SortEntry* entries = r->sortScratch;
+    uint32_t visible = 0;
+    for (uint32_t i = 0; i < r->count; i++) {
+        const OPXSpriteDraw* s = &r->drawQueue[i];
+        if (s->texture.id >= OPX_MAX_TEXTURES || !r->textures[s->texture.id].used) continue;
+        entries[visible++] = (SortEntry){sort_key(s), i, 0};
+    }
+    if (visible == 0) return;
+    radix_sort(entries, entries + r->sortCapacity, visible);
+
+    // Room for them all in this frame's vertices; the GPU has finished with this frame's buffer
+    if (visible > r->vertexCapacity[r->frame]) {
+        uint32_t room = r->vertexCapacity[r->frame] ? r->vertexCapacity[r->frame] : OPX_MAX_SPRITES;
+        while (room < visible) room *= 2;
+        if (!make_vertex_buffer(r, (int)r->frame, room) && !make_vertex_buffer(r, (int)r->frame, OPX_MAX_SPRITES)) return;
+        if (visible > r->vertexCapacity[r->frame]) visible = r->vertexCapacity[r->frame];
+    }
 
     VkViewport viewport = {0.0f, 0.0f, (float)extent.width, (float)extent.height, 0.0f, 1.0f};
     VkRect2D scissor = {{0, 0}, extent};
@@ -496,37 +971,49 @@ void opx_sprites_record(OPXSpriteRenderer* r, VkCommandBuffer cmd, VkExtent2D ex
     vkCmdSetScissor(cmd, 0, 1, &scissor);
     vkCmdBindVertexBuffers(cmd, 0, 1, &r->vertexBuffers[r->frame], &offset);
 
-    SpriteVertex* verts = r->mapped[r->frame];
+    SpriteInstance* instances = r->mapped[r->frame];
     uint32_t written = 0, runStart = 0;
-    uint32_t runTexture = UINT32_MAX;
+    VkDescriptorSet runSet = VK_NULL_HANDLE;   // pictures in one atlas page share it
     VkPipeline runPipeline = VK_NULL_HANDLE;
 
-    for (uint32_t i = 0; i < r->count; i++) {
-        const OPXSpriteDraw* s = entries[i].sprite;
-        if (s->texture.id >= OPX_MAX_TEXTURES || !r->textures[s->texture.id].used) continue;
+    uint32_t nextTiles = 0;
+    for (uint32_t i = 0; i < visible; i++) {
+        const OPXSpriteDraw* s = &r->drawQueue[entries[i].seq];
         const OPXTexture* tex = &r->textures[s->texture.id];
+        if (nextTiles < r->tileQueueCount && r->tileQueue[nextTiles].layer <= s->layer) {
+            // The kept tiles of this layer, and of any before it, go under its sprites
+            if (written > runStart) { vkCmdDraw(cmd, 6, written - runStart, 0, runStart); r->drawCalls++; }
+            runStart = written;
+            while (nextTiles < r->tileQueueCount && r->tileQueue[nextTiles].layer <= s->layer)
+                r->tilesDrawn += record_tile_item(r, cmd, &r->tileQueue[nextTiles++]);
+            vkCmdBindVertexBuffers(cmd, 0, 1, &r->vertexBuffers[r->frame], &offset);
+            runPipeline = VK_NULL_HANDLE;   // everything is chosen again for the sprites
+            runSet = VK_NULL_HANDLE;
+            memset(push.params, 0xFF, sizeof(push.params));   // never equal: pushed again
+        }
         const uint32_t shader = s->shader.id < OPX_MAX_SHADERS && r->pipelines[s->shader.id] ? s->shader.id : 0;
 
         // Sprites in a row that look the same to the GPU go in one draw call
         const VkPipeline pipeline = s->glow ? r->glowPipelines[shader] : r->pipelines[shader];
         const bool newShader = pipeline != runPipeline;
         const bool newParams = newShader || memcmp(push.params, s->params, sizeof(push.params)) != 0;
-        if (s->texture.id != runTexture || newParams) {
-            if (written > runStart) vkCmdDraw(cmd, written - runStart, 1, runStart, 0);
+        if (tex->set != runSet || newParams) {
+            if (written > runStart) { vkCmdDraw(cmd, 6, written - runStart, 0, runStart); r->drawCalls++; }
             runStart = written;
             if (newShader) vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
             if (newParams) {
                 memcpy(push.params, s->params, sizeof(push.params));
                 vkCmdPushConstants(cmd, r->pipelineLayout, PUSH_STAGES, 0, sizeof(push), &push);
             }
-            if (s->texture.id != runTexture)
+            if (tex->set != runSet)
                 vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->pipelineLayout, 0, 1, &tex->set, 0, NULL);
-            runTexture  = s->texture.id;
+            runSet      = tex->set;
             runPipeline = pipeline;
         }
-        emit_sprite(r, s, tex->width, tex->height, &verts[written]);
-        written += 6;
+        emit_sprite(r, s, tex, &instances[written]);
+        written++;
     }
-    if (written > runStart) vkCmdDraw(cmd, written - runStart, 1, runStart, 0);
-    free(entries);
+    if (written > runStart) { vkCmdDraw(cmd, 6, written - runStart, 0, runStart); r->drawCalls++; }
+    while (nextTiles < r->tileQueueCount) r->tilesDrawn += record_tile_item(r, cmd, &r->tileQueue[nextTiles++]);
+    r->drawn = visible + r->tilesDrawn;
 }

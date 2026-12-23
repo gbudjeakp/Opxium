@@ -13,9 +13,12 @@ CFLAGS += $(OPX_PKG_CFLAGS)
 ENGINE_ROOT ?= $(CURDIR)
 CFLAGS += -DOPXIUM_ROOT_DEFAULT=\"$(call native_path,$(ENGINE_ROOT))\"
 
-# Build modes
+# Build modes. The default is optimized with debug information; `make debug` is for stepping
+# through code in a debugger, `make release` is what `make share` gives players.
+OPTIMIZE ?= $(OPX_DEFAULT_OPTIMIZE)
 DEBUG_FLAGS := -g -O0 -DDEBUG
 RELEASE_FLAGS := -O2 -DNDEBUG
+CFLAGS += $(OPTIMIZE)
 
 # Directories
 SRC_DIR := src
@@ -55,23 +58,31 @@ SPV_SHADERS += $(patsubst $(SHADER_DIR)/%.frag,$(SHADER_BUILD_DIR)/%.frag.spv,$(
 
 LIB := $(LIB_DIR)/libopxium.a
 
-# Default target: debug build of the library and shaders
+# Default target: the library and shaders, optimized with debug information
 .PHONY: all
-all: debug
+all: lib
+	@echo "[DONE] Build complete. Next: make run"
 
 .PHONY: debug
-debug: CFLAGS += $(DEBUG_FLAGS)
-debug: lib
-	@echo "[DONE] Debug build complete. Next: make run"
+debug:
+	@$(MAKE) --no-print-directory lib OPTIMIZE="$(DEBUG_FLAGS)"
+	@echo "[DONE] Debug build complete (no optimization, for a debugger). Next: make run"
 
 .PHONY: release
-release: CFLAGS += $(RELEASE_FLAGS)
-release: lib
+release:
+	@$(MAKE) --no-print-directory lib OPTIMIZE="$(RELEASE_FLAGS)"
 	@echo "[DONE] Release build complete"
 
-# Engine library + shaders (what game projects depend on)
+# Engine library + shaders (what game projects depend on). The work is done by a second make
+# that runs one compiler per core.
 .PHONY: lib
+ifdef OPX_INNER
 lib: $(LIB) $(SPV_SHADERS)
+else
+lib:
+	@$(MAKE) --no-print-directory -j$(OPX_JOBS) OPX_INNER=1 lib
+endif
+FLAGS_STAMP := $(if $(OPX_INNER),$(call opx_flags_stamp,$(OBJ_DIR),$(CC) $(CFLAGS)))
 
 $(LIB): $(OBJS)
 	@mkdir -p $(LIB_DIR)
@@ -87,7 +98,7 @@ deps-check:
 		echo "Install them with 'make deps', or run 'make doctor' to see what is missing."; \
 		exit 1; }
 
-$(OBJ_DIR)/%.o: %.c | deps-check
+$(OBJ_DIR)/%.o: %.c $(FLAGS_STAMP) | deps-check
 	@mkdir -p $(dir $@)
 	@echo "[CC] $<"
 	@$(CC) $(CFLAGS) -c $< -o $@
@@ -204,15 +215,33 @@ features: lib
 features-check: lib
 	@$(MAKE) --no-print-directory -C $(FEATURES_DIR) OPXIUM_DIR="$(CURDIR)" all
 
-# Unit tests (no GPU needed): every tests/test_*.c is built and run
-.PHONY: test
-test: $(LIB)
-	@mkdir -p $(BUILD_DIR)/bin
-	@for t in tests/test_*.c; do \
-		name=$$(basename $$t .c); \
-		$(CC) $(CFLAGS) -iquote examples/coin-quest $$t $(LIB) -o $(BUILD_DIR)/bin/$$name $(OPX_LDLIBS) || exit 1; \
-		echo "[TEST] $$name"; \
-		./$(BUILD_DIR)/bin/$$name || exit 1; \
+# A stress test, built optimized as a shared game is: a 1024 x 1024 2.5D map and 100 000 moving
+# things, printing where the time of each frame goes. BENCH_SPRITES=n changes how many.
+BENCH_DIR := examples/bench
+
+.PHONY: bench
+bench: lib
+	@$(MAKE) --no-print-directory BUILD_DIR=build/package release
+	@echo "[RUN] $(BENCH_DIR)"
+	@$(MAKE) --no-print-directory -C $(BENCH_DIR) OPXIUM_DIR="$(CURDIR)" ENGINE_LIB="$(CURDIR)/build/package/lib/libopxium.a" run
+
+# Unit tests (no GPU needed): every tests/test_*.c is built (all at once, one per core) and run
+TEST_SRCS := $(wildcard tests/test_*.c)
+TEST_BINS := $(TEST_SRCS:tests/%.c=$(BUILD_DIR)/bin/%)
+
+$(BUILD_DIR)/bin/test_%: tests/test_%.c $(LIB)
+	@mkdir -p $(dir $@)
+	@$(CC) $(CFLAGS) -iquote examples/coin-quest $< $(LIB) -o $@ $(OPX_LDLIBS)
+
+.PHONY: test test-build
+test-build:
+	@$(MAKE) --no-print-directory -j$(OPX_JOBS) OPX_INNER=1 $(TEST_BINS)
+
+test: lib
+	@$(MAKE) --no-print-directory test-build
+	@for t in $(TEST_BINS); do \
+		echo "[TEST] $$(basename $$t)"; \
+		./$$t || exit 1; \
 	done
 	@$(MAKE) --no-print-directory lessons-check
 	@if command -v node >/dev/null 2>&1; then node tools/lessons_doc.js --check; fi
@@ -343,6 +372,7 @@ help:
 	@echo "  all / release - Build the engine library and shaders (debug / optimized)"
 	@echo "  lib           - Build only libopxium.a and shaders"
 	@echo "  island-art    - Regenerate docs/images/island.svg from the terrain generator"
+	@echo "  bench         - Stress test: a big 2.5D map and 100 000 moving things, with frame timings"
 	@echo "  factory-art   - Regenerate the roadmap factory art in docs/roadmap.html (needs Node)"
 	@echo "  uninstall     - Remove what make install put in place"
 	@echo "  version V=... - Change the version; merging that into main releases it"

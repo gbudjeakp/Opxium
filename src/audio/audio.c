@@ -27,6 +27,11 @@ typedef struct {
     float*              pcm;       // generated sounds only; a copy has its own
     ma_uint64           pcmFrames;
     bool                loaded, streamed, placed;
+    int                 group;     // OPXAudioGroup; 0 (effects) is where a sound starts
+    bool                fading, stopAtEnd;   // see opx_audio_update
+    bool                volumeSet;           // volume below was given; otherwise it is 1
+    float               volume;              // its own; what is heard is this times its group's
+    float               fadeTarget, fadeSpeed, restore;
     Vec3                position;
     float               fullRange, silentRange;   // 0 = the listener's
 } OPXSoundSlot;
@@ -43,6 +48,7 @@ struct OPXAudio {
     uint32_t       soundCount, soundCapacity;
     Voice          voices[OPX_MAX_VOICES];
     OPXListener    listener;
+    float          groupVolume[OPX_AUDIO_GROUPS];
 };
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -77,6 +83,23 @@ static void unload_slot(OPXSoundSlot* slot) {
     memset(slot, 0, sizeof(*slot));
 }
 
+// A sound's own volume, and what is heard: that times its group's. (Groups are kept here rather
+// than with miniaudio's sound groups, whose sounds stop following their own volume once sounds
+// have been moved between groups.)
+static float get_vol(const OPXSoundSlot* slot) { return slot->volumeSet ? slot->volume : 1.0f; }
+
+static void set_vol(OPXAudio* audio, OPXSoundSlot* slot, float volume) {
+    slot->volume = fmaxf(volume, 0.0f);
+    slot->volumeSet = true;
+    ma_sound_set_volume(&slot->sound, slot->volume * audio->groupVolume[slot->group]);
+}
+
+static void route(OPXAudio* audio, OPXSoundSlot* slot, int group) {
+    if (group < 0 || group >= OPX_AUDIO_GROUPS) group = OPX_AUDIO_EFFECTS;
+    slot->group = group;
+    set_vol(audio, slot, get_vol(slot));
+}
+
 static bool start_tone(OPXAudio* audio, OPXSoundSlot* slot, float* pcm, ma_uint64 frames) {
     if (ma_audio_buffer_ref_init(ma_format_f32, 1, pcm, frames, &slot->tone) != MA_SUCCESS) return false;
     slot->tone.sampleRate = SAMPLE_RATE;
@@ -101,6 +124,7 @@ static bool copy_slot(OPXAudio* audio, const OPXSoundSlot* source, OPXSoundSlot*
         return false;
     }
     slot->loaded = true;
+    route(audio, slot, source->group);
     return true;
 }
 
@@ -122,6 +146,7 @@ static bool start_audio(OPXAudio** outAudio, bool silent) {
         return false;
     }
     opx_audio_set_listener(audio, (OPXListener){{{0, 0, 0}}, {{1, 0, 0}}, 320.0f, 1280.0f});
+    for (int i = 0; i < OPX_AUDIO_GROUPS; i++) audio->groupVolume[i] = 1.0f;
     *outAudio = audio;
     return true;
 }
@@ -173,6 +198,7 @@ OPXSoundHandle opx_sound_load(OPXAudio* audio, const char* filePath, bool stream
     }
     slot->loaded   = true;
     slot->streamed = streaming;
+    route(audio, slot, OPX_AUDIO_EFFECTS);
     return (OPXSoundHandle){id};
 }
 
@@ -193,6 +219,7 @@ static OPXSoundHandle add_tone(OPXAudio* audio, float* pcm, ma_uint64 frames) {
         return OPX_INVALID_SOUND;
     }
     slot->pcmFrames = frames;
+    route(audio, slot, OPX_AUDIO_EFFECTS);
     return (OPXSoundHandle){id};
 }
 
@@ -231,7 +258,8 @@ OPXSoundHandle opx_sound_copy(OPXAudio* audio, OPXSoundHandle handle) {
     if (!slot) return OPX_INVALID_SOUND;
     slot->fullRange   = source->fullRange;
     slot->silentRange = source->silentRange;
-    ma_sound_set_volume(&slot->sound, ma_sound_get_volume(&source->sound));
+    route(audio, slot, source->group);
+    set_vol(audio, slot, get_vol(source));
     ma_sound_set_pitch(&slot->sound, ma_sound_get_pitch(&source->sound));
     ma_sound_set_looping(&slot->sound, ma_sound_is_looping(&source->sound));
     return made;
@@ -335,7 +363,7 @@ static void play_voice(OPXAudio* audio, OPXSoundHandle handle, const Vec3* posit
     if (!source) return;
     OPXSoundSlot wanted = {.placed = position != NULL, .fullRange = source->fullRange, .silentRange = source->silentRange};
     if (position) wanted.position = *position;
-    float volume = ma_sound_get_volume(&source->sound), loud = volume;
+    float volume = get_vol(source) * audio->groupVolume[source->group], loud = volume;
     if (position) {
         float fullRange, silentRange;
         slot_ranges(audio, &wanted, &fullRange, &silentRange);
@@ -380,7 +408,8 @@ static void play_voice(OPXAudio* audio, OPXSoundHandle handle, const Vec3* posit
     slot->silentRange = wanted.silentRange;
     if (slot->placed) place(audio, slot);
     else ma_sound_set_spatialization_enabled(&slot->sound, MA_FALSE);
-    ma_sound_set_volume(&slot->sound, volume);
+    slot->group = source->group;
+    set_vol(audio, slot, get_vol(source));
     ma_sound_set_pitch(&slot->sound, ma_sound_get_pitch(&source->sound));
     ma_sound_set_looping(&slot->sound, MA_FALSE);
     ma_sound_seek_to_pcm_frame(&slot->sound, 0);
@@ -417,7 +446,9 @@ bool opx_sound_is_playing(OPXAudio* audio, OPXSoundHandle handle) {
 
 void opx_sound_set_volume(OPXAudio* audio, OPXSoundHandle handle, float volume) {
     OPXSoundSlot* slot = slot_of(audio, handle);
-    if (slot) ma_sound_set_volume(&slot->sound, volume);
+    if (!slot) return;
+    slot->fading = slot->stopAtEnd = false;   // a volume given now wins over a fade
+    set_vol(audio, slot, volume);
 }
 
 void opx_sound_set_pitch(OPXAudio* audio, OPXSoundHandle handle, float pitch) {
@@ -455,6 +486,114 @@ void opx_sound_set_range(OPXAudio* audio, OPXSoundHandle handle, float fullRange
     slot->fullRange   = fmaxf(fullRange, 0.0f);
     slot->silentRange = silentRange > 0.0f ? fmaxf(silentRange, slot->fullRange + 0.001f) : 0.0f;
     if (slot->placed) place(audio, slot);
+}
+
+float opx_sound_volume(OPXAudio* audio, OPXSoundHandle handle) {
+    OPXSoundSlot* slot = slot_of(audio, handle);
+    return slot ? get_vol(slot) : 0.0f;
+}
+
+// Fades are done here, a step every frame, rather than by miniaudio: its own fades stop working
+// once a sound has been moved to another group
+void opx_audio_update(OPXAudio* audio, float dt) {
+    if (!audio || dt <= 0.0f) return;
+    for (uint32_t i = 0; i < audio->soundCount; i++) {
+        OPXSoundSlot* slot = audio->sounds[i];
+        if (!slot->loaded || !slot->fading) continue;
+        float v = get_vol(slot), step = slot->fadeSpeed * dt;
+        v = v < slot->fadeTarget ? fminf(v + step, slot->fadeTarget) : fmaxf(v - step, slot->fadeTarget);
+        set_vol(audio, slot, v);
+        if (v != slot->fadeTarget) continue;
+        slot->fading = false;
+        if (slot->stopAtEnd) {   // faded out: stopped, and as loud as before for next time
+            ma_sound_stop(&slot->sound);
+            set_vol(audio, slot, slot->restore);
+            slot->stopAtEnd = false;
+        }
+    }
+}
+
+static void start_fade(OPXAudio* audio, OPXSoundSlot* slot, float target, float seconds, bool stop) {
+    float now = get_vol(slot);
+    slot->fadeTarget = fmaxf(target, 0.0f);
+    slot->fadeSpeed  = fabsf(slot->fadeTarget - now) / seconds;
+    slot->fading     = slot->fadeSpeed > 0.0f;
+    slot->stopAtEnd  = stop;
+    if (!slot->fading && stop) {
+        ma_sound_stop(&slot->sound);
+        set_vol(audio, slot, slot->restore);
+        slot->stopAtEnd = false;
+    }
+}
+
+// What it is turned up to: during a fade out, what it was before
+static float full_volume(const OPXSoundSlot* slot) {
+    return slot->fading && slot->stopAtEnd ? slot->restore : get_vol(slot);
+}
+
+void opx_sound_fade(OPXAudio* audio, OPXSoundHandle handle, float volume, float seconds) {
+    OPXSoundSlot* slot = slot_of(audio, handle);
+    if (!slot) return;
+    if (seconds <= 0.0f) {
+        slot->fading = slot->stopAtEnd = false;
+        set_vol(audio, slot, fmaxf(volume, 0.0f));
+        return;
+    }
+    start_fade(audio, slot, volume, seconds, false);
+}
+
+void opx_sound_play_faded(OPXAudio* audio, OPXSoundHandle handle, float seconds) {
+    OPXSoundSlot* slot = slot_of(audio, handle);
+    if (!slot) return;
+    float full = full_volume(slot);
+    if (full <= 0.0f) full = 1.0f;
+    bool playing = ma_sound_is_playing(&slot->sound) && !slot->stopAtEnd;
+    if (!playing) {
+        if (ma_sound_is_playing(&slot->sound)) ma_sound_stop(&slot->sound);
+        if (ma_sound_at_end(&slot->sound)) ma_sound_seek_to_pcm_frame(&slot->sound, 0);
+        set_vol(audio, slot, seconds > 0.0f ? 0.0f : full);
+        ma_sound_start(&slot->sound);
+    }
+    slot->stopAtEnd = false;
+    slot->fading = false;
+    if (seconds > 0.0f) start_fade(audio, slot, full, seconds, false);
+    else set_vol(audio, slot, full);
+}
+
+void opx_sound_stop_faded(OPXAudio* audio, OPXSoundHandle handle, float seconds) {
+    OPXSoundSlot* slot = slot_of(audio, handle);
+    if (!slot) return;
+    slot->restore = full_volume(slot);
+    if (seconds <= 0.0f || !ma_sound_is_playing(&slot->sound)) {
+        slot->fading = false;
+        start_fade(audio, slot, 0.0f, 1.0f, true);   // at once
+        ma_sound_stop(&slot->sound);
+        set_vol(audio, slot, slot->restore);
+        slot->fading = slot->stopAtEnd = false;
+        return;
+    }
+    start_fade(audio, slot, 0.0f, seconds, true);
+}
+
+void opx_sound_set_group(OPXAudio* audio, OPXSoundHandle handle, OPXAudioGroup group) {
+    OPXSoundSlot* slot = slot_of(audio, handle);
+    if (!slot) return;
+    route(audio, slot, (int)group);
+    for (int i = 0; i < OPX_MAX_VOICES; i++)   // copies already made follow it
+        if (audio->voices[i].slot.loaded && audio->voices[i].source == handle.id) route(audio, &audio->voices[i].slot, (int)group);
+}
+
+void opx_audio_set_group_volume(OPXAudio* audio, OPXAudioGroup group, float volume) {
+    if (!audio || (int)group < 0 || group >= OPX_AUDIO_GROUPS) return;
+    audio->groupVolume[group] = fmaxf(volume, 0.0f);
+    for (uint32_t i = 0; i < audio->soundCount; i++)
+        if (audio->sounds[i]->loaded && audio->sounds[i]->group == (int)group) set_vol(audio, audio->sounds[i], get_vol(audio->sounds[i]));
+    for (int i = 0; i < OPX_MAX_VOICES; i++)
+        if (audio->voices[i].slot.loaded && audio->voices[i].slot.group == (int)group) set_vol(audio, &audio->voices[i].slot, get_vol(&audio->voices[i].slot));
+}
+
+float opx_audio_group_volume(const OPXAudio* audio, OPXAudioGroup group) {
+    return audio && (int)group >= 0 && group < OPX_AUDIO_GROUPS ? audio->groupVolume[group] : 0.0f;
 }
 
 void opx_audio_set_master_volume(OPXAudio* audio, float volume) {

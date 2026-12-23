@@ -1,5 +1,7 @@
 #include "platform.h"
 #include "opxium/engine.h"
+#include "opxium/shortcuts.h"
+#include "opxium/widgets.h"
 #include "opxium/instance.h"
 #include "opxium/surface.h"
 #include "opxium/device.h"
@@ -7,7 +9,6 @@
 #include "opxium/ecs.h"
 #include "opxium/physics.h"
 #include "opxium/audio.h"
-#include "opxium/ui.h"
 #include "opxium/project.h"
 #include "opxium/input.h"
 #include "opxium/run.h"
@@ -28,11 +29,18 @@
 #define OPX_RELOAD_CHECK_TIME 0.4
 
 // OPXIUM_SCREENSHOT=<file.png> saves frame number OPXIUM_SCREENSHOT_FRAME (default 30) and then
-// quits. Used for smoke tests and for the images in the docs.
+// quits. Used for smoke tests and for the images in the docs. Such a run always ends: at that
+// frame even if the picture cannot be taken, and after OPXIUM_SCREENSHOT_TIMEOUT seconds (default
+// 120) if that frame is never reached, saying what it was waiting for.
 static OPXScreenshot screenshot;
 static const char*    screenshotPath;
 static int            screenshotFrame = 30;
 static int            framesDrawn;
+static double         screenshotDeadline, screenshotLimit;
+
+// GPU waits give up after this long and are tried again on the next turn of the loop, so a driver
+// that never answers cannot hold the game (or the watchdog above) up for ever
+#define OPX_GPU_WAIT_NS 2000000000ull
 
 static bool capturing_this_frame(void) {
     return screenshotPath && screenshot.buffer && framesDrawn == screenshotFrame;
@@ -74,6 +82,8 @@ static OpxiumResult create_sync_objects(OpxiumEngine* engine) {
     printf("[Opxium] Sync objects created\n");
     return OPXIUM_SUCCESS;
 }
+
+static float ms_since(double start) { return (float)((glfwGetTime() - start) * 1000.0); }
 
 static void record_command_buffer(OpxiumEngine* engine, VkCommandBuffer cmd, uint32_t imageIndex) {
     VkCommandBufferBeginInfo beginInfo = {0};
@@ -134,11 +144,37 @@ static void update_sprites(OpxiumEngine* engine, uint32_t frame) {
     engine->camera.viewW = (float)winW;
     engine->camera.viewH = (float)winH;
     engine->sprites.time = (float)glfwGetTime();
+    engine->camera.shake = opx_shake_update(&engine->cameraShake, engine->realDeltaTime);
     opx_sprites_begin(&engine->sprites, frame, (float)winW, (float)winH);
     if (winW <= 0 || winH <= 0) return;
     opx_scene_draw(engine);
     if (engine->drawFn)
         engine->drawFn(engine, engine->deltaTime, engine->drawUserData);
+}
+
+// Arrow keys, Enter and Escape, and the first gamepad's d-pad, A and B, for moving between UI
+// controls. Each counts on the frame it goes down.
+static void read_navigation(OpxiumEngine* engine, OPXUIInput* input) {
+    GLFWwindow* w = engine->window.handle;
+    GLFWgamepadstate pad = {0};
+    bool hasPad = glfwJoystickIsGamepad(GLFW_JOYSTICK_1) && glfwGetGamepadState(GLFW_JOYSTICK_1, &pad);
+    bool typing = engine->input.textField != NULL || engine->input.waitForRelease;   // the keys are words now
+    bool held[6] = {
+        (!typing && glfwGetKey(w, GLFW_KEY_UP) == GLFW_PRESS) || (hasPad && pad.buttons[GLFW_GAMEPAD_BUTTON_DPAD_UP]),
+        (!typing && glfwGetKey(w, GLFW_KEY_DOWN) == GLFW_PRESS) || (hasPad && pad.buttons[GLFW_GAMEPAD_BUTTON_DPAD_DOWN]),
+        (!typing && glfwGetKey(w, GLFW_KEY_LEFT) == GLFW_PRESS) || (hasPad && pad.buttons[GLFW_GAMEPAD_BUTTON_DPAD_LEFT]),
+        (!typing && glfwGetKey(w, GLFW_KEY_RIGHT) == GLFW_PRESS) || (hasPad && pad.buttons[GLFW_GAMEPAD_BUTTON_DPAD_RIGHT]),
+        (!typing && (glfwGetKey(w, GLFW_KEY_ENTER) == GLFW_PRESS || glfwGetKey(w, GLFW_KEY_KP_ENTER) == GLFW_PRESS)) ||
+            (hasPad && pad.buttons[GLFW_GAMEPAD_BUTTON_A]),
+        (!typing && glfwGetKey(w, GLFW_KEY_ESCAPE) == GLFW_PRESS) || (hasPad && pad.buttons[GLFW_GAMEPAD_BUTTON_B]),
+    };
+    bool* pressed[6] = {&input->navUp, &input->navDown, &input->navLeft, &input->navRight, &input->navAccept, &input->navBack};
+    uint32_t now = 0;
+    for (int i = 0; i < 6; i++) {
+        if (held[i]) now |= 1u << i;
+        *pressed[i] = held[i] && !(engine->navWasDown & (1u << i));
+    }
+    engine->navWasDown = now;
 }
 
 static void update_ui(OpxiumEngine* engine, uint32_t frame) {
@@ -162,32 +198,63 @@ static void update_ui(OpxiumEngine* engine, uint32_t frame) {
     input.mouseReleased = !down && engine->mouseWasDown;
     input.scroll        = engine->input.scroll;
     engine->mouseWasDown = down;
+    read_navigation(engine, &input);
 
     opx_uirender_begin(&engine->uiRenderer, frame, (float)winW, (float)winH,
                        (float)engine->swapchain.extent.width / (float)winW);
-    opx_clay_ui_begin(&engine->clayUi, &input, (float)winW, (float)winH, engine->deltaTime);
-    if (engine->uiFn) engine->uiFn(engine, &input, engine->deltaTime, engine->uiUserData);
-    opx_clay_ui_end(&engine->clayUi, engine->deltaTime);
+    // The UI keeps moving while the game is paused
+    opx_clay_ui_begin(&engine->clayUi, &input, (float)winW, (float)winH, engine->realDeltaTime);
+    if (engine->uiFn) engine->uiFn(engine, &input, engine->realDeltaTime, engine->uiUserData);
+    if (engine->fade > 0.0f) {
+        uint32_t c = engine->fadeColor;
+        opx_ui_cover((Clay_Color){(float)((c >> 16) & 0xFF), (float)((c >> 8) & 0xFF), (float)(c & 0xFF), 255.0f * engine->fade});
+    }
+    opx_clay_ui_end(&engine->clayUi, engine->realDeltaTime);
+}
+
+static bool screenshot_overdue(OpxiumEngine* engine, const char* waitingFor) {
+    if (!screenshotPath || glfwGetTime() < screenshotDeadline) return false;
+    int w = 0, h = 0;
+    opxium_window_get_framebuffer_size(&engine->window, &w, &h);
+    fprintf(stderr, "[Opxium] No screenshot after %.0f seconds: %d of %d frames drawn, window %d x %d, waiting for %s; stopping\n",
+            screenshotLimit, framesDrawn, screenshotFrame, w, h, waitingFor);
+    engine->isRunning = false;
+    return true;
 }
 
 static void draw_one_frame(OpxiumEngine* engine) {
     uint32_t frame = engine->currentFrame;
 
     if (window_is_minimized(engine)) {
+        if (screenshot_overdue(engine, "the window to get a size")) return;
         glfwWaitEventsTimeout(0.05);   // nothing to draw on; do not spin
         return;
     }
     if (engine->window.framebufferResized) resize_swapchain(engine);
     if (!engine->isRunning) return;
 
-    vkWaitForFences(engine->device, 1, &engine->inFlightFences[frame], VK_TRUE, UINT64_MAX);
+    if (vkWaitForFences(engine->device, 1, &engine->inFlightFences[frame], VK_TRUE, OPX_GPU_WAIT_NS) == VK_TIMEOUT) {
+        if (!screenshot_overdue(engine, "the GPU to finish a frame"))
+            fprintf(stderr, "[Opxium] The GPU has not finished a frame in 2 seconds; still waiting\n");
+        return;
+    }
+    if (screenshot_overdue(engine, "frames to be drawn")) return;
+    double t = glfwGetTime();
     if (engine->spritesReady) update_sprites(engine, frame);
+    engine->stats.draw = ms_since(t);
+    t = glfwGetTime();
     if (engine->uiReady) update_ui(engine, frame);
+    engine->stats.ui = ms_since(t);
 
     uint32_t imageIndex;
     VkResult result = vkAcquireNextImageKHR(engine->device, engine->swapchain.handle,
-                                            UINT64_MAX, engine->imageAvailableSemaphores[frame],
+                                            OPX_GPU_WAIT_NS, engine->imageAvailableSemaphores[frame],
                                             VK_NULL_HANDLE, &imageIndex);
+    if (result == VK_TIMEOUT || result == VK_NOT_READY) {
+        if (!screenshot_overdue(engine, "the window to give an image to draw on"))
+            fprintf(stderr, "[Opxium] The window has not given an image to draw on in 2 seconds; still waiting\n");
+        return;
+    }
     if (result == VK_ERROR_OUT_OF_DATE_KHR) {
         engine->window.framebufferResized = true;   // remade at the start of the next frame
         return;
@@ -200,7 +267,14 @@ static void draw_one_frame(OpxiumEngine* engine) {
 
     vkResetFences(engine->device, 1, &engine->inFlightFences[frame]);
     vkResetCommandBuffer(engine->commandBuffers[frame], 0);
+    t = glfwGetTime();
     record_command_buffer(engine, engine->commandBuffers[frame], imageIndex);
+    engine->stats.record    = ms_since(t);
+    engine->stats.sprites   = engine->sprites.drawn;
+    engine->stats.spritesCulled = engine->sprites.culled;
+    engine->stats.drawCalls = engine->sprites.drawCalls;
+    engine->stats.tiles = engine->sprites.tilesDrawn;
+    engine->stats.atlasPages = (uint32_t)opx_atlas_pages(&engine->sprites);
 
     VkSemaphore waitSems[]   = {engine->imageAvailableSemaphores[frame]};
     VkSemaphore signalSems[] = {engine->renderFinishedSemaphores[frame]};
@@ -246,6 +320,9 @@ static void draw_one_frame(OpxiumEngine* engine) {
         else
             fprintf(stderr, "[Opxium] Could not save screenshot %s\n", screenshotPath);
         engine->isRunning = false;
+    } else if (screenshotPath && framesDrawn >= screenshotFrame) {
+        fprintf(stderr, "[Opxium] Frame %d drawn but no screenshot taken (screenshots are unavailable on this device); stopping\n", framesDrawn);
+        engine->isRunning = false;
     }
     framesDrawn++;
     engine->currentFrame = (frame + 1) % MAX_FRAMES_IN_FLIGHT;
@@ -263,7 +340,7 @@ static void draw_frame(OpxiumEngine* engine) {
 static void redraw_while_resizing(void* userData) {
     OpxiumEngine* engine = userData;
     if (!engine->isRunning) return;
-    engine->deltaTime = 0.0f;
+    engine->deltaTime = engine->realDeltaTime = 0.0f;
     draw_frame(engine);
 }
 
@@ -395,7 +472,6 @@ OpxiumResult opxium_engine_init(OpxiumEngine* engine, const OpxiumConfig* reques
     opx_world_init(&engine->ecs);
     opx_physics_init(&engine->physics);
     engine->listenerFollowsCamera = true;
-    opx_ui_init(&engine->ui, config->windowWidth, config->windowHeight);
     if (!opx_audio_init(&engine->audio)) {
         fprintf(stderr, "[Opxium] Audio init failed — continuing without audio\n");
         engine->audio = NULL;
@@ -412,6 +488,9 @@ OpxiumResult opxium_engine_init(OpxiumEngine* engine, const OpxiumConfig* reques
 
     // Sprites are non-fatal too: without them the window still shows the UI
     engine->camera = opx_camera_default();
+    engine->cameraShake = opx_shake_make(12.0f);
+    engine->timeScale = 1.0f;
+    engine->music = OPX_INVALID_SOUND;
     {
         char spriteVert[OPX_PATH_MAX], spriteFrag[OPX_PATH_MAX];
         if (opx_engine_resource_path("build/shaders/sprite.vert.spv", spriteVert, sizeof(spriteVert)) &&
@@ -440,6 +519,7 @@ OpxiumResult opxium_engine_init(OpxiumEngine* engine, const OpxiumConfig* reques
         int winW, winH;
         glfwGetWindowSize(engine->window.handle, &winW, &winH);
         engine->uiReady = opx_clay_ui_init(&engine->clayUi, &engine->uiRenderer, (float)winW, (float)winH);
+        engine->clayUi.keyboard = &engine->input;
         if (!engine->uiReady) opx_uirender_destroy(&engine->uiRenderer);
     }
     if (!engine->uiReady) fprintf(stderr, "[Opxium] UI disabled (is the engine built? set OPXIUM_ROOT if it moved)\n");
@@ -451,6 +531,9 @@ OpxiumResult opxium_engine_init(OpxiumEngine* engine, const OpxiumConfig* reques
         const char* frame = getenv("OPXIUM_SCREENSHOT_FRAME");
         if (frame && atoi(frame) > 0) screenshotFrame = atoi(frame);
         framesDrawn = 0;
+        const char* limit = getenv("OPXIUM_SCREENSHOT_TIMEOUT");
+        screenshotLimit    = limit && atof(limit) > 0 ? atof(limit) : 120.0;
+        screenshotDeadline = engine->lastFrameTime + screenshotLimit;
         if (!opx_screenshot_create(&screenshot, engine->device, engine->physicalDevice,
                                    engine->swapchain.imageFormat, engine->swapchain.extent))
             fprintf(stderr, "[Opxium] Screenshots unavailable on this device\n");
@@ -485,12 +568,30 @@ void opxium_engine_run(OpxiumEngine* engine) {
         opx_input_update(&engine->input);
 
         double now = glfwGetTime();
-        engine->deltaTime = (float)fmin(now - engine->lastFrameTime, OPX_MAX_FRAME_TIME);
+        float real = (float)fmin(now - engine->lastFrameTime, OPX_MAX_FRAME_TIME);
         engine->lastFrameTime = now;
+        // The game's time: stopped while paused or in a hit stop, slower or faster with timeScale
+        engine->realDeltaTime = real;
+        float scale = engine->paused || engine->hitStop > 0.0f ? 0.0f : fmaxf(engine->timeScale, 0.0f);
+        engine->hitStop = fmaxf(engine->hitStop - real, 0.0f);
+        engine->deltaTime = real * scale;
+        engine->gameTime += engine->deltaTime;
+        opx_fade_update(engine, real);
+        opx_audio_update(engine->audio, real);
 
+        OPXFrameStats* stats = &engine->stats;
+        if (engine->frameStart > 0.0) {
+            stats->frame = ms_since(engine->frameStart);
+            stats->busy  = stats->update + stats->fixed + stats->draw + stats->ui + stats->record;
+            stats->wait  = fmaxf(stats->frame - stats->busy, 0.0f);
+        }
+        engine->frameStart = now;
+        double t = glfwGetTime();
         if (engine->updateFn) engine->updateFn(engine, engine->deltaTime, engine->updateUserData);
         opx_world_run_systems(&engine->ecs, OPX_PHASE_UPDATE, engine->deltaTime);
+        stats->update = ms_since(t);
 
+        t = glfwGetTime();
         const float step = engine->config.fixedTimestep > 0.0f ? engine->config.fixedTimestep : 1.0f / 60.0f;
         int steps = opxium_fixed_steps(&engine->fixedAccumulator, engine->deltaTime, step, OPX_MAX_FIXED_STEPS);
         for (int i = 0; i < steps; i++) {
@@ -498,6 +599,8 @@ void opxium_engine_run(OpxiumEngine* engine) {
             opx_world_run_systems(&engine->ecs, OPX_PHASE_FIXED_UPDATE, step);
             opx_physics_step(&engine->physics, step);
         }
+        stats->fixed = ms_since(t);
+        stats->fixedSteps = steps;
         if (engine->listenerFollowsCamera && engine->camera.viewW > 0.0f)
             opx_audio_set_listener(engine->audio, opx_listener_from_camera(&engine->camera));
         draw_frame(engine);
@@ -594,6 +697,7 @@ void opxium_engine_shutdown(OpxiumEngine* engine) {
     opx_assets_free(engine);
     opx_audio_destroy(engine->audio);
     opx_world_destroy(&engine->ecs);
+    opx_events_free(&engine->events);
     opx_physics_destroy(&engine->physics);
 
     // Destroy in reverse order of creation
@@ -631,9 +735,11 @@ int opx_game_run(const OPXGame* game) {
     config.projectRoot = ".";
     if (opxium_engine_init(engine, &config) != OPXIUM_SUCCESS) {
         fprintf(stderr, "[Opxium] Could not start. The messages above say why; `make doctor` checks your setup\n");
-        if (engine->project.shared)
-            opx_platform_alert(engine->project.title, "The game could not start. It needs a graphics card with Vulkan; "
-                                                      "installing its newest driver usually helps.");
+        // A box that waits for a click would hold up a run nobody watches (tests, CI) for ever
+        bool watched = !getenv("CI") && !getenv("OPXIUM_SCREENSHOT");
+        if (engine->project.shared && watched)
+            opx_platform_alert(engine->project.title, "The game could not start because nothing on this computer can draw "
+                                                      "with Vulkan. Installing the newest graphics driver usually helps.");
         free(engine);
         return EXIT_FAILURE;
     }

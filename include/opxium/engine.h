@@ -1,6 +1,7 @@
 #ifndef OPXIUM_ENGINE_H
 #define OPXIUM_ENGINE_H
 
+#include "events.h"
 #include "types.h"
 #include "window.h"
 #include "swapchain.h"
@@ -11,6 +12,7 @@
 #include "ui.h"
 #include "ui_renderer.h"
 #include "clay_ui.h"
+#include "widgets.h"
 #include "sprite_renderer.h"
 #include "camera.h"
 #include "assets.h"
@@ -18,8 +20,30 @@
 #include "level.h"
 #include "project.h"
 #include "input.h"
+#include "tween.h"
 
 #define MAX_FRAMES_IN_FLIGHT 2
+
+// How long the last frame took, and where the time went: engine->stats. Times are in milliseconds.
+// `busy` is the work of the frame, the parts below added up; `frame` also counts waiting for the
+// screen, so at 60 frames a second it is about 16.7 however little there is to do. A game is fast
+// enough while busy stays well under frame.
+typedef struct {
+    float    frame;          // from the start of one frame to the start of the next
+    float    busy;           // all of the frame but the waiting
+    float    update;         // your update and the update systems
+    float    fixed;          // your fixed updates, fixed systems and physics, all steps together
+    float    draw;           // the scene and your draw function
+    float    ui;             // your UI function and laying it out
+    float    record;         // sorting the sprites and handing everything to the GPU
+    float    wait;           // the rest of the frame: mostly waiting for the GPU and the screen
+    int      fixedSteps;     // how many fixed steps ran
+    uint32_t sprites;        // drawn, after those off the screen were left out
+    uint32_t spritesCulled;  // off the screen, so not drawn
+    uint32_t drawCalls;      // batches of sprites the GPU was given; fewer is faster
+    uint32_t tiles;          // of the sprites, map tiles drawn from chunks kept on the GPU
+    uint32_t atlasPages;     // shared textures small pictures are packed into
+} OPXFrameStats;
 
 typedef void (*OpxiumUpdateFn)(OpxiumEngine* engine, float dt, void* userData);
 // Called once per frame to submit sprites for drawing (see opx_sprite_draw). Runs after the update
@@ -60,7 +84,6 @@ struct OpxiumEngine {
     OPXPhysicsWorld  physics;
     OPXAudio*        audio;
     bool             listenerFollowsCamera;   // true to begin with; see "Sound with a place" in audio.h
-    OPXUIContext     ui;
 
     // Project layout and named input actions (input/controls.json)
     OPXProject       project;
@@ -69,6 +92,7 @@ struct OpxiumEngine {
     // Sprites and the camera that maps world positions to the screen
     OPXSpriteRenderer sprites;
     OPXCamera         camera;
+    OPXShake          cameraShake;     // see opx_camera_shake
     bool              spritesReady;
 
     // Loaded files (see assets.h) and the current scene (see scene.h)
@@ -94,8 +118,25 @@ struct OpxiumEngine {
     OPXClayUI        clayUi;
     bool             uiReady;
     bool             mouseWasDown;
+    uint32_t         navWasDown;      // keys and buttons that move between UI controls
+    OPXFrameStats    stats;           // the last frame's timings and counts
+    double           frameStart;
     double           lastFrameTime;
-    float            deltaTime;
+    float            deltaTime;       // the game's seconds since the last frame: 0 while paused (see below)
+
+    // Time (see opx_pause, opx_time_scale and opx_hit_stop in shortcuts.h)
+    float            realDeltaTime;   // seconds since the last frame, whatever the game's time does
+    float            timeScale;       // 1 is normal, 0.5 slow motion
+    bool             paused;
+    float            hitStop;         // seconds the game's time stays stopped
+    double           gameTime;        // seconds the game's time has run
+
+    // The screen going dark and coming back (see opx_fade_out in shortcuts.h)
+    float            fade, fadeTarget, fadeSpeed;   // 0 clear, 1 covered
+    uint32_t         fadeColor;                     // 0xRRGGBB
+    char             fadeScene[OPX_SCENE_NAME_MAX]; // changed to once the screen is covered
+    OPXSoundHandle   music;                         // see opx_music_play
+    OPXEvents        events;                        // the game's events, see events.h
 
     // Game hooks
     OpxiumUpdateFn   updateFn;

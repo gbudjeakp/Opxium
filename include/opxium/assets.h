@@ -19,24 +19,26 @@
 // turns that off.
 
 #define OPX_ASSET_KEY_MAX 192
-#define OPX_ASSET_MAX     512
 
 // ── Name -> handle table (the cache behind the loaders) ───────────────────────
 
 typedef struct {
     char     key[OPX_ASSET_KEY_MAX];
     uint32_t value;
+    uint32_t hash;   // of the key, so most entries are passed over without comparing text
 } OPXAssetEntry;
 
+// Grows as needed: there is no limit on how many names it holds. All zero is an empty table.
 typedef struct {
-    OPXAssetEntry entries[OPX_ASSET_MAX];
-    int           count;
+    OPXAssetEntry* entries;
+    int            count, capacity;
 } OPXAssetMap;
 
 bool opx_assetmap_find(const OPXAssetMap* map, const char* key, uint32_t* value);
 
-// False if the table is full or the key is too long. Adding an existing key replaces its value.
+// False if the key is too long or there is no memory. Adding an existing key replaces its value.
 bool opx_assetmap_add(OPXAssetMap* map, const char* key, uint32_t value);
+void opx_assetmap_free(OPXAssetMap* map);
 
 // ── Art: pictures and animations ──────────────────────────────────────────────
 

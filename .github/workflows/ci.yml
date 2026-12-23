@@ -142,13 +142,22 @@ jobs:
           bsdtar -C "$player" -xf packed-game/build/*.zip
           find "$player" -type f
           rm -rf ~/.opxium packed-game
-          # This computer has no graphics card, so Mesa draws with the processor and stands in for a driver
+          # This computer has no graphics card, so Mesa draws with the processor and stands in for a
+          # driver. It goes in a folder of its own with the libraries it needs, as on a player's computer.
           cp /ucrt64/bin/vulkan-1.dll "$player/packed-game/"
-          export VK_DRIVER_FILES="$(cygpath -w /ucrt64/share/vulkan/icd.d/lvp_icd*.json)"
+          driver="$(cygpath "$RUNNER_TEMP")/cpu-vulkan"
+          mkdir -p "$driver"
+          cp /ucrt64/bin/vulkan_lvp.dll "$driver/"
+          ldd /ucrt64/bin/vulkan_lvp.dll | awk '$3 ~ /^\/ucrt64\// { print $3 }' | xargs -r cp -t "$driver/"
+          sed 's#"library_path": *"[^"]*"#"library_path": "vulkan_lvp.dll"#' /ucrt64/share/vulkan/icd.d/lvp_icd*.json > "$driver/lvp_icd.json"
+          ls "$driver"
+          export VK_DRIVER_FILES="$(cygpath -w "$driver/lvp_icd.json")"
+          export VK_LOADER_DEBUG=error,warn,driver
           export OPXIUM_SCREENSHOT="$(cygpath -m "$RUNNER_TEMP")/packed.png"
           cd "$player/packed-game"
           status=0
-          PATH=/usr/bin:/c/Windows/System32 ./packed-game.exe > log.txt 2>&1 || status=$?
+          export OPXIUM_SCREENSHOT_TIMEOUT=120
+          PATH="/usr/bin:/c/Windows/System32:$driver" timeout 180 ./packed-game.exe > log.txt 2>&1 || status=$?
           cat log.txt
           echo "exit $status"
           test $status = 0 && test -s "$OPXIUM_SCREENSHOT"
