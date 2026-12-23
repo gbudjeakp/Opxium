@@ -70,6 +70,11 @@ bool  opx_fading(const OpxiumEngine* engine);
 float opx_fade_amount(const OpxiumEngine* engine);   // 0 clear to 1 covered
 void  opx_fade_update(OpxiumEngine* engine, float realDt);   // the engine calls this every frame
 
+// ── Frames ─────────────────────────────────────────────────────────────────────
+// With "lowPower" in config/game.json, draws at the full rate for this many seconds (for an
+// animation that is not started by input). Does nothing otherwise.
+void opx_redraw(OpxiumEngine* engine, float seconds);
+
 // ── Music ─────────────────────────────────────────────────────────────────────
 // One piece of music at a time, from the game's audio folder, playing round and round. A new
 // one fades in while the old one fades out. It is in the music group (see audio.h) so a volume

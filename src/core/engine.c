@@ -1,3 +1,4 @@
+#include "platform.h"
 #include "opxium/engine.h"
 #include "opxium/shortcuts.h"
 #include "opxium/widgets.h"
@@ -28,11 +29,18 @@
 #define OPX_RELOAD_CHECK_TIME 0.4
 
 // OPXIUM_SCREENSHOT=<file.png> saves frame number OPXIUM_SCREENSHOT_FRAME (default 30) and then
-// quits. Used for smoke tests and for the images in the docs.
+// quits. Used for smoke tests and for the images in the docs. Such a run always ends: at that
+// frame even if the picture cannot be taken, and after OPXIUM_SCREENSHOT_TIMEOUT seconds (default
+// 120) if that frame is never reached, saying what it was waiting for.
 static OPXScreenshot screenshot;
 static const char*    screenshotPath;
 static int            screenshotFrame = 30;
 static int            framesDrawn;
+static double         screenshotDeadline, screenshotLimit;
+
+// GPU waits give up after this long and are tried again on the next turn of the loop, so a driver
+// that never answers cannot hold the game (or the watchdog above) up for ever
+#define OPX_GPU_WAIT_NS 2000000000ull
 
 static bool capturing_this_frame(void) {
     return screenshotPath && screenshot.buffer && framesDrawn == screenshotFrame;
@@ -204,17 +212,33 @@ static void update_ui(OpxiumEngine* engine, uint32_t frame) {
     opx_clay_ui_end(&engine->clayUi, engine->realDeltaTime);
 }
 
+static bool screenshot_overdue(OpxiumEngine* engine, const char* waitingFor) {
+    if (!screenshotPath || glfwGetTime() < screenshotDeadline) return false;
+    int w = 0, h = 0;
+    opxium_window_get_framebuffer_size(&engine->window, &w, &h);
+    fprintf(stderr, "[Opxium] No screenshot after %.0f seconds: %d of %d frames drawn, window %d x %d, waiting for %s; stopping\n",
+            screenshotLimit, framesDrawn, screenshotFrame, w, h, waitingFor);
+    engine->isRunning = false;
+    return true;
+}
+
 static void draw_one_frame(OpxiumEngine* engine) {
     uint32_t frame = engine->currentFrame;
 
     if (window_is_minimized(engine)) {
+        if (screenshot_overdue(engine, "the window to get a size")) return;
         glfwWaitEventsTimeout(0.05);   // nothing to draw on; do not spin
         return;
     }
     if (engine->window.framebufferResized) resize_swapchain(engine);
     if (!engine->isRunning) return;
 
-    vkWaitForFences(engine->device, 1, &engine->inFlightFences[frame], VK_TRUE, UINT64_MAX);
+    if (vkWaitForFences(engine->device, 1, &engine->inFlightFences[frame], VK_TRUE, OPX_GPU_WAIT_NS) == VK_TIMEOUT) {
+        if (!screenshot_overdue(engine, "the GPU to finish a frame"))
+            fprintf(stderr, "[Opxium] The GPU has not finished a frame in 2 seconds; still waiting\n");
+        return;
+    }
+    if (screenshot_overdue(engine, "frames to be drawn")) return;
     double t = glfwGetTime();
     if (engine->spritesReady) update_sprites(engine, frame);
     engine->stats.draw = ms_since(t);
@@ -224,8 +248,13 @@ static void draw_one_frame(OpxiumEngine* engine) {
 
     uint32_t imageIndex;
     VkResult result = vkAcquireNextImageKHR(engine->device, engine->swapchain.handle,
-                                            UINT64_MAX, engine->imageAvailableSemaphores[frame],
+                                            OPX_GPU_WAIT_NS, engine->imageAvailableSemaphores[frame],
                                             VK_NULL_HANDLE, &imageIndex);
+    if (result == VK_TIMEOUT || result == VK_NOT_READY) {
+        if (!screenshot_overdue(engine, "the window to give an image to draw on"))
+            fprintf(stderr, "[Opxium] The window has not given an image to draw on in 2 seconds; still waiting\n");
+        return;
+    }
     if (result == VK_ERROR_OUT_OF_DATE_KHR) {
         engine->window.framebufferResized = true;   // remade at the start of the next frame
         return;
@@ -291,6 +320,9 @@ static void draw_one_frame(OpxiumEngine* engine) {
         else
             fprintf(stderr, "[Opxium] Could not save screenshot %s\n", screenshotPath);
         engine->isRunning = false;
+    } else if (screenshotPath && framesDrawn >= screenshotFrame) {
+        fprintf(stderr, "[Opxium] Frame %d drawn but no screenshot taken (screenshots are unavailable on this device); stopping\n", framesDrawn);
+        engine->isRunning = false;
     }
     framesDrawn++;
     engine->currentFrame = (frame + 1) % MAX_FRAMES_IN_FLIGHT;
@@ -323,6 +355,10 @@ OpxiumConfig opxium_default_config(void) {
     config.fixedTimestep = 1.0f / 60.0f;
     config.fullscreen = false;
     config.hotReload = true;
+    config.vsync = true;
+    config.maxFps = 0;
+    config.backgroundFps = 15;
+    config.lowPower = false;
     return config;
 }
 
@@ -370,6 +406,13 @@ OpxiumResult opxium_engine_init(OpxiumEngine* engine, const OpxiumConfig* reques
         opxium_window_destroy(&engine->window);
         return result;
     }
+
+    VkPhysicalDeviceProperties gpu;
+    vkGetPhysicalDeviceProperties(engine->physicalDevice, &gpu);
+    engine->softwareGpu = gpu.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU;
+    if (engine->softwareGpu && config->maxFps == 0)
+        printf("[Opxium] No GPU: the processor draws, at most 30 frames a second (\"maxFps\" in config/game.json changes it)\n");
+    opxium_swapchain_set_vsync(config->vsync);
 
     result = opxium_create_logical_device(
         engine->physicalDevice,
@@ -446,6 +489,9 @@ OpxiumResult opxium_engine_init(OpxiumEngine* engine, const OpxiumConfig* reques
     }
 
     opx_input_init(&engine->input, engine->window.handle);
+    if (opx_platform_pad_in_x_mode())
+        fprintf(stderr, "[Opxium Input] There is a Logitech gamepad, but macOS cannot use it in X mode. "
+                        "Put the X/D switch on the gamepad at D\n");
     if (opx_input_load_map(&engine->input, &engine->project, "controls.json"))
         opx_input_load_player_map(&engine->input, &engine->project);
 
@@ -496,6 +542,9 @@ OpxiumResult opxium_engine_init(OpxiumEngine* engine, const OpxiumConfig* reques
         const char* frame = getenv("OPXIUM_SCREENSHOT_FRAME");
         if (frame && atoi(frame) > 0) screenshotFrame = atoi(frame);
         framesDrawn = 0;
+        const char* limit = getenv("OPXIUM_SCREENSHOT_TIMEOUT");
+        screenshotLimit    = limit && atof(limit) > 0 ? atof(limit) : 120.0;
+        screenshotDeadline = engine->lastFrameTime + screenshotLimit;
         if (!opx_screenshot_create(&screenshot, engine->device, engine->physicalDevice,
                                    engine->swapchain.imageFormat, engine->swapchain.extent))
             fprintf(stderr, "[Opxium] Screenshots unavailable on this device\n");
@@ -510,6 +559,39 @@ OpxiumResult opxium_engine_init(OpxiumEngine* engine, const OpxiumConfig* reques
 
     printf("[Opxium] Engine initialized successfully\n");
     return OPXIUM_SUCCESS;
+}
+
+// Between frames the engine sleeps instead of drawing frames nobody needs: to the frame rate it
+// may draw at (maxFps, 30 without a GPU, backgroundFps behind other windows), and in lowPower
+// until there is input, something asks for frames, or a quarter of a second has gone by.
+#define OPX_IDLE_FRAME_TIME 0.25
+#define OPX_AWAKE_AFTER_INPUT 0.5
+
+static int frame_rate_cap(const OpxiumEngine* engine) {
+    int fps = engine->config.maxFps;
+    if (fps == 0 && engine->softwareGpu) fps = 30;
+    if (screenshotPath) return fps;   // a test is not slowed by a window that lost focus
+    int behind = engine->config.backgroundFps;
+    if (behind > 0 && !glfwGetWindowAttrib(engine->window.handle, GLFW_FOCUSED) && (fps == 0 || behind < fps)) fps = behind;
+    return fps;
+}
+
+static void wait_for_next_frame(OpxiumEngine* engine) {
+    int fps = frame_rate_cap(engine);
+    double interval = fps > 0 ? 1.0 / fps : 0.0;
+    double now = glfwGetTime();
+    bool idle = engine->config.lowPower && !screenshotPath && now >= engine->redrawUntil && !opx_fading(engine);
+    if (idle && interval < OPX_IDLE_FRAME_TIME) interval = OPX_IDLE_FRAME_TIME;
+    double target = engine->frameStart + interval;
+    while (now < target - 0.0005 && engine->isRunning && !opxium_window_should_close(&engine->window)) {
+        glfwWaitEventsTimeout(target - now);   // input is still taken in while waiting
+        double woke = glfwGetTime();
+        if (idle && woke < target - 0.0005) {   // woken by input: answer it at once, at the full rate
+            engine->redrawUntil = woke + OPX_AWAKE_AFTER_INPUT;
+            return;
+        }
+        now = woke;
+    }
 }
 
 void opxium_engine_run(OpxiumEngine* engine) {
@@ -566,6 +648,7 @@ void opxium_engine_run(OpxiumEngine* engine) {
         if (engine->listenerFollowsCamera && engine->camera.viewW > 0.0f)
             opx_audio_set_listener(engine->audio, opx_listener_from_camera(&engine->camera));
         draw_frame(engine);
+        wait_for_next_frame(engine);
     }
 
     // Wait for device to finish before cleanup
@@ -685,12 +768,23 @@ int opx_game_run(const OPXGame* game) {
     OpxiumEngine* engine = calloc(1, sizeof(OpxiumEngine));
     if (!engine) return EXIT_FAILURE;
 
-    setvbuf(stdout, NULL, _IOLBF, BUFSIZ);   // a game's printf shows at once, also when `make live` pipes it
+    // A game's printf shows at once, also when `make live` pipes it. Windows has no line buffering
+#ifdef _WIN32
+    setvbuf(stdout, NULL, _IONBF, 0);
+    setvbuf(stderr, NULL, _IONBF, 0);
+#else
+    setvbuf(stdout, NULL, _IOLBF, BUFSIZ);
+#endif
 
     OpxiumConfig config = opxium_default_config();   // config/game.json changes what it wants to
     config.projectRoot = ".";
     if (opxium_engine_init(engine, &config) != OPXIUM_SUCCESS) {
         fprintf(stderr, "[Opxium] Could not start. The messages above say why; `make doctor` checks your setup\n");
+        // A box that waits for a click would hold up a run nobody watches (tests, CI) for ever
+        bool watched = !getenv("CI") && !getenv("OPXIUM_SCREENSHOT");
+        if (engine->project.shared && watched)
+            opx_platform_alert(engine->project.title, "The game could not start because nothing on this computer can draw "
+                                                      "with Vulkan. Installing the newest graphics driver usually helps.");
         free(engine);
         return EXIT_FAILURE;
     }

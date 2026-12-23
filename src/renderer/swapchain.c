@@ -54,8 +54,13 @@ VkSurfaceFormatKHR opxium_choose_swap_surface_format(VkSurfaceFormatKHR* formats
     return formats[0];
 }
 
+static bool wantVsync = true;
+void opxium_swapchain_set_vsync(bool on) { wantVsync = on; }
+
 VkPresentModeKHR opxium_choose_swap_present_mode(VkPresentModeKHR* modes, uint32_t count) {
-    // Prefer mailbox (triple buffering) for low latency
+    // FIFO waits for the screen, so no frame is drawn that nobody sees: the least work for the
+    // computer. Without vsync, mailbox (draw as fast as possible, show the newest) when there is one.
+    if (wantVsync) return VK_PRESENT_MODE_FIFO_KHR;   // always available
     for (uint32_t i = 0; i < count; i++) {
         if (modes[i] == VK_PRESENT_MODE_MAILBOX_KHR) {
             return modes[i];

@@ -47,11 +47,12 @@ run_one() {
     $CC ${CFLAGS:-} $EXTRA $includes $files "$LIB" -o "$OUT/$name" ${LDLIBS:-} || return 1
 
     if [ "$CHECK" = "--check" ]; then
-        if ./"$OUT/$name" > "$OUT/$name.out" 2>&1 && diff -u "lessons/expected/$num.txt" "$OUT/$name.out" > "$OUT/$name.diff"; then
+        if ./"$OUT/$name" > "$OUT/$name.raw" 2>&1 && tr -d '\r' < "$OUT/$name.raw" > "$OUT/$name.out" &&   # Windows ends lines with \r\n
+            diff -u "lessons/expected/$num.txt" "$OUT/$name.out" > "$OUT/$name.diff"; then
             echo "   output matches lessons/expected/$num.txt"
         else
             echo "FAIL: lesson $num output differs (or it crashed):" >&2
-            cat "$OUT/$name.diff" >&2 2>/dev/null || cat "$OUT/$name.out" >&2
+            cat "$OUT/$name.diff" >&2 2>/dev/null || cat "$OUT/$name.raw" >&2
             return 1
         fi
     else

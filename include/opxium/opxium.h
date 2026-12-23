@@ -42,7 +42,7 @@
 
 // Version info
 #define OPXIUM_VERSION_MAJOR 0
-#define OPXIUM_VERSION_MINOR 4
+#define OPXIUM_VERSION_MINOR 5
 #define OPXIUM_VERSION_PATCH 0
 
 #define OPXIUM_MAKE_VERSION(major, minor, patch) \

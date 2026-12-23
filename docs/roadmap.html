@@ -229,10 +229,6 @@ code { background:var(--tile); box-shadow:inset 0 0 0 1px var(--rule); border-ra
 <polygon class="wire" points="-598.4,462.8 -655.6,491.4 -655.6,516.4 -598.4,487.8"/>
 <polygon class="wire" points="-655.6,434.2 -598.4,462.8 -655.6,491.4 -712.8,462.8"/>
 <text class="sym-planned" transform="translate(-655.6 462.8) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Db</text>
-<polygon class="wire" points="-613.8,512.3 -556.6,540.9 -556.6,565.9 -613.8,537.3"/>
-<polygon class="wire" points="-499.4,512.3 -556.6,540.9 -556.6,565.9 -499.4,537.3"/>
-<polygon class="wire" points="-556.6,483.7 -499.4,512.3 -556.6,540.9 -613.8,512.3"/>
-<text class="sym-planned" transform="translate(-556.6 512.3) matrix(22 11 -22 11 0 0)" font-size="0.85" text-anchor="middle" dominant-baseline="central">Wn</text>
 <polygon class="belt-l" points="-312.4,780.4 -290.4,791.4 -290.4,796.4 -312.4,785.4"/>
 <polygon class="belt-r" points="631.4,330.5 -290.4,791.4 -290.4,796.4 631.4,335.5"/>
 <polygon class="belt-t" points="609.4,319.5 631.4,330.5 -290.4,791.4 -312.4,780.4"/>
@@ -248,7 +244,7 @@ code { background:var(--tile); box-shadow:inset 0 0 0 1px var(--rule); border-ra
 
   <div class="stats" aria-live="polite">
     <div class="stat next"><b id="n-next">1</b>next</div>
-    <div class="stat planned"><b id="n-planned">18</b>planned</div>
+    <div class="stat planned"><b id="n-planned">17</b>planned</div>
   </div>
 
   <!-- lanes:start -->
@@ -257,8 +253,8 @@ code { background:var(--tile); box-shadow:inset 0 0 0 1px var(--rule); border-ra
     <ol class="line" style="--n:4">
       <li class="st planned" data-status="planned"><i>01</i><b>Fx</b><h3>Screen effects</h3><p>Shaders for the whole screen (bloom, a CRT look, colour grading), and wipes and other changes between levels beyond the fade there is now.</p><div class="state"><span>Planned · #12</span></div></li>
       <li class="st planned" data-status="planned"><i>02</i><b>Is</b><h3>Isometric worlds</h3><p>Isometric tiles and cliffs from ordinary tile art, isometric maps from Tiled, and clicking, sorting and walking checked on them like the top-down camera.</p><div class="state"><span>Planned · #8</span></div></li>
-      <li class="st planned" data-status="planned"><i>03</i><b>Lt</b><h3>Lights and shadows</h3><p>Lights that glow and flicker, darkness you set per level, shadows cast by solid tiles, and in 2.5D light that falls by height, with cliffs that shade what is below them.</p><div class="state"><span>Planned · #17</span></div></li>
-      <li class="st planned" data-status="planned"><i>04</i><b>Lc</b><h3>More languages</h3><p>Writing that joins its letters or goes from right to left, such as Arabic and Hebrew, and numbers and plurals written the way each language does.</p><div class="state"><span>Planned · #19</span></div></li>
+      <li class="st planned" data-status="planned"><i>03</i><b>Lt</b><h3>Lights and shadows</h3><p>Lights that glow and flicker, darkness you set per level, shadows cast by solid tiles, and in 2.5D light that falls by height, with cliffs that shade what is below them.</p><div class="state"><span>Planned · #16</span></div></li>
+      <li class="st planned" data-status="planned"><i>04</i><b>Lc</b><h3>More languages</h3><p>Writing that joins its letters or goes from right to left, such as Arabic and Hebrew, and numbers and plurals written the way each language does.</p><div class="state"><span>Planned · #18</span></div></li>
     </ol>
   </section>
 
@@ -273,7 +269,7 @@ code { background:var(--tile); box-shadow:inset 0 0 0 1px var(--rule); border-ra
     <div class="lane-head"><span class="line-no">Line 3</span><h2 id="l-move">Movement</h2><p>Gets things across the map.</p></div>
     <ol class="line" style="--n:2">
       <li class="st planned" data-status="planned"><i>06</i><b>Eb</b><h3>Enemy behaviours</h3><p>Patrol, chase, flee, wander and keep distance, ready to use, built on the state machines there are now.</p><div class="state"><span>Planned · #10</span></div></li>
-      <li class="st planned" data-status="planned"><i>07</i><b>Ff</b><h3>Flow fields</h3><p>Hundreds of units finding their way to one goal at once, for strategy and tower-defence games.</p><div class="state"><span>Planned · #18</span></div></li>
+      <li class="st planned" data-status="planned"><i>07</i><b>Ff</b><h3>Flow fields</h3><p>Hundreds of units finding their way to one goal at once, for strategy and tower-defence games.</p><div class="state"><span>Planned · #17</span></div></li>
     </ol>
   </section>
 
@@ -307,9 +303,8 @@ code { background:var(--tile); box-shadow:inset 0 0 0 1px var(--rule); border-ra
 
   <section class="lane" aria-labelledby="l-plumb">
     <div class="lane-head"><span class="line-no">Line 7</span><h2 id="l-plumb">Plumbing</h2><p>Gets a game from files to a running window.</p></div>
-    <ol class="line" style="--n:2">
+    <ol class="line" style="--n:1">
       <li class="st planned" data-status="planned"><i>18</i><b>Db</b><h3>Debug view</h3><p>One key shows the frame times of <code>engine-&gt;stats</code> as a graph, hit boxes, tile flags, paths and areas over the game, and a list of entities to look inside.</p><div class="state"><span>Planned · #9</span></div></li>
-      <li class="st planned" data-status="planned"><i>19</i><b>Wn</b><h3>Windows</h3><p>Build, run and share games on Windows as on macOS and Linux.</p><div class="state"><span>Planned · #16</span></div></li>
     </ol>
   </section>
   <!-- lanes:end -->
@@ -338,12 +333,12 @@ code { background:var(--tile); box-shadow:inset 0 0 0 1px var(--rule); border-ra
         <tr><td>Input</td><td>Actions and analog axes for keyboard, mouse and gamepad, rebinding and text entry (<a href="index.html#input">Input</a>).</td></tr>
         <tr><td>ECS</td><td>Grows as needed; systems only visit the entities that have the rarest of their components (<a href="index.html#ecs">ECS</a>).</td></tr>
         <tr><td>Audio</td><td>Music that crossfades, overlapping effects, fades, volume groups for an options screen, and sounds with a place that follow the camera (<a href="index.html#audio">Audio</a>). No echo or other effects.</td></tr>
-        <tr><td>Window</td><td>Resizable and fullscreen (<a href="index.html#architecture-resize">Architecture</a>).</td></tr>
+        <tr><td>Window</td><td>Resizable and fullscreen (<a href="index.html#architecture-resize">Architecture</a>). Frames keep to the screen's rate and fewer behind other windows, a low-power mode waits for input, and without a GPU the processor draws at 30 frames a second (<a href="index.html#architecture-light">Light on the computer</a>).</td></tr>
         <tr><td>Stories and stats</td><td>Choice stories in text files with conditions, effects, checks and passages visited, reloading while the game runs; stats with bonuses from gear, levels from experience, and checks with their odds shown (<a href="index.html#story">Stories and stats</a>). No inventory or battles yet.</td></tr>
         <tr><td>Gameplay helpers</td><td>Pause, slow motion, hit stop, screen fades, events, state machines, a grid for finding what is near, and words in other languages from files (<a href="index.html#gameplay">Gameplay helpers</a>, <a href="index.html#translate">Languages</a>).</td></tr>
         <tr><td>UI</td><td>Ready-made controls in a dark or light theme: buttons, sliders, ticks, switches, choices, text boxes, bars, dialogs, tooltips, messages, lists, tabs, tables and menu screens that open over each other, for the mouse, keys and gamepad (<a href="index.html#widgets">Controls</a>). Underneath, layouts with Clay: pictures, stretched frames, round corners, borders, lists that scroll, your own fonts, and Latin, Greek and Cyrillic letters (<a href="index.html#ui">UI</a>). Writing that joins its letters or goes from right to left is not supported.</td></tr>
         <tr><td>Speed</td><td>No limit on sprites a frame; those off the screen are dropped as they are queued, the rest are sorted without comparisons and sent to the GPU as one small record each. Small pictures share texture pages, so different art is drawn in one batch, and the ground and wall layers of a map stay on the GPU in chunks that are sent again only where a tile changes. <code>engine-&gt;stats</code> says where each frame's time goes (<a href="index.html#architecture-speed">Speed</a>). <code>make bench</code> moves 100 000 things over a 1024 × 1024 2.5D map; on an Apple laptop a frame's work is about 2.3 ms, and 2.7 ms zoomed out with 139 000 sprites and tiles on the screen at once. Builds use every core and are optimized by default. One thread runs the game; isometric maps are still drawn as sprites.</td></tr>
-        <tr><td>Sharing a game</td><td><code>opxium share</code> packs a game for macOS or Linux, on that same system (<a href="index.html#share">Share your game</a>). Windows is not supported.</td></tr>
+        <tr><td>Sharing a game</td><td><code>opxium share</code> packs a game for macOS, Windows or Linux, on that same system (<a href="index.html#share">Share your game</a>).</td></tr>
       </tbody>
     </table></div>
   </section>

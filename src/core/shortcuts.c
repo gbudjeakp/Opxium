@@ -141,6 +141,11 @@ void opx_fade_update(OpxiumEngine* engine, float realDt) {
 
 // ── Music ─────────────────────────────────────────────────────────────────────
 
+void opx_redraw(OpxiumEngine* engine, float seconds) {
+    double until = glfwGetTime() + fmax(seconds, 0.0);
+    if (until > engine->redrawUntil) engine->redrawUntil = until;
+}
+
 void opx_music_play(OpxiumEngine* engine, const char* relative, float fadeSeconds) {
     OPXSoundHandle next = opx_assets_music(engine, relative);
     if (next.id == OPX_INVALID_SOUND.id) return;

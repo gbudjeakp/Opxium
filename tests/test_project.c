@@ -2,14 +2,13 @@
 #define _POSIX_C_SOURCE 200809L
 #define _DEFAULT_SOURCE
 #define _DARWIN_C_SOURCE
+#include "system.h"
 #include "opxium/project.h"
 #include "opxium/input.h"
 #include "opxium/save.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
-#include <unistd.h>
 
 static int failures = 0;
 
@@ -56,6 +55,7 @@ static void test_shared(const char* root) {
 
     char* oldHome = getenv("HOME") ? strdup(getenv("HOME")) : NULL;
     setenv("HOME", home, 1);
+    setenv("APPDATA", home, 1);
     unsetenv("XDG_DATA_HOME");
     unsetenv("OPXIUM_ROOT");
     OPXProject project;
@@ -69,6 +69,8 @@ static void test_shared(const char* root) {
     CHECK(strcmp(config.appName, "My Game") == 0 && !config.enableValidation && !config.hotReload);
 #ifdef __APPLE__
     snprintf(expected, sizeof(expected), "%s/Library/Application Support/My Game", home);
+#elif defined(_WIN32)
+    snprintf(expected, sizeof(expected), "%s/My Game", home);
 #else
     snprintf(expected, sizeof(expected), "%s/.local/share/My Game", home);
 #endif
@@ -162,10 +164,8 @@ static void test_action_map(void) {
 }
 
 int main(void) {
-    const char* tmp = getenv("TMPDIR");
     char root[OPX_PATH_MAX];
-    snprintf(root, sizeof(root), "%s/opxium-test-XXXXXX", tmp && *tmp ? tmp : "/tmp");
-    if (!mkdtemp(root)) { perror("mkdtemp"); return 1; }
+    if (!make_temp_dir(root, sizeof(root), "opxium-test")) { perror("temporary folder"); return 1; }
 
     test_project_layout(root);
     test_path_resolution(root);
@@ -174,10 +174,7 @@ int main(void) {
     test_bindings();
     test_action_map();
 
-    char cmd[OPX_PATH_MAX + 16];
-    snprintf(cmd, sizeof(cmd), "rm -rf '%s'", root);
-    if (system(cmd) != 0) fprintf(stderr, "warning: could not remove %s\n", root);
-
+    remove_temp_dir(root);
     if (failures) { fprintf(stderr, "%d check(s) failed\n", failures); return 1; }
     printf("All tests passed\n");
     return 0;

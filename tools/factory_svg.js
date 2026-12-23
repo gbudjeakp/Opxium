@@ -17,13 +17,13 @@ const LANES_FULL = [
   { id: 'l-render', name: 'Rendering', tag: 'Gets pictures on screen.', st: [
     { sym: 'Fx', status: 'planned', prio: 12, title: 'Screen effects', text: 'Shaders for the whole screen (bloom, a CRT look, colour grading), and wipes and other changes between levels beyond the fade there is now.' },
     { sym: 'Is', status: 'planned', prio: 8, title: 'Isometric worlds', text: 'Isometric tiles and cliffs from ordinary tile art, isometric maps from Tiled, and clicking, sorting and walking checked on them like the top-down camera.' },
-    { sym: 'Lt', status: 'planned', prio: 17, title: 'Lights and shadows', text: 'Lights that glow and flicker, darkness you set per level, shadows cast by solid tiles, and in 2.5D light that falls by height, with cliffs that shade what is below them.' },
-    { sym: 'Lc', status: 'planned', prio: 19, title: 'More languages', text: 'Writing that joins its letters or goes from right to left, such as Arabic and Hebrew, and numbers and plurals written the way each language does.' } ] },
+    { sym: 'Lt', status: 'planned', prio: 16, title: 'Lights and shadows', text: 'Lights that glow and flicker, darkness you set per level, shadows cast by solid tiles, and in 2.5D light that falls by height, with cliffs that shade what is below them.' },
+    { sym: 'Lc', status: 'planned', prio: 18, title: 'More languages', text: 'Writing that joins its letters or goes from right to left, such as Arabic and Hebrew, and numbers and plurals written the way each language does.' } ] },
   { id: 'l-map', name: 'Map', tag: 'Makes the world the game happens in.', st: [
     { sym: 'Tx', status: 'planned', prio: 13, title: 'More map files', text: 'Tiled XML (<code>.tmx</code>), compressed and infinite maps, flipped and turned tiles, and several tileset pictures in one map.' } ] },
   { id: 'l-move', name: 'Movement', tag: 'Gets things across the map.', st: [
     { sym: 'Eb', status: 'planned', prio: 10, title: 'Enemy behaviours', text: 'Patrol, chase, flee, wander and keep distance, ready to use, built on the state machines there are now.' },
-    { sym: 'Ff', status: 'planned', prio: 18, title: 'Flow fields', text: 'Hundreds of units finding their way to one goal at once, for strategy and tower-defence games.' } ] },
+    { sym: 'Ff', status: 'planned', prio: 17, title: 'Flow fields', text: 'Hundreds of units finding their way to one goal at once, for strategy and tower-defence games.' } ] },
   { id: 'l-sim', name: 'Simulation', tag: 'Keeps the game running the same at any frame rate.', st: [
     { sym: 'As', status: 'planned', prio: 11, title: 'Animation states', text: 'Say when to go from idle to run to jump, and the art plays the right clip; events on frames for footsteps and hits.' } ] },
   { id: 'l-story', name: 'Story and menus', tag: 'For games told in words, choices and screens of menus.', st: [
@@ -38,8 +38,7 @@ const LANES_FULL = [
     { sym: 'Bw', status: 'planned', prio: 14, title: 'Big worlds', text: 'Maps in chunks that load and unload around the camera, so a world can be far larger than memory.' },
     { sym: 'Mm', status: 'planned', prio: 15, title: 'Memory budgets', text: 'Memory that belongs to a level and goes with it at once, and a report of what each part of the engine uses.' } ] },
   { id: 'l-plumb', name: 'Plumbing', tag: 'Gets a game from files to a running window.', st: [
-    { sym: 'Db', status: 'planned', prio: 9, title: 'Debug view', text: 'One key shows the frame times of <code>engine-&gt;stats</code> as a graph, hit boxes, tile flags, paths and areas over the game, and a list of entities to look inside.' },
-    { sym: 'Wn', status: 'planned', prio: 16, title: 'Windows', text: 'Build, run and share games on Windows as on macOS and Linux.' } ] },
+    { sym: 'Db', status: 'planned', prio: 9, title: 'Debug view', text: 'One key shows the frame times of <code>engine-&gt;stats</code> as a graph, hit boxes, tile flags, paths and areas over the game, and a list of entities to look inside.' } ] },
 ];
 const NEXT = LANES_FULL.flatMap((l) => l.st).find((s) => s.status === 'next');
 const LANES = LANES_FULL.map((l) => ({ name: l.name, st: l.st.map((s) => [s.sym, s.status]) }));

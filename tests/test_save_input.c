@@ -2,13 +2,12 @@
 #define _POSIX_C_SOURCE 200809L
 #define _DEFAULT_SOURCE
 #define _DARWIN_C_SOURCE
+#include "system.h"
 #include "opxium/opxium.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
-#include <unistd.h>
 
 static int failures = 0;
 
@@ -241,10 +240,8 @@ static void test_text(void) {
 }
 
 int main(void) {
-    const char* tmp = getenv("TMPDIR");
     OPXProject project = {0};
-    snprintf(project.root, sizeof(project.root), "%s/opxium-save-XXXXXX", tmp && *tmp ? tmp : "/tmp");
-    if (!mkdtemp(project.root)) { perror("mkdtemp"); return 1; }
+    if (!make_temp_dir(project.root, sizeof(project.root), "opxium-save")) { perror("temporary folder"); return 1; }
     unsetenv("OPXIUM_SAVE_DIR");
     char path[OPX_PATH_MAX + 16];
     snprintf(path, sizeof(path), "%s/input", project.root);
@@ -256,9 +253,7 @@ int main(void) {
     test_rebinding(&project);
     test_text();
 
-    char cmd[OPX_PATH_MAX + 16];
-    snprintf(cmd, sizeof(cmd), "rm -rf '%s'", project.root);
-    if (system(cmd) != 0) fprintf(stderr, "warning: could not remove %s\n", project.root);
+    remove_temp_dir(project.root);
     if (failures) { fprintf(stderr, "%d check(s) failed\n", failures); return 1; }
     printf("All tests passed\n");
     return 0;

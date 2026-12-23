@@ -6,7 +6,7 @@
 #include "sprite.h"
 
 #define OPX_MAX_TEXTURES        1024
-#define OPX_MAX_SPRITES         16384   // room made at the start; it grows when more are drawn
+#define OPX_MAX_SPRITES         4096    // room made at the start; it grows when more are drawn
 #define OPX_SPRITE_FRAMES       2   // frames in flight
 #define OPX_MAX_SHADERS         32
 
@@ -46,6 +46,7 @@ typedef struct {
 // different pictures can still be drawn in one go. A texture in a page has no image of its own:
 // `set` is its page's, and it sits at (atlasX, atlasY) in it.
 #define OPX_ATLAS_SIZE      2048   // pixels across a page
+#define OPX_ATLAS_FIRST     1024   // across the first page: small games need no more (4 MB, not 16)
 #define OPX_ATLAS_MAX_PAGES 16
 #define OPX_ATLAS_LARGEST   512    // pictures bigger than this either way get their own texture
 #define OPX_ATLAS_SHELVES   128
@@ -71,6 +72,7 @@ typedef struct {
     int             shelfCount;
     struct { int y, height, x; } shelves[OPX_ATLAS_SHELVES];   // rows that pictures are put along
     int             top;                        // the first row of pixels no shelf has taken
+    int             size;                       // pixels across: OPX_ATLAS_FIRST or OPX_ATLAS_SIZE
 } OPXAtlasPage;
 
 // ── Tiles kept on the GPU ─────────────────────────────────────────────────────

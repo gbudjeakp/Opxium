@@ -1,4 +1,5 @@
 // Unit tests for reading pictures and animations and playing their clips (no GPU needed)
+#include "system.h"
 #include "opxium/opxium.h"
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #define STB_IMAGE_WRITE_STATIC
@@ -7,7 +8,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
 
 static int failures = 0;
 
