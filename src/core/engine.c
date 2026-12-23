@@ -355,6 +355,10 @@ OpxiumConfig opxium_default_config(void) {
     config.fixedTimestep = 1.0f / 60.0f;
     config.fullscreen = false;
     config.hotReload = true;
+    config.vsync = true;
+    config.maxFps = 0;
+    config.backgroundFps = 15;
+    config.lowPower = false;
     return config;
 }
 
@@ -402,6 +406,13 @@ OpxiumResult opxium_engine_init(OpxiumEngine* engine, const OpxiumConfig* reques
         opxium_window_destroy(&engine->window);
         return result;
     }
+
+    VkPhysicalDeviceProperties gpu;
+    vkGetPhysicalDeviceProperties(engine->physicalDevice, &gpu);
+    engine->softwareGpu = gpu.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU;
+    if (engine->softwareGpu && config->maxFps == 0)
+        printf("[Opxium] No GPU: the processor draws, at most 30 frames a second (\"maxFps\" in config/game.json changes it)\n");
+    opxium_swapchain_set_vsync(config->vsync);
 
     result = opxium_create_logical_device(
         engine->physicalDevice,
@@ -550,6 +561,39 @@ OpxiumResult opxium_engine_init(OpxiumEngine* engine, const OpxiumConfig* reques
     return OPXIUM_SUCCESS;
 }
 
+// Between frames the engine sleeps instead of drawing frames nobody needs: to the frame rate it
+// may draw at (maxFps, 30 without a GPU, backgroundFps behind other windows), and in lowPower
+// until there is input, something asks for frames, or a quarter of a second has gone by.
+#define OPX_IDLE_FRAME_TIME 0.25
+#define OPX_AWAKE_AFTER_INPUT 0.5
+
+static int frame_rate_cap(const OpxiumEngine* engine) {
+    int fps = engine->config.maxFps;
+    if (fps == 0 && engine->softwareGpu) fps = 30;
+    if (screenshotPath) return fps;   // a test is not slowed by a window that lost focus
+    int behind = engine->config.backgroundFps;
+    if (behind > 0 && !glfwGetWindowAttrib(engine->window.handle, GLFW_FOCUSED) && (fps == 0 || behind < fps)) fps = behind;
+    return fps;
+}
+
+static void wait_for_next_frame(OpxiumEngine* engine) {
+    int fps = frame_rate_cap(engine);
+    double interval = fps > 0 ? 1.0 / fps : 0.0;
+    double now = glfwGetTime();
+    bool idle = engine->config.lowPower && !screenshotPath && now >= engine->redrawUntil && !opx_fading(engine);
+    if (idle && interval < OPX_IDLE_FRAME_TIME) interval = OPX_IDLE_FRAME_TIME;
+    double target = engine->frameStart + interval;
+    while (now < target - 0.0005 && engine->isRunning && !opxium_window_should_close(&engine->window)) {
+        glfwWaitEventsTimeout(target - now);   // input is still taken in while waiting
+        double woke = glfwGetTime();
+        if (idle && woke < target - 0.0005) {   // woken by input: answer it at once, at the full rate
+            engine->redrawUntil = woke + OPX_AWAKE_AFTER_INPUT;
+            return;
+        }
+        now = woke;
+    }
+}
+
 void opxium_engine_run(OpxiumEngine* engine) {
     if (!engine->isInitialized) {
         fprintf(stderr, "[Opxium] Engine not initialized\n");
@@ -604,6 +648,7 @@ void opxium_engine_run(OpxiumEngine* engine) {
         if (engine->listenerFollowsCamera && engine->camera.viewW > 0.0f)
             opx_audio_set_listener(engine->audio, opx_listener_from_camera(&engine->camera));
         draw_frame(engine);
+        wait_for_next_frame(engine);
     }
 
     // Wait for device to finish before cleanup

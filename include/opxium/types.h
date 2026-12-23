@@ -38,6 +38,13 @@ typedef struct {
     float fixedTimestep;     // seconds per simulation step (default 1/60)
     bool fullscreen;         // start filling the screen (default false)
     bool hotReload;          // read art, shaders and levels again when their files change (default true)
+    // Keeping the computer cool: none of this changes how a game plays
+    bool vsync;              // at most one frame for each one the screen shows (default true)
+    int  maxFps;             // at most this many frames a second; 0: as the screen allows (default 0,
+                             // 30 when the picture is drawn by the processor because there is no GPU)
+    int  backgroundFps;      // while the window is not in front (default 15; 0: as when in front)
+    bool lowPower;           // for menus and games told in words: wait for input, and draw only when
+                             // something happens (opx_redraw) or about 4 times a second (default false)
 } OpxiumConfig;
 
 // Result codes
