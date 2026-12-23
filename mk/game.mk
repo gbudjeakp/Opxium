@@ -25,13 +25,19 @@ OBJS := $(SRCS:%.c=$(OBJ_DIR)/%.o)
 SHADERS := $(wildcard assets/shaders/*.frag)
 SPV     := $(SHADERS:assets/shaders/%=$(BUILD_DIR)/shaders/%.spv)
 
-OPTIMIZE ?= -g -O0
+OPTIMIZE ?= $(OPX_DEFAULT_OPTIMIZE)
 CFLAGS += -Wall -Wextra -std=c11 $(OPTIMIZE) -MMD -MP
 CFLAGS += -I. -I$(OPXIUM_DIR)/include -isystem $(OPXIUM_DIR)/vendor $(OPX_PKG_CFLAGS)
 
 .PHONY: all run live art share shaders clean engine
 
+# The work is done by a second make that runs one compiler per core
+ifdef OPX_GAME_INNER
 all: $(TARGET) shaders
+else
+all:
+	@$(MAKE) --no-print-directory -j$(OPX_JOBS) OPX_GAME_INNER=1 all
+endif
 
 shaders: $(SPV)
 
@@ -41,7 +47,7 @@ ENGINE_SOURCE := $(wildcard $(OPXIUM_DIR)/Makefile)
 
 engine:
 ifneq ($(ENGINE_SOURCE),)
-	@$(MAKE) --no-print-directory -C $(OPXIUM_DIR) lib
+	@$(MAKE) --no-print-directory -C $(OPXIUM_DIR) OPX_INNER=1 lib
 else
 	@[ -f "$(ENGINE_LIB)" ] || { echo "No Opxium in $(OPXIUM_DIR). Run 'make install' in the engine folder."; exit 1; }
 endif
@@ -53,7 +59,9 @@ $(TARGET): $(OBJS) $(ENGINE_LIB)
 	@echo "[LINK] $@"
 	@$(CC) $(OBJS) $(ENGINE_LIB) -o $@ $(OPX_LDLIBS) $(if $(SHARING),$(SHARE_LDFLAGS))
 
-$(OBJ_DIR)/%.o: %.c
+GAME_FLAGS_STAMP = $(if $(OPX_GAME_INNER),$(call opx_flags_stamp,$(OBJ_DIR),$(CC) $(CFLAGS)))
+
+$(OBJ_DIR)/%.o: %.c $(GAME_FLAGS_STAMP)
 	@mkdir -p $(dir $@)
 	@echo "[CC] $<"
 	@$(CC) $(CFLAGS) -c $< -o $@

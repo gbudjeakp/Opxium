@@ -14,6 +14,17 @@ typedef struct OPXSoundHandle { uint32_t id; } OPXSoundHandle;
 
 typedef struct OPXAudio OPXAudio;
 
+// Every sound is in one group, and each group has its own volume, for an options screen with
+// sliders for music and effects. A sound starts in OPX_AUDIO_EFFECTS; opx_assets_music puts music
+// in OPX_AUDIO_MUSIC.
+typedef enum {
+    OPX_AUDIO_EFFECTS,
+    OPX_AUDIO_MUSIC,
+    OPX_AUDIO_VOICE,    // people talking
+    OPX_AUDIO_UI,       // clicks and beeps of menus
+    OPX_AUDIO_GROUPS
+} OPXAudioGroup;
+
 // ── Lifecycle ─────────────────────────────────────────────────────────────────
 
 bool opx_audio_init(OPXAudio** audio);
@@ -56,6 +67,21 @@ bool  opx_sound_is_playing(OPXAudio* audio, OPXSoundHandle handle);
 void  opx_sound_set_volume(OPXAudio* audio, OPXSoundHandle handle, float volume); // [0..1]
 void  opx_sound_set_pitch(OPXAudio* audio, OPXSoundHandle handle, float pitch);   // 1.0 = normal
 void  opx_sound_set_looping(OPXAudio* audio, OPXSoundHandle handle, bool loop);
+float opx_sound_volume(OPXAudio* audio, OPXSoundHandle handle);
+
+// Fades move a little every frame: the engine calls opx_audio_update (call it yourself without one)
+void  opx_audio_update(OPXAudio* audio, float dt);
+// Changes its volume smoothly over some seconds (it keeps playing; 0 is silent, not stopped)
+void  opx_sound_fade(OPXAudio* audio, OPXSoundHandle handle, float volume, float seconds);
+// Starts it from silence, rising to its volume
+void  opx_sound_play_faded(OPXAudio* audio, OPXSoundHandle handle, float seconds);
+// Fades it out, then stops it
+void  opx_sound_stop_faded(OPXAudio* audio, OPXSoundHandle handle, float seconds);
+
+// Groups (copies made by play_once and play_at are in their sound's group)
+void  opx_sound_set_group(OPXAudio* audio, OPXSoundHandle handle, OPXAudioGroup group);
+void  opx_audio_set_group_volume(OPXAudio* audio, OPXAudioGroup group, float volume);   // [0..1]
+float opx_audio_group_volume(const OPXAudio* audio, OPXAudioGroup group);
 
 // ── Sound with a place ────────────────────────────────────────────────────────
 //

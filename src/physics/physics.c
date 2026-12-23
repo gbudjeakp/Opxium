@@ -482,3 +482,39 @@ void opx_physics_step(OPXPhysicsWorld* world, float dt) {
     report_contacts(world, &work->resting, alreadyResting);
     world->reporting = false;
 }
+
+// ── The quick way ─────────────────────────────────────────────────────────────
+
+static uint32_t flat_body(OPXPhysicsWorld* world, Vec2 position, float mass) {
+    uint32_t id = opx_body_create(world, vec3(position.x, position.y, 0), mass);
+    if (id != OPX_INVALID_BODY) opx_body_set_2d(world, id);
+    return id;
+}
+
+uint32_t opx_physics_box2d(OPXPhysicsWorld* world, Vec2 position, Vec2 size, float mass) {
+    uint32_t id = flat_body(world, position, mass);
+    if (id != OPX_INVALID_BODY) opx_collider_add_box(world, id, vec3(size.x * 0.5f, size.y * 0.5f, 0.5f));
+    return id;
+}
+
+uint32_t opx_physics_ball2d(OPXPhysicsWorld* world, Vec2 position, float radius, float mass) {
+    uint32_t id = flat_body(world, position, mass);
+    if (id != OPX_INVALID_BODY) opx_collider_add_sphere(world, id, radius);
+    return id;
+}
+
+uint32_t opx_physics_capsule2d(OPXPhysicsWorld* world, Vec2 position, float radius, float height, float mass) {
+    uint32_t id = flat_body(world, position, mass);
+    if (id != OPX_INVALID_BODY) opx_collider_add_capsule(world, id, radius, fmaxf(height * 0.5f - radius, 0.0f));
+    return id;
+}
+
+Vec2 opx_physics_position2d(OPXPhysicsWorld* world, uint32_t body) {
+    const OPXRigidBody* b = opx_body_get(world, body);
+    return b ? vec2(b->position.x, b->position.y) : vec2_zero();
+}
+
+float opx_physics_angle2d(OPXPhysicsWorld* world, uint32_t body) {
+    const OPXRigidBody* b = opx_body_get(world, body);
+    return b ? 2.0f * atan2f(b->rotation.z, b->rotation.w) : 0.0f;
+}

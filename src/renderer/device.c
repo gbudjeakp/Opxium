@@ -3,6 +3,7 @@
 #include "opxium/swapchain.h"
 #include <stdio.h>
 #include <string.h>
+#include <ctype.h>
 #include <stdlib.h>
 
 const char* const DEVICE_EXTENSIONS[] = {
@@ -106,56 +107,102 @@ bool opxium_is_device_suitable(VkPhysicalDevice device, VkSurfaceKHR surface) {
     return queuesComplete && extensionsSupported && swapChainAdequate;
 }
 
+// How much a kind of device is wanted: a graphics card first, then the GPU built into the
+// processor, then a virtual one, and last drawing on the processor itself (Mesa's lavapipe or
+// SwiftShader), which works anywhere but slowly.
+static int device_rank(VkPhysicalDeviceType type) {
+    switch (type) {
+        case VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU:   return 4;
+        case VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU: return 3;
+        case VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU:    return 2;
+        case VK_PHYSICAL_DEVICE_TYPE_CPU:            return 1;
+        default:                                     return 0;
+    }
+}
+
+static const char* device_kind(VkPhysicalDeviceType type) {
+    switch (type) {
+        case VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU:   return "graphics card";
+        case VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU: return "built-in GPU";
+        case VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU:    return "virtual GPU";
+        case VK_PHYSICAL_DEVICE_TYPE_CPU:            return "processor (no GPU)";
+        default:                                     return "device";
+    }
+}
+
+static bool contains_ignoring_case(const char* text, const char* part) {
+    size_t n = strlen(part);
+    for (; *text; text++) {
+        size_t k = 0;
+        while (k < n && text[k] && tolower((unsigned char)text[k]) == tolower((unsigned char)part[k])) k++;
+        if (k == n) return true;
+    }
+    return false;
+}
+
+// OPXIUM_GPU chooses instead of the ranking: "cpu" draws on the processor (to see how a game runs
+// on a computer without a GPU), "integrated" or "discrete" picks that kind (integrated saves a
+// laptop's battery), and anything else picks the first device whose name contains it ("nvidia").
+static int wanted_rank(const VkPhysicalDeviceProperties* props, const char* want) {
+    int rank = device_rank(props->deviceType);
+    if (!want || !*want) return rank;
+    bool match = (strcmp(want, "cpu") == 0 && props->deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU) ||
+                 (strcmp(want, "integrated") == 0 && props->deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU) ||
+                 (strcmp(want, "discrete") == 0 && props->deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) ||
+                 contains_ignoring_case(props->deviceName, want);
+    return match ? rank + 10 : rank;
+}
+
+static void say_how_to_run_without_gpu(void) {
+#ifdef __APPLE__
+    fprintf(stderr, "[Opxium] Every Mac that runs macOS 11 or later can draw with Metal; check that MoltenVK is installed (`make deps`)\n");
+#else
+    fprintf(stderr, "[Opxium] To run without a GPU, install a Vulkan driver that draws on the processor:\n"
+                    "         sudo apt install mesa-vulkan-drivers   (Debian, Ubuntu)   or   sudo dnf install mesa-vulkan-drivers\n");
+#endif
+}
+
 OpxiumResult opxium_pick_physical_device(VkInstance instance, VkSurfaceKHR surface, VkPhysicalDevice* physicalDevice) {
     *physicalDevice = VK_NULL_HANDLE;
 
     uint32_t deviceCount = 0;
     vkEnumeratePhysicalDevices(instance, &deviceCount, NULL);
-
     if (deviceCount == 0) {
-        fprintf(stderr, "[Opxium] No GPUs with Vulkan support found\n");
+        fprintf(stderr, "[Opxium] No GPU or other Vulkan device found\n");
+        say_how_to_run_without_gpu();
         return OPXIUM_ERROR_DEVICE_NOT_FOUND;
     }
 
     VkPhysicalDevice* devices = malloc(deviceCount * sizeof(VkPhysicalDevice));
-    if (!devices) {
-        return OPXIUM_ERROR_OUT_OF_MEMORY;
-    }
+    if (!devices) return OPXIUM_ERROR_OUT_OF_MEMORY;
     vkEnumeratePhysicalDevices(instance, &deviceCount, devices);
 
-    // First pass: look for discrete GPU
+    const char* want = getenv("OPXIUM_GPU");
+    int bestRank = -1;
+    VkPhysicalDeviceProperties best = {0};
     for (uint32_t i = 0; i < deviceCount; i++) {
         VkPhysicalDeviceProperties props;
         vkGetPhysicalDeviceProperties(devices[i], &props);
-        
-        if (props.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU && 
-            opxium_is_device_suitable(devices[i], surface)) {
+        int rank = wanted_rank(&props, want);
+        if (rank > bestRank && opxium_is_device_suitable(devices[i], surface)) {
+            bestRank = rank;
+            best = props;
             *physicalDevice = devices[i];
-            printf("[Opxium] Selected discrete GPU: %s\n", props.deviceName);
-            break;
         }
     }
-
-    // Second pass: accept integrated GPU if no discrete found
-    if (*physicalDevice == VK_NULL_HANDLE) {
-        for (uint32_t i = 0; i < deviceCount; i++) {
-            if (opxium_is_device_suitable(devices[i], surface)) {
-                VkPhysicalDeviceProperties props;
-                vkGetPhysicalDeviceProperties(devices[i], &props);
-                *physicalDevice = devices[i];
-                printf("[Opxium] Selected GPU: %s\n", props.deviceName);
-                break;
-            }
-        }
-    }
-
     free(devices);
 
     if (*physicalDevice == VK_NULL_HANDLE) {
-        fprintf(stderr, "[Opxium] No suitable GPU found\n");
+        fprintf(stderr, "[Opxium] No device found that can draw to a window\n");
+        say_how_to_run_without_gpu();
         return OPXIUM_ERROR_DEVICE_NOT_FOUND;
     }
-
+    if (want && *want && bestRank < 10)
+        fprintf(stderr, "[Opxium] OPXIUM_GPU=%s matches no device; using the best one instead\n", want);
+    printf("[Opxium] Drawing with %s: %s\n", device_kind(best.deviceType), best.deviceName);
+    if (best.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU)
+        printf("[Opxium] There is no GPU, so the processor draws every frame. Games work, more slowly: "
+               "keep the window small, and draw fewer sprites at once\n");
     return OPXIUM_SUCCESS;
 }
 

@@ -1,12 +1,13 @@
 #ifndef OPXIUM_SPRITE_H
 #define OPXIUM_SPRITE_H
 
+#include "math.h"
 #include <stdbool.h>
 
 // Sprite sheets and animation. Pure data and maths: nothing here touches the GPU, so it can be
 // used (and tested) without a window.
 
-typedef struct { float x, y, w, h; } OPXRect;
+// OPXRect, a rectangle, is in math.h with what can be done with it
 
 // ── Sprite sheet ──────────────────────────────────────────────────────────────
 // A texture cut into a grid of equal cells. Frames are numbered left to right, then top to
@@ -16,10 +17,13 @@ typedef struct {
     int cellW, cellH;   // size of one frame in pixels
     int columns, rows;  // how many frames across and down
     int spacing;        // pixels between cells (Kenney's "tilemap.png" sheets use 1)
+    int margin;         // pixels around the outside, before the first cell
 } OPXSpriteSheet;
 
 // Works out the grid for a texture of textureW x textureH pixels
 OPXSpriteSheet opx_sheet_make(int textureW, int textureH, int cellW, int cellH, int spacing);
+// The same for a sheet with an empty border of `margin` pixels round the outside
+OPXSpriteSheet opx_sheet_make_margin(int textureW, int textureH, int cellW, int cellH, int spacing, int margin);
 
 int     opx_sheet_frame_count(const OPXSpriteSheet* sheet);
 

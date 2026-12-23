@@ -29,6 +29,7 @@ typedef struct {
     uint8_t heightShade; // how much darker each level below the highest ground gets (default 14), so
                          // higher ground reads as nearer; 0 turns it off
     int     layer;      // sprite layer, OPX_LAYER_GROUND by default
+    bool    topsOnly;   // no cliff faces: for a layer of flowers or rugs that lies on another map
 } OPXTileDrawOptions;
 
 OPXTileDrawOptions opx_tile_draw_options(void);

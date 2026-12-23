@@ -86,7 +86,7 @@ void opx_particles_stream(OPXParticles* particles, const OPXParticleStyle* style
 
 void opx_particles_update(OPXParticles* particles, float dt);
 
-// Queues them all as sprites. They count towards OPX_MAX_SPRITES; those out of view do not.
+// Queues them all as sprites; those out of view are not queued.
 void opx_particles_draw(const OPXParticles* particles, OPXSpriteRenderer* renderer, const OPXCamera* camera);
 
 #endif // OPXIUM_PARTICLES_H

@@ -124,10 +124,10 @@ int opx_rooms_generate(OPXTilemap* map, const OPXRoomParams* params, OPXRoom* ro
     uint32_t rng = p.seed;
     for (int a = 0; a < attempts; a++) {
         OPXRoom r;
-        r.width  = opx_random_range(&rng, minSize, maxSize);
-        r.height = opx_random_range(&rng, minSize, maxSize);
-        r.x = opx_random_range(&rng, 1, w - 1 - r.width);
-        r.y = opx_random_range(&rng, 1, h - 1 - r.height);
+        r.width  = opx_noise_range(&rng, minSize, maxSize);
+        r.height = opx_noise_range(&rng, minSize, maxSize);
+        r.x = opx_noise_range(&rng, 1, w - 1 - r.width);
+        r.y = opx_noise_range(&rng, 1, h - 1 - r.height);
 
         bool clear = true;   // at least one wall between rooms
         for (int i = 0; i < count && clear; i++) {
@@ -153,7 +153,7 @@ int opx_rooms_generate(OPXTilemap* map, const OPXRoomParams* params, OPXRoom* ro
         OPXRoom tmp = placed[i]; placed[i] = placed[best]; placed[best] = tmp;
 
         int bx = placed[i].x + placed[i].width / 2, by = placed[i].y + placed[i].height / 2;
-        bool sidewaysFirst = opx_random_next(&rng) & 1u;
+        bool sidewaysFirst = opx_noise_next(&rng) & 1u;
         int x = ax, y = ay;
         dig(map, x, y, corridor, &p.tiles);
         for (int leg = 0; leg < 2; leg++) {
@@ -240,7 +240,7 @@ int opx_rivers_carve(OPXTilemap* map, const OPXRiverParams* params) {
                 sources[candidates++] = i;
         if (!candidates) break;
 
-        int node = sources[opx_random_next(&rng) % (uint32_t)candidates];
+        int node = sources[opx_noise_next(&rng) % (uint32_t)candidates];
         uint8_t level = map->tiles[node].height;
         for (int length = 1; node >= 0; length++) {
             OPXTile* t = &map->tiles[node];

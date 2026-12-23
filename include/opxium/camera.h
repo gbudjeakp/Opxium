@@ -26,6 +26,8 @@ typedef struct OPXCamera {
     float heightScale;  // pixels per height level (TOPDOWN_25D, ISO)
     float isoTileW;     // ISO diamond width in pixels
     float isoTileH;     // ISO diamond height in pixels
+    Vec2  shake;        // screen pixels everything is moved by this frame; the engine sets it from
+                        // opx_camera_shake (shortcuts.h)
 } OPXCamera;
 
 // zoom 1, FLAT, looking at the world origin. tileSize defaults to 16.

@@ -83,12 +83,16 @@ void hud_draw(OpxiumEngine* engine, const OPXUIInput* input, float dt, void* use
         "Movement: slopes, ladders, moving platforms, raycasts", "Worlds: generators and pathfinding",
         "Heights: a ladder, a lift and a ferry seen from above", "Crates: rigid bodies, friction and raycasts",
         "Machines: hinges, motors, springs, ropes and glue", "Particles: rain, fire, smoke and sparks",
-        "Interface: pictures, round corners, scrolling and letters"};
+        "Interface: pictures, round corners, scrolling and letters",
+        "Toolkit: tile tools, autotiling, movers, a bounce pad and camera shake",
+        "Widgets: ready-made controls", "Story: a story file, stats, checks and menu screens"};
     static const char* const HINTS[PAGE_COUNT] = {
         "Move, jump, climb with up and down", "Hold the mouse to walk.  R: next world",
         "Walk into the ladder to climb, off the top to go down", "Click to throw a ball.  R: build it up again",
         "Left and right drive the car.  Click to throw a ball.  R: build it up again",
-        "Click for sparks", "Scroll the list, click a row"};
+        "Click for sparks", "Scroll the list, click a row",
+        "Run, jump on the pad.  Click to throw.  R: a new level from a new seed",
+        "Try everything; Reset opens a dialog", "Click a choice, try on gear, open the menu"};
     static char hint[192];
     snprintf(hint, sizeof(hint), "%s.  Tab: next page  F1: menu  F11: fullscreen", HINTS[f->page]);
 
@@ -121,6 +125,18 @@ void hud_draw(OpxiumEngine* engine, const OPXUIInput* input, float dt, void* use
         case PAGE_INTERFACE:
             snprintf(info, sizeof(info), "%u letters drawn so far", engine->uiRenderer.fonts.glyphCount);
             break;
+        case PAGE_TOOLKIT:
+            snprintf(info, sizeof(info), "Seed %u. Bounces: %d. Balls thrown: %d", f->toolkit.seed, f->toolkit.bounces,
+                     f->toolkit.ballCount);
+            break;
+        case PAGE_WIDGETS:
+            snprintf(info, sizeof(info), "Mouse over the UI: %s", opx_ui_wants_mouse() ? "yes" : "no");
+            break;
+        case PAGE_STORY:
+            snprintf(info, sizeof(info), "Passage \"%s\", %d choices. Menu screens open: %d",
+                     f->story.story ? opx_story_passage(f->story.story) : "-",
+                     f->story.story ? opx_story_choice_count(f->story.story) : 0, f->story.menu.depth);
+            break;
         default:
             snprintf(info, sizeof(info), "Hero: %s", h->climbing ? "climbing" : h->onSlope ? "on a slope" : h->platform ? "riding a platform"
                                                      : h->grounded ? "on the ground" : "in the air");
@@ -139,4 +155,6 @@ void hud_draw(OpxiumEngine* engine, const OPXUIInput* input, float dt, void* use
         if (f->menuOpen) draw_menu(f, engine, input);
         else if (f->page == PAGE_INTERFACE) interface_ui(&f->interface, engine, input);
     }
+    if (!f->menuOpen && f->page == PAGE_WIDGETS) widgets_page_ui(&f->widgets, engine);
+    if (!f->menuOpen && f->page == PAGE_STORY) story_page_ui(&f->story, engine);
 }

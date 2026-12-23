@@ -27,11 +27,22 @@
 #include "art.h"
 #include "particles.h"
 #include "level.h"
+#include "mapfile.h"
+#include "movers.h"
+#include "random.h"
+#include "tween.h"
+#include "widgets.h"
+#include "shortcuts.h"
+#include "stats.h"
+#include "story.h"
+#include "events.h"
+#include "spatial.h"
+#include "translate.h"
 #include "run.h"
 
 // Version info
 #define OPXIUM_VERSION_MAJOR 0
-#define OPXIUM_VERSION_MINOR 3
+#define OPXIUM_VERSION_MINOR 4
 #define OPXIUM_VERSION_PATCH 0
 
 #define OPXIUM_MAKE_VERSION(major, minor, patch) \

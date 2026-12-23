@@ -8,6 +8,17 @@ endif
 CC := gcc
 comma := ,
 
+# Builds use every core. A make that was already given -j keeps its own number.
+OPX_JOBS := $(shell sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null || echo 4)
+
+# Optimized but still debuggable: how both the engine and games are built unless told otherwise.
+# For stepping through code line by line in a debugger, build with OPTIMIZE="-g -O0".
+OPX_DEFAULT_OPTIMIZE := -O2 -g
+
+# Objects are built again when the flags change (switching between debug and optimized), so the
+# two are never mixed. Call with the object folder and the flags; gives the stamp file's path.
+opx_flags_stamp = $(shell mkdir -p $(1) && { printf '%s' '$(2)' | cmp -s - $(1)/.flags || printf '%s' '$(2)' > $(1)/.flags; } && echo $(1)/.flags)
+
 # Empty when something is missing; the build then stops with a hint (see deps-check in the Makefile)
 OPX_DEPS_OK := $(shell pkg-config --exists glfw3 vulkan 2>/dev/null && echo yes)
 

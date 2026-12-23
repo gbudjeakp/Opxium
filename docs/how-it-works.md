@@ -45,7 +45,7 @@ The engine does **not** own your game data. A tilemap, a player, an inventory: y
 ```
 poll window events
 update input actions          so opx_action_pressed(...) is current
-your update callback          once per frame, dt = real frame time
+your update callback          once per frame, dt = game time (0 while paused)
 update-phase ECS systems      once per frame
 repeat 0 to 5 times, at a constant step (default 1/60 s):
     your fixed-update callback
@@ -60,7 +60,7 @@ draw:
 
 Two clocks, on purpose:
 
-- **Update** runs once per rendered frame and gets the real elapsed time. Use it for input handling, menus and animation.
+- **Update** runs once per rendered frame and gets the elapsed game time (`engine->realDeltaTime` is the real time, which goes on during a pause). Use it for input handling, menus and animation.
 - **Fixed update** runs at a constant step no matter the frame rate. Use it for movement, AI and anything where speed must not change with FPS.
 
 ## Where your code goes
@@ -87,13 +87,17 @@ Every `.c` file under `scripts/` and `ui/` is compiled automatically, along with
 
 **Art.** `opx_assets_art(engine, "sprites/hero.aseprite")` reads the frames, their timings and their named clips. `opx_art_play(&player, hero, "walk")` plays one and `opx_art_draw` draws it. See [Art and animation](https://gbudjeakp.github.io/Opxium/#art).
 
-**World data.** `OPXTilemap` is a grid of tiles with an id, a height and flags. `opx_terrain_generate` fills one from a seed. `opx_tilemap_move_box` moves a character through it with collision, `opx_path_find` finds a route across it, and `opx_tilemap_raycast` checks what a straight line hits. There are generators for caves, rooms, rivers and biomes too. They are plain functions that take your map, so they work anywhere in your code.
+**World data.** `OPXTilemap` is a grid of tiles with an id, a height and flags. `opx_terrain_generate` fills one from a seed. `opx_tilemap_move_box` moves a character through it with collision, `opx_path_find` finds a route across it, and `opx_tilemap_raycast` checks what a straight line hits. There are generators for caves, rooms, rivers and biomes too, and [tile tools](https://gbudjeakp.github.io/Opxium/#tiletools) to fill, draw and autotile a map from C. They are plain functions that take your map, so they work anywhere in your code. Levels can also be drawn in [Tiled or LDtk](https://gbudjeakp.github.io/Opxium/#mapfiles) and saved in `scenes/`.
 
 **ECS.** Instead of one big struct, you can describe things as entities with components (`Position`, `Velocity`) and register a system that runs on every entity having certain components. The engine calls registered systems for you, in the update or fixed phase. Use it when you have many similar things (enemies, pickups). A single player is fine as plain data.
 
-**Drawing.** Two layers. *Sprites* (pictures, tiles, coloured rectangles in the world) are queued from your draw callback with `opx_sprite_draw(&engine->sprites, ...)` and sorted by layer and depth, so the order you queue them in does not matter much. The *UI* (Clay panels and text) is declared in your UI callback and is always drawn on top of the sprites. A scene's tilemap is drawn for you before your draw callback. See [Sprites and camera](https://gbudjeakp.github.io/Opxium/#sprites).
+**Drawing.** Two layers. *Sprites* (pictures, tiles, coloured rectangles in the world) are queued from your draw callback with `opx_sprite_draw(&engine->sprites, ...)` and sorted by layer and depth, so the order you queue them in does not matter much. The *UI* is declared in your UI callback and is always drawn on top of the sprites: ready-made controls (`opx_ui_button`, `opx_ui_slider`, `OPX_UI_DIALOG` ...), or your own Clay panels, or both. See [Controls](https://gbudjeakp.github.io/Opxium/#widgets). A scene's tilemap is drawn for you before your draw callback. See [Sprites and camera](https://gbudjeakp.github.io/Opxium/#sprites).
 
-**Audio.** `opx_sound_load` (a file in `audio/`) or `opx_sound_create_tone` (generated) gives you a handle. `opx_sound_play(engine->audio, handle)` plays it.
+**Audio.** `opx_sound_load` (a file in `audio/`) or `opx_sound_create_tone` (generated) gives you a handle. `opx_sound_play(engine->audio, handle)` plays it, and `opx_music_play(engine, "music/forest.ogg", 1.5f)` crossfades music. Volume groups (effects, music, voice, menus) give an options screen its sliders.
+
+**Stories and stats.** A story file in `assets/story/` holds passages, choices and the numbers they change; `opx_ui_story` shows one with its choices as buttons. `OPXStats` keeps a character's numbers with bonuses from gear, and `opx_check` rolls a skill against a difficulty. See [Stories and stats](https://gbudjeakp.github.io/Opxium/#story).
+
+**Gameplay helpers.** Pause, slow motion, hit stop and screen fades are one call each, `engine->events` lets parts of a game tell each other what happened, `OPXStateMachine` runs enemies and menus, and `OPXGrid` finds what is near. See [Gameplay helpers](https://gbudjeakp.github.io/Opxium/#gameplay).
 
 **Saves.** `opx_save_write` and `opx_save_load` keep named values in `saves/`. See [Saves](https://gbudjeakp.github.io/Opxium/#saves).
 
@@ -225,9 +229,8 @@ static void draw(OpxiumEngine* engine, float dt, void* userData) {
 
 static void ui(OpxiumEngine* engine, const OPXUIInput* input, float dt, void* userData) {
     (void)engine; (void)input; (void)dt; (void)userData;
-    CLAY(CLAY_ID("Root"), {.layout = {.padding = CLAY_PADDING_ALL(16)}}) {
-        CLAY_TEXT(CLAY_STRING("WASD / arrows to move, Esc to quit"),
-                  CLAY_TEXT_CONFIG({.fontSize = 18, .textColor = {255, 255, 255, 255}}));
+    OPX_UI_SCREEN(OPX_UI_TOP_LEFT) {
+        opx_ui_text("WASD / arrows to move, Esc to quit");
     }
 }
 
@@ -253,5 +256,8 @@ The key idea is the `Game` struct: you create it in `main`, pass `&game` as `.da
 - Use real art: put an Aseprite file, a GIF or a PNG in `assets/sprites/` and swap `opx_assets_pixels` for [`opx_assets_art`](https://gbudjeakp.github.io/Opxium/#art).
 - Draw the level yourself instead of generating it: give it `.rows` and a `.legend`. See [Levels in C](https://gbudjeakp.github.io/Opxium/#levels).
 - Make it a platformer: slopes, ladders and moving platforms are in [Gravity modes](https://gbudjeakp.github.io/Opxium/#gravity), and `make features` shows them.
+- Throw things, add trigger areas or a dash: see [Movers](https://gbudjeakp.github.io/Opxium/#movers). Shake the camera with `opx_camera_shake(engine, 0.5f)`.
+- Add a pause menu: `OPX_UI_DIALOG("Paused") { ... }` with [ready-made controls](https://gbudjeakp.github.io/Opxium/#widgets), or [menu screens](https://gbudjeakp.github.io/Opxium/#widgets-menus) that open over each other. `opx_pause(engine, true)` stops the game under it.
+- Tell a story with choices: write it in a text file and show it with `opx_ui_story`. See [Stories and stats](https://gbudjeakp.github.io/Opxium/#story).
 - Change the terrain: edit the `OPXTerrainParams` (seed, water level, height). See [World](https://gbudjeakp.github.io/Opxium/#world).
 - Read the demo: `make demo` runs it, and its source in `examples/demo` shows the world, pathfinding and ECS together. `make tutorial` runs Coin Quest, which shows sprites, levels and gravity.

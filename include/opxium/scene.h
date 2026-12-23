@@ -24,6 +24,9 @@
 //   }
 //
 // Tile positions are in tiles; an entity is placed at the centre of its tile.
+//
+// A third way: draw the map in Tiled or LDtk and save it in scenes/ (forest.tmj, world.ldtk). It
+// loads with the same opx_scene_change; see mapfile.h for what is read from it.
 
 #define OPX_SCENE_NAME_MAX    64
 #define OPX_SCENE_TYPE_MAX    32
@@ -39,6 +42,7 @@ typedef struct {
     Vec3         position;     // world position (tile centre; z is height in levels)
     int          tileX, tileY;
     bool         hasZ;         // the file gave an explicit "z"; otherwise z is the tile's height
+    bool         hasPosition;  // placed anywhere, not on a tile centre (objects from Tiled and LDtk)
     float        value;        // the "value" of its props or legend entry, 0 if it has none
     struct cJSON* props;       // the entity's "props" object, or NULL. Owned by the scene.
 } OPXSceneEntity;
@@ -50,7 +54,8 @@ typedef struct OPXScene {
     // From the file, not yet loaded
     char         tilemapFile[128];
     char         tilesetFile[128];
-    int          tileW, tileH, tileSpacing;
+    int          tileW, tileH, tileSpacing, tileMargin;
+    char         sourceFile[128];   // a map from Tiled or LDtk, under scenes/; "" otherwise
     char         musicFile[128];
     bool         hasBackground;
     uint8_t      background[3];
@@ -62,6 +67,8 @@ typedef struct OPXScene {
 
     // Loaded by opx_scene_load
     OPXTilemap     map;
+    OPXTilemap*    layers;       // more tiles drawn over `map` (layers from Tiled and LDtk). Only their
+    int            layerCount;   // ids are used: what is solid is all in `map`
     OPXTileset     tileset;
     bool           hasMap, hasTileset;
     OPXSoundHandle music;

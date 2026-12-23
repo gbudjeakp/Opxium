@@ -49,6 +49,15 @@ opx_art_play(&heroAnim, hero, moving ? "walk" : "idle");
 
 [`examples/tiny/main.c`](examples/tiny/main.c) is a whole game in one file. Run it with `make tiny`.
 
+Levels can also come from [Tiled or LDtk](https://gbudjeakp.github.io/Opxium/#mapfiles), or be built in C with [tile tools and autotiling](https://gbudjeakp.github.io/Opxium/#tiletools). Menus are a line per control:
+
+```c
+if (paused) OPX_UI_DIALOG("Paused") {
+    opx_ui_slider("Music", &music, 0, 1);
+    if (opx_ui_button_styled("Resume", OPX_UI_PRIMARY)) paused = false;
+}
+```
+
 ## Requirements
 
 - GCC or Clang
@@ -115,7 +124,7 @@ opxium update          # later: the newest release of the engine
 
 New to programming? [Learn C](https://gbudjeakp.github.io/Opxium/learn-c.html) has fourteen short lessons that run in your terminal (`make lesson N=1`, or `make lessons` for all of them) and use the engine's own code as examples. Then build a small game step by step in the [tutorial](https://gbudjeakp.github.io/Opxium/tutorial.html); it also teaches the C you need. `make tutorial` runs the finished game (a 2.5D island and a 2D platformer tower).
 
-Other commands: `make tiny` (the one-file game), `make art FILE=hero.png` (shows the frames and clips in a picture), `make features` (slopes, ladders, moving platforms, tumbling crates, raycasts, generated worlds, rebinding and saves), `make demo` (2.5D terrain, ECS and UI), `make tutorial`, `make test`, `make release`, `make clean`, `make help`. Start with [docs/how-it-works.md](docs/how-it-works.md) (how the pieces connect, plus a complete small game), then see the [docs site](https://gbudjeakp.github.io/Opxium/).
+Other commands: `make tiny` (the one-file game), `make art FILE=hero.png` (shows the frames and clips in a picture), `make features` (slopes, ladders, moving platforms, tumbling crates, raycasts, generated worlds, autotiling, bouncing balls and camera shake, every ready-made UI control, a choice story with stats, checks and menu screens, rebinding and saves), `make demo` (2.5D terrain, ECS and UI), `make bench` (a stress test with frame timings), `make tutorial`, `make test`, `make debug`, `make release`, `make clean`, `make help`. Builds use every core and are optimized with debug information (`-O2 -g`). Start with [docs/how-it-works.md](docs/how-it-works.md) (how the pieces connect, plus a complete small game), then see the [docs site](https://gbudjeakp.github.io/Opxium/).
 
 ## License
 
