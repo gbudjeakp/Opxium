@@ -7,7 +7,7 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
-#include <unistd.h>
+#include "system.h"
 
 static int failures = 0;
 
@@ -216,10 +216,9 @@ static void write_file(const char* path, const char* text) {
 }
 
 static void test_reload(void) {
-    char path[] = "/tmp/opx_story_XXXXXX";
-    int fd = mkstemp(path);
-    if (fd < 0) return;
-    close(fd);
+    char dir[1024], path[1100];
+    if (!make_temp_dir(dir, sizeof(dir), "opx_story")) return;
+    snprintf(path, sizeof(path), "%s/road.story", dir);
     write_file(path, "== start\n~ coins += 1\nOld text {coins}\n* Again -> start\n");
     OPXStory* st = opx_story_load(path);
     CHECK(st && opx_story_choose(st, 0));
@@ -233,7 +232,7 @@ static void test_reload(void) {
     CHECK(!opx_story_reload_if_changed(st) && opx_story_error(st)[0] != '\0');
     CHECK(strcmp(opx_story_line(st, 0).text, "New text 2 and more") == 0);   // the old story stays
     opx_story_free(st);
-    unlink(path);
+    remove_temp_dir(dir);
 }
 
 int main(void) {
