@@ -7,7 +7,7 @@
 #include <string.h>
 
 
-// One sprite as the GPU gets it: 64 bytes. The vertex shader makes its four corners, so nothing is
+// One sprite as the GPU gets it: 80 bytes. The vertex shader makes its four corners, so nothing is
 // written six times over.
 typedef struct {
     float pos[2];      // where its origin is on the screen
@@ -17,6 +17,7 @@ typedef struct {
     float flip;        // 1: mirrored left to right, 2: upside down, 3: both
     float rect[4];     // where the frame lies in the texture: left, top, right, bottom
     float color[4];
+    float kept[4];     // the part of rect that has pixels; the rest of a trimmed frame is see-through
 } SpriteInstance;
 
 // What every shader is given besides the vertices. shaders/include/opxium.glsl has the same list.
@@ -129,11 +130,12 @@ static bool create_pipeline_from(OPXSpriteRenderer* r, const char* vertPath, con
     stages[1].pName  = "main";
 
     VkVertexInputBindingDescription bindingDesc = {0, sizeof(SpriteInstance), VK_VERTEX_INPUT_RATE_INSTANCE};
-    VkVertexInputAttributeDescription attrs[4] = {
+    VkVertexInputAttributeDescription attrs[5] = {
         {0, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(SpriteInstance, pos)},        // pos, size
         {1, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(SpriteInstance, origin)},     // origin, rotation, flip
         {2, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(SpriteInstance, rect)},
         {3, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(SpriteInstance, color)},
+        {4, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(SpriteInstance, kept)},
     };
     if (tiles) {
         bindingDesc.stride = sizeof(OPXTileInstance);
@@ -144,7 +146,7 @@ static bool create_pipeline_from(OPXSpriteRenderer* r, const char* vertPath, con
     vertexInput.sType                           = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
     vertexInput.vertexBindingDescriptionCount   = 1;
     vertexInput.pVertexBindingDescriptions      = &bindingDesc;
-    vertexInput.vertexAttributeDescriptionCount = tiles ? 2 : 4;
+    vertexInput.vertexAttributeDescriptionCount = tiles ? 2 : 5;
     vertexInput.pVertexAttributeDescriptions    = attrs;
 
     VkPipelineInputAssemblyStateCreateInfo assembly = {0};
@@ -307,6 +309,7 @@ void opx_sprites_destroy(OPXSpriteRenderer* r) {
     for (uint32_t i = 0; i < OPX_MAX_TEXTURES; i++) {
         OPXTexture* t = &r->textures[i];
         if (!t->used) continue;
+        free(t->trimmed);
         if (t->view) vkDestroyImageView(r->device, t->view, NULL);
         if (t->image) vkDestroyImage(r->device, t->image, NULL);
         if (t->memory) vkFreeMemory(r->device, t->memory, NULL);
@@ -501,7 +504,14 @@ OPXTextureHandle opx_texture_create(OPXSpriteRenderer* r, int width, int height,
     return upload_texture(r, &r->textures[slot], width, height, rgba) ? (OPXTextureHandle){slot} : OPX_INVALID_TEXTURE;
 }
 
+static void forget_trimmed(OPXTexture* t) {
+    free(t->trimmed);
+    t->trimmed = NULL;
+    t->trimmedCount = 0;
+}
+
 static void release_texture(OPXSpriteRenderer* r, OPXTexture* t) {
+    forget_trimmed(t);
     if (t->page > 0) {   // its corner of the page is left; an empty page starts again
         OPXAtlasPage* p = &r->pages[t->page - 1];
         if (--p->live <= 0) {
@@ -525,6 +535,7 @@ bool opx_texture_replace(OPXSpriteRenderer* r, OPXTextureHandle texture, int wid
     OPXTexture* t = &r->textures[texture.id];
     if (t->page > 0 && t->width == width && t->height == height) {   // the same size: drawn over in place
         vkDeviceWaitIdle(r->device);
+        forget_trimmed(t);
         return write_into_page(r, &r->pages[t->page - 1], t->atlasX, t->atlasY, width, height, rgba);
     }
     OPXTexture fresh;
@@ -532,6 +543,36 @@ bool opx_texture_replace(OPXSpriteRenderer* r, OPXTextureHandle texture, int wid
     release_texture(r, t);
     *t = fresh;
     return true;
+}
+
+bool opx_texture_set_trimmed(OPXSpriteRenderer* r, OPXTextureHandle texture, int width, int height,
+                             const OPXSpriteSheet* sheet, const OPXTrimmedFrame* frames, int count) {
+    if (texture.id >= OPX_MAX_TEXTURES || !r->textures[texture.id].used || count <= 0) return false;
+    OPXTexture* t = &r->textures[texture.id];
+    OPXTrimmedFrame* copy = malloc(sizeof(*copy) * (size_t)count);
+    if (!copy) return false;
+    memcpy(copy, frames, sizeof(*copy) * (size_t)count);
+    forget_trimmed(t);
+    t->trimmed      = copy;
+    t->trimmedCount = count;
+    t->sheet        = *sheet;
+    t->gridW        = width;
+    t->gridH        = height;
+    return true;
+}
+
+// Its size as sprites see it
+static int seen_width(const OPXTexture* t)  { return t->trimmed ? t->gridW : t->width; }
+static int seen_height(const OPXTexture* t) { return t->trimmed ? t->gridH : t->height; }
+
+static void texture_part(const OPXTexture* t, OPXRect src, OPXRect* from, OPXRect* kept) {
+    if (t->trimmed) opx_sheet_trimmed(&t->sheet, t->trimmed, t->trimmedCount, src, from, kept);
+    else *from = *kept = src;
+}
+
+void opx_texture_part(const OPXSpriteRenderer* r, OPXTextureHandle texture, OPXRect src, OPXRect* from, OPXRect* kept) {
+    *from = *kept = src;
+    if (texture.id < OPX_MAX_TEXTURES && r->textures[texture.id].used) texture_part(&r->textures[texture.id], src, from, kept);
 }
 
 OPXTextureHandle opx_texture_load(OPXSpriteRenderer* r, const char* path) {
@@ -577,8 +618,8 @@ int opx_atlas_pages(const OPXSpriteRenderer* r) {
 
 bool opx_texture_size(const OPXSpriteRenderer* r, OPXTextureHandle texture, int* width, int* height) {
     if (texture.id >= OPX_MAX_TEXTURES || !r->textures[texture.id].used) return false;
-    if (width) *width = r->textures[texture.id].width;
-    if (height) *height = r->textures[texture.id].height;
+    if (width) *width = seen_width(&r->textures[texture.id]);
+    if (height) *height = seen_height(&r->textures[texture.id]);
     return true;
 }
 
@@ -675,7 +716,7 @@ void opx_sprite_draw(OPXSpriteRenderer* r, const OPXSpriteDraw* sprite) {
     // What has no picture or cannot be seen is not kept, so it costs nothing more
     if (sprite->texture.id >= OPX_MAX_TEXTURES || !r->textures[sprite->texture.id].used) return;
     const OPXTexture* tex = &r->textures[sprite->texture.id];
-    if (r->screenWidth > 0.0f && !on_screen(r, sprite, tex->width, tex->height)) {
+    if (r->screenWidth > 0.0f && !on_screen(r, sprite, seen_width(tex), seen_height(tex))) {
         r->culledNow++;
         return;
     }
@@ -890,9 +931,9 @@ static uint32_t record_tile_item(OPXSpriteRenderer* r, VkCommandBuffer cmd, cons
 }
 
 static void emit_sprite(const OPXSpriteRenderer* r, const OPXSpriteDraw* s, const OPXTexture* tex, SpriteInstance* out) {
-    const int texW = tex->width, texH = tex->height;
-    const float pageW = tex->page > 0 ? (float)r->pages[tex->page - 1].size : (float)texW;
-    const float pageH = tex->page > 0 ? (float)r->pages[tex->page - 1].size : (float)texH;
+    const int texW = seen_width(tex), texH = seen_height(tex);
+    const float pageW = tex->page > 0 ? (float)r->pages[tex->page - 1].size : (float)tex->width;
+    const float pageH = tex->page > 0 ? (float)r->pages[tex->page - 1].size : (float)tex->height;
     const float ox = (float)tex->atlasX, oy = (float)tex->atlasY;
     // As opx_sprite() leaves them: no part chosen means all of it, no size means its own
     OPXRect src = s->src;
@@ -908,10 +949,16 @@ static void emit_sprite(const OPXSpriteRenderer* r, const OPXSpriteDraw* s, cons
     out->origin[1] = s->origin.y * size.y;
     out->rotation = s->rotation;
     out->flip = (float)((s->flipX ? 1 : 0) | (s->flipY ? 2 : 0));
-    out->rect[0] = (ox + src.x) / pageW;
-    out->rect[1] = (oy + src.y) / pageH;
-    out->rect[2] = (ox + src.x + src.w) / pageW;
-    out->rect[3] = (oy + src.y + src.h) / pageH;
+    OPXRect from, kept;
+    texture_part(tex, src, &from, &kept);
+    out->rect[0] = (ox + from.x) / pageW;
+    out->rect[1] = (oy + from.y) / pageH;
+    out->rect[2] = (ox + from.x + from.w) / pageW;
+    out->rect[3] = (oy + from.y + from.h) / pageH;
+    out->kept[0] = (ox + kept.x) / pageW;
+    out->kept[1] = (oy + kept.y) / pageH;
+    out->kept[2] = (ox + kept.x + kept.w) / pageW;
+    out->kept[3] = (oy + kept.y + kept.h) / pageH;
     for (int i = 0; i < 3; i++)
         out->color[i] = r->srgbTarget ? r->srgbTable[s->color[i]] : (float)s->color[i] / 255.0f;
     out->color[3] = (float)s->color[3] / 255.0f;

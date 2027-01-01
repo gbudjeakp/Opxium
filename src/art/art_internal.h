@@ -13,6 +13,7 @@ typedef struct {
     int            w, h;
     float          seconds;
     unsigned char* rgba;     // owned
+    char*          file;     // in a folder, the name of the file it came from; owned
 } OPXRawFrame;
 
 typedef struct {
@@ -21,7 +22,14 @@ typedef struct {
     int          frameCount, frameCap;
     OPXArtClip*  clips;
     int          clipCount, clipCap;
+    bool         grid;       // do not trim: cut as it was told to, or for tiles
 } OPXRawArt;
+
+// What `opxium share` leaves in a folder instead of its pictures (see tools/pack_art.c)
+#define OPX_ART_PACKED "_packed"
+
+// Reads a file or folder into frames and clips, without packing them
+bool opx_raw_read(OPXRawArt* raw, const char* path, OPXArtCut cut);
 
 // Takes over `rgba`, even when it fails
 bool opx_raw_add_frame(OPXRawArt* raw, int w, int h, float seconds, unsigned char* rgba);
@@ -29,7 +37,7 @@ bool opx_raw_add_clip(OPXRawArt* raw, const char* name, size_t nameLength, int f
                       OPXArtDirection direction, bool once);
 void opx_raw_free(OPXRawArt* raw);
 
-// Puts every frame into one picture. Frames smaller than the largest stand on the bottom edge, in
+// Puts every frame into one picture, trimmed unless raw->grid or it would save little. Frames smaller than the largest stand on the bottom edge, in
 // the middle, so a character's feet stay in one place.
 bool opx_raw_pack(OPXRawArt* raw, OPXArt* art);
 

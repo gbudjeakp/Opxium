@@ -118,11 +118,12 @@ SHARE_ENGINE := $(OPXIUM_DIR)/build$(if $(ENGINE_SOURCE),/package)
 
 share:
 ifneq ($(ENGINE_SOURCE),)
-	@$(MAKE) --no-print-directory -C $(OPXIUM_DIR) BUILD_DIR=build/package release
+	@$(MAKE) --no-print-directory -C $(OPXIUM_DIR) BUILD_DIR=build/package release pack-art
 endif
 	@$(MAKE) --no-print-directory BUILD_DIR=build/share ENGINE_SOURCE= OPTIMIZE="-O2 -DNDEBUG" ENGINE_LIB="$(SHARE_ENGINE)/lib/libopxium.a" \
 		SHARING=1 all
-	@$(OPXIUM_DIR)/tools/share.sh "build/share/bin/$(GAME_NAME)$(EXE)" build/share/shaders "$(OPXIUM_DIR)" "$(SHARE_ENGINE)/shaders"
+	@$(OPXIUM_DIR)/tools/share.sh "build/share/bin/$(GAME_NAME)$(EXE)" build/share/shaders "$(OPXIUM_DIR)" "$(SHARE_ENGINE)/shaders" \
+		"$(SHARE_ENGINE)/bin/pack_art$(EXE)"
 
 clean:
 	@rm -rf $(BUILD_DIR)

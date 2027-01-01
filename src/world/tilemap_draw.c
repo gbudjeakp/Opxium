@@ -344,8 +344,11 @@ void opx_tilemap_draw(OPXSpriteRenderer* r, const OPXTilemap* map, const OPXTile
     const bool raised = cam->projection != OPX_PROJ_FLAT;
     int highest = raised ? highest_tile(map, true) : 0;
 
-    // Kept on the GPU unless the tiles must sort with characters one by one
-    bool kept = opx_tiles_on_gpu(r) && cam->projection != OPX_PROJ_ISO && opt.layer < OPX_LAYER_OBJECTS;
+    // Kept on the GPU unless the tiles must sort with characters one by one,
+    // or the tiles are a trimmed texture, which the tile shader cannot read (levels never use one)
+    const uint32_t id = tileset->texture.id;
+    bool trimmed = id < OPX_MAX_TEXTURES && r && r->textures[id].trimmed;
+    bool kept = opx_tiles_on_gpu(r) && !trimmed && cam->projection != OPX_PROJ_ISO && opt.layer < OPX_LAYER_OBJECTS;
     if (kept) draw_kept(r, map, tileset, cam, &opt, highest, minX, minY, maxX, maxY);
     else draw_tile_sprites(r, map, tileset, cam, &opt, highest, minX, minY, maxX, maxY);
 }

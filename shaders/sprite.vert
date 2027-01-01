@@ -13,10 +13,12 @@ layout(location = 0) in vec4 inPosSize;           // screen position of the orig
 layout(location = 1) in vec4 inOriginTurnFlip;    // origin in pixels, rotation, flip (1: x, 2: y)
 layout(location = 2) in vec4 inRect;              // frame in the texture: left, top, right, bottom
 layout(location = 3) in vec4 inColor;
+layout(location = 4) in vec4 inKept;              // the part of inRect that has pixels
 
 layout(location = 0) out vec2 uv;
 layout(location = 1) out vec4 tint;
 layout(location = 2) flat out vec4 opx_rect;
+layout(location = 3) flat out vec4 opx_kept;
 
 const vec2 CORNERS[6] = vec2[](vec2(0, 0), vec2(1, 0), vec2(1, 1), vec2(0, 0), vec2(1, 1), vec2(0, 1));
 
@@ -32,4 +34,5 @@ void main() {
     uv = mix(inRect.xy, inRect.zw, t);
     tint = inColor;
     opx_rect = inRect;
+    opx_kept = inKept;
 }

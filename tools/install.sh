@@ -64,7 +64,7 @@ rm -rf "$PREFIX/templates/project/build" "$PREFIX/templates/project/saves" \
        "$PREFIX/examples/tiny/build" "$PREFIX/examples/tiny/saves"
 cp tools/new-project.sh tools/live.sh tools/doctor.sh tools/update.sh tools/share.sh tools/icon.c "$PREFIX/tools/"
 cp "$PACKAGE/lib/libopxium.a" "$PREFIX/build/lib/"
-cp "$PACKAGE/bin/art_info" "$PREFIX/build/bin/"
+cp "$PACKAGE/bin/art_info" "$PACKAGE/bin/pack_art" "$PREFIX/build/bin/"
 cp "$PACKAGE"/shaders/*.spv "$PREFIX/build/shaders/"
 cp CREDITS.md "$PREFIX/"
 sed "s|^OPXIUM_HOME=.*|OPXIUM_HOME=$PREFIX|" tools/opxium.sh > "$BINDIR/opxium"

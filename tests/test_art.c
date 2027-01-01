@@ -26,9 +26,8 @@ static bool near(float a, float b) { return fabsf(a - b) < 0.001f; }
 
 // Every frame of the test pictures is one colour, so a frame can be told by its red channel
 static int red(const OPXArt* art, int frame, int x, int y) {
-    OPXRect r = opx_sheet_frame(&art->sheet, frame);
-    const unsigned char* p = art->pixels + ((size_t)((int)r.y + y) * (size_t)art->sheetW + (size_t)((int)r.x + x)) * 4;
-    return p[3] ? p[0] : -1;
+    const unsigned char* p = opx_art_pixel(art, frame, x, y);
+    return p && p[3] ? p[0] : -1;
 }
 
 // A row of `count` frames; frame i is filled with red = 10 * (i + 1)
@@ -338,6 +337,118 @@ static void test_playing(void) {
     opx_art_free(&art);
 }
 
+// Frames of 32x32 with a small square in them, which moves; frames 0 and 2 look the same
+static void write_sparse(const char* file, int left, int top, int value) {
+    unsigned char* rgba = calloc(32 * 32, 4);
+    for (int y = top; y < top + 6; y++)
+        for (int x = left; x < left + 4; x++) {
+            rgba[(y * 32 + x) * 4]     = (unsigned char)(value + x - left);
+            rgba[(y * 32 + x) * 4 + 3] = 255;
+        }
+    CHECK(stbi_write_png(file, 32, 32, 4, rgba, 32 * 4));
+    free(rgba);
+}
+
+static void test_trimmed(void) {
+    mkdir(DIR "/sparse", 0755);
+    write_sparse(DIR "/sparse/run_1.png", 3, 10, 50);
+    write_sparse(DIR "/sparse/run_2.png", 20, 26, 90);
+    write_sparse(DIR "/sparse/run_3.png", 3, 10, 50);
+    write_strip(DIR "/sparse/tall_1.png", 1, 2, 40);
+    unsigned char nothing[4 * 4 * 4] = {0};
+    CHECK(stbi_write_png(DIR "/sparse/tall_2.png", 4, 4, 4, nothing, 16));
+
+    OPXArt art, whole;
+    CHECK(opx_art_load(&art, DIR "/sparse", AUTO));
+    CHECK(opx_art_load_whole(&whole, DIR "/sparse", AUTO));
+    CHECK(art.trimmed && !whole.trimmed && whole.whole && whole.imageW == whole.sheetW);
+    CHECK(art.frameCount == 5 && art.frameW == 32 && art.frameH == 40);
+    CHECK(art.sheetW == whole.sheetW && art.sheetH == whole.sheetH && art.sheet.columns == whole.sheet.columns);
+    CHECK(art.imageW * art.imageH < whole.imageW * whole.imageH / 10);
+    if (art.trimmed) {
+        CHECK(art.trimmed[0].x == art.trimmed[2].x && art.trimmed[0].y == art.trimmed[2].y);   // kept once
+        CHECK(art.trimmed[4].w == 0);
+    }
+    for (int i = 0; i < 5; i++)
+        for (int y = 0; y < 40; y++)
+            for (int x = 0; x < 32; x++) CHECK(red(&art, i, x, y) == red(&whole, i, x, y));
+    CHECK(red(&art, 1, 23, 8 + 31) == 93 && red(&art, 1, 24, 8 + 31) == -1);
+    CHECK(!opx_art_pixel(&art, 5, 0, 0) && !opx_art_pixel(&art, 0, 32, 0));
+
+    // What the renderer is told about a part of a frame
+    if (art.trimmed) {
+        OPXRect from, kept, src = opx_sheet_frame(&art.sheet, 1);
+        opx_sheet_trimmed(&art.sheet, art.trimmed, art.frameCount, src, &from, &kept);
+        const OPXTrimmedFrame* t = &art.trimmed[1];
+        CHECK(near(from.w, 32) && near(from.x, (float)(t->x - 20)) && near(from.y, (float)(t->y - 34)));
+        CHECK(near(kept.x, (float)t->x) && near(kept.w, 4) && near(kept.h, 6));
+        src.x += 22; src.w = 10;    // from the middle of the square on
+        opx_sheet_trimmed(&art.sheet, art.trimmed, art.frameCount, src, &from, &kept);
+        CHECK(near(from.x, (float)(t->x + 2)) && near(kept.x, (float)(t->x + 2)) && near(kept.w, 2));
+        opx_sheet_trimmed(&art.sheet, art.trimmed, art.frameCount, opx_sheet_frame(&art.sheet, 4), &from, &kept);
+        CHECK(near(kept.w, 0) && near(kept.h, 0));
+    }
+    opx_art_free(&art);
+    opx_art_free(&whole);
+
+    // Told how to cut it: the picture stays a grid
+    CHECK(opx_art_load(&art, DIR "/sparse/run_1.png", (OPXArtCut){16, 16, 0}));
+    CHECK(!art.trimmed && art.frameCount == 4);
+    opx_art_free(&art);
+}
+
+static OPXArt layer_art(const char* name, int frames, bool clips) {
+    static OPXPixelArt source;
+    memset(&source, 0, sizeof(source));
+    for (int i = 0; i < frames; i++) source.rows[i] = "a";
+    source.frameH = 1;
+    source.fps = 10;
+    source.colors[0].symbol = 'a';
+    OPXArt art;
+    CHECK(opx_art_from_pixels(&art, name, &source));
+    if (clips) CHECK(opx_art_clip(&art, "idle", 0, 2, 0) && opx_art_clip(&art, "walk", 2, frames - 2, 0));
+    return art;
+}
+
+static void test_outfit(void) {
+    enum { BODY, ARMOUR, CAPE, HAT, SHIELD };
+    OPXArt body = layer_art("body", 6, true), armour = layer_art("armour", 4, true), cape = layer_art("cape", 6, false);
+    OPXArt hat = layer_art("hat", 1, false), shield = layer_art("shield", 2, false);
+    CHECK(opx_art_clip(&shield, "idle", 0, 2, 0));
+
+    OPXOutfit o = {0};
+    opx_outfit_play(&o, "walk");           // nothing worn yet
+    opx_outfit_update(&o, 0.1f);
+    CHECK(opx_outfit_frame(&o, BODY) == -1);
+    CHECK(opx_outfit_wear(&o, BODY, &body, 0xFFFFFF) && opx_outfit_wear(&o, ARMOUR, &armour, 0xFFFFFF));
+    CHECK(opx_outfit_wear(&o, CAPE, &cape, 0xFF0000) && opx_outfit_wear(&o, HAT, &hat, 0xFFFFFF));
+    CHECK(opx_outfit_wear(&o, SHIELD, &shield, 0xFFFFFF) && !opx_outfit_wear(&o, OPX_OUTFIT_SLOTS, &hat, 0));
+
+    opx_outfit_play(&o, "walk");
+    opx_outfit_update(&o, 0.35f);          // the last of four steps
+    CHECK(opx_outfit_frame(&o, BODY) == 5);
+    CHECK(opx_outfit_frame(&o, ARMOUR) == 3);   // has two: stays on its last
+    CHECK(opx_outfit_frame(&o, CAPE) == 5 && opx_outfit_frame(&o, HAT) == 0);
+    CHECK(opx_outfit_frame(&o, SHIELD) == -1);  // no such clip
+    o.slots[HAT].hidden = true;
+    CHECK(opx_outfit_frame(&o, HAT) == -1);
+
+    opx_outfit_play(&o, "walk");           // goes on, also when the body changes
+    OPXArt other = layer_art("other", 6, true);
+    opx_outfit_wear(&o, BODY, &other, 0xFFFFFF);
+    CHECK(opx_outfit_frame(&o, BODY) == 5 && o.player.art == &other);
+    opx_outfit_play(&o, "idle");
+    CHECK(opx_outfit_frame(&o, BODY) == 0 && opx_outfit_frame(&o, SHIELD) == 0);
+    opx_outfit_play_once(&o, "walk");
+    opx_outfit_update(&o, 5.0f);
+    CHECK(o.player.finished && opx_outfit_frame(&o, BODY) == 5);
+    for (int i = 0; i < OPX_OUTFIT_SLOTS; i++) opx_outfit_wear(&o, i, NULL, 0);
+    opx_outfit_update(&o, 0.1f);
+    CHECK(opx_outfit_frame(&o, BODY) == -1);
+    OPXArt* all[] = {&body, &armour, &cape, &hat, &shield, &other};
+    for (size_t i = 0; i < sizeof(all) / sizeof(all[0]); i++) opx_art_free(all[i]);
+}
+
 int main(void) {
     mkdir("build", 0755);
     mkdir(DIR, 0755);
@@ -349,6 +460,8 @@ int main(void) {
     test_piskel();
     test_pixels();
     test_playing();
+    test_trimmed();
+    test_outfit();
     test_aseprite();
     if (failures) { printf("%d check(s) failed\n", failures); return 1; }
     printf("All tests passed\n");

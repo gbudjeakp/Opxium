@@ -3,13 +3,14 @@
 # the engine's files and the libraries they need. Run as `opxium share` or `make share`, which builds
 # the game first. It is for the kind of computer it is made on: a Mac makes
 # games for Macs, Windows for Windows.
-# Usage: tools/share.sh <program> <compiled-shaders> <engine-folder> <engine-shaders>   (from the game's folder)
+# Usage: tools/share.sh <program> <compiled-shaders> <engine-folder> <engine-shaders> <pack_art>   (from the game's folder)
 set -eu
 
 PROGRAM=$1
 SHADERS=$2
 ENGINE=$3
 ENGINE_SHADERS=$4
+PACK_ART=$5
 OS=$(uname)
 CPU=$(uname -m)
 case "$OS" in *_NT*) OS=Windows CPU=${MSYSTEM_CARCH:-$CPU} ;; esac
@@ -44,6 +45,10 @@ mkdir -p "$(dirname "$BIN")" "$GAME/build" "$GAME/engine/build/shaders" "$GAME/e
 for part in assets audio input scenes config; do
     [ ! -d "$part" ] || cp -R "$part" "$GAME/"
 done
+# Folders of animation frames become one picture each, in this copy only
+if [ -d "$GAME/assets" ] && ! grep -Eq '"packArt"[[:space:]]*:[[:space:]]*false' config/game.json; then
+    "$PACK_ART" "$GAME/assets"
+fi
 [ ! -d "$SHADERS" ] || cp -R "$SHADERS" "$GAME/build/"
 cp "$ENGINE_SHADERS"/*.spv "$GAME/engine/build/shaders/"
 cp -R "$ENGINE/resources/fonts" "$GAME/engine/resources/"

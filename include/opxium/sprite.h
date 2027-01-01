@@ -30,6 +30,24 @@ int     opx_sheet_frame_count(const OPXSpriteSheet* sheet);
 // Pixel rectangle of a frame. An out-of-range index gives an empty rectangle.
 OPXRect opx_sheet_frame(const OPXSpriteSheet* sheet, int index);
 
+// ── Trimmed sheets ────────────────────────────────────────────────────────────
+// Most animation frames are mostly empty. A trimmed sheet keeps only the part of each frame that
+// has something in it, and frames that look the same once. The grid stays as if nothing was
+// left out, so frames are still numbered, measured and turned the same way; only the renderer
+// needs to know where the pixels really are.
+
+typedef struct {
+    int x, y;        // where the kept part is in the picture
+    int w, h;        // its size; 0 for an empty frame
+    int left, top;   // where it belongs in the frame
+} OPXTrimmedFrame;
+
+// For a part of the grid (`src`, in one frame): `from` is where its pixels would be in the picture
+// if nothing had been left out, and `kept` the part of that which is really there. What is in
+// `from` but not in `kept` is see-through.
+void opx_sheet_trimmed(const OPXSpriteSheet* sheet, const OPXTrimmedFrame* frames, int count,
+                       OPXRect src, OPXRect* from, OPXRect* kept);
+
 // ── Animation ─────────────────────────────────────────────────────────────────
 // A clip is a run of consecutive frames in a sheet. An animator plays one clip.
 

@@ -206,6 +206,7 @@ bool opx_level_load(OpxiumEngine* engine, OPXScene* scene, const OPXLevelEntry* 
     bool ok = opx_level_build(scene, entry->name, level, text, tileSize, art && !art->missing ? art->frameCount : 0, entry->userData);
     free(text);
     if (ok && art) {
+        opx_assets_as_tiles(engine, art);
         scene->tileset.texture = art->texture;
         scene->tileset.sheet   = art->sheet;
         scene->hasTileset = true;

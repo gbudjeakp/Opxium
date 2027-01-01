@@ -23,6 +23,80 @@
 
 static bool read_art(OPXRawArt* raw, const char* path, OPXArtCut cut, int depth);
 
+// ── Packed folders ────────────────────────────────────────────────────────────
+// `opxium share` turns a folder of pictures into _packed.png and _packed.json. A game may still ask
+// for one of the files that were in it, so those are found in there by their name.
+
+static cJSON* open_sheet_json(const char* path);
+static int int_of(const cJSON* object, const char* name, int fallback);
+
+static struct {
+    char           path[PATH_CAP];   // of the JSON; "" when nothing is kept
+    cJSON*         doc;
+    unsigned char* pixels;           // read when first needed
+    int            w, h;
+} packed;   // the last one used: a game often loads a folder's files one after the other
+
+void opx_art_forget_packed(void) {
+    cJSON_Delete(packed.doc);
+    stbi_image_free(packed.pixels);
+    memset(&packed, 0, sizeof(packed));
+}
+
+// The packed picture of the folder a file was in and what it says about that file, or NULL
+static const cJSON* find_packed(const char* path) {
+    const char* slash = strrchr(path, '/');
+    const char* base = slash ? slash + 1 : path;
+    char json[PATH_CAP];
+    if (snprintf(json, sizeof(json), "%.*s" OPX_ART_PACKED ".json", (int)(base - path), path) >= (int)sizeof(json)) return NULL;
+    if (strcmp(packed.path, json) != 0) {
+        cJSON* doc = open_sheet_json(json);
+        if (!doc) return NULL;
+        opx_art_forget_packed();
+        snprintf(packed.path, sizeof(packed.path), "%s", json);
+        packed.doc = doc;
+    }
+    const cJSON* item;
+    cJSON_ArrayForEach(item, cJSON_GetObjectItemCaseSensitive(packed.doc, "frames")) {
+        const cJSON* name = cJSON_GetObjectItemCaseSensitive(item, "filename");
+        if (cJSON_IsString(name) && strcmp(name->valuestring, base) == 0) return item;
+    }
+    return NULL;
+}
+
+unsigned char* opx_art_read_png(const char* path, int* width, int* height) {
+    int channels;
+    unsigned char* pixels = stbi_load(path, width, height, &channels, 4);
+    if (pixels) return pixels;
+    const cJSON* item = find_packed(path);
+    if (!item) return NULL;
+    if (!packed.pixels) {
+        char picture[PATH_CAP];
+        snprintf(picture, sizeof(picture), "%.*s.png", (int)(strlen(packed.path) - 5), packed.path);
+        packed.pixels = stbi_load(picture, &packed.w, &packed.h, &channels, 4);
+        if (!packed.pixels) return NULL;
+    }
+    const cJSON* box  = cJSON_GetObjectItemCaseSensitive(item, "frame");
+    const cJSON* at   = cJSON_GetObjectItemCaseSensitive(item, "spriteSourceSize");
+    const cJSON* full = cJSON_GetObjectItemCaseSensitive(item, "sourceSize");
+    *width  = int_of(full, "w", 0);
+    *height = int_of(full, "h", 0);
+    const int x = int_of(box, "x", 0), y = int_of(box, "y", 0), w = int_of(box, "w", 0), h = int_of(box, "h", 0);
+    const int left = int_of(at, "x", 0), top = int_of(at, "y", 0);
+    if (*width < 1 || *height < 1 || *width > OPX_ART_MAX_SHEET || *height > OPX_ART_MAX_SHEET || w < 0 || h < 0 || x < 0 || y < 0 ||
+        left < 0 || top < 0 || w > packed.w - x || h > packed.h - y || left > *width - w || top > *height - h) return NULL;
+    pixels = calloc((size_t)*width * (size_t)*height, 4);
+    for (int row = 0; pixels && row < h; row++)
+        memcpy(pixels + ((size_t)(top + row) * (size_t)*width + (size_t)left) * 4,
+               packed.pixels + ((size_t)(y + row) * (size_t)packed.w + (size_t)x) * 4, (size_t)w * 4);
+    return pixels;
+}
+
+bool opx_art_exists(const char* path) {
+    struct stat st;
+    return stat(path, &st) == 0 || find_packed(path) != NULL;
+}
+
 // ── Small helpers ─────────────────────────────────────────────────────────────
 
 static unsigned char* read_file(const char* path, size_t* size) {
@@ -155,14 +229,16 @@ static bool add_grid(OPXRawArt* raw, const unsigned char* pixels, int w, int h, 
 }
 
 static bool read_png(OPXRawArt* raw, const char* path, OPXArtCut cut, bool inFolder) {
-    int w, h, channels;
-    unsigned char* pixels = stbi_load(path, &w, &h, &channels, 4);
+    int w, h;
+    unsigned char* pixels = opx_art_read_png(path, &w, &h);
     if (!pixels) {
         fprintf(stderr, "[Opxium Art] Cannot read %s: %s\n", path, stbi_failure_reason());
         return false;
     }
     const char* base = base_name(path);
     NameHint hint = name_hint(base, stem_length(base));
+    // Told how it is cut: often tiles, and other code may count on the grid
+    if (!inFolder && (cut.cellW > 0 || hint.cellW > 0)) raw->grid = true;
     if (cut.cellW <= 0 || cut.cellH <= 0) {
         cut = (OPXArtCut){w, h, 0};
         if (hint.strip > 0) {
@@ -441,6 +517,10 @@ static bool is_art_file(const char* name) {
 }
 
 static bool read_folder(OPXRawArt* raw, const char* path, int depth) {
+    char packedJson[PATH_CAP];
+    snprintf(packedJson, sizeof(packedJson), "%s/" OPX_ART_PACKED ".json", path);
+    if (file_exists(packedJson)) return read_art(raw, packedJson, (OPXArtCut){0}, depth + 1);
+
     DIR* dir = opendir(path);
     FolderItem* items = NULL;
     int count = 0;
@@ -471,7 +551,14 @@ static bool read_folder(OPXRawArt* raw, const char* path, int depth) {
         do {
             char file[PATH_CAP + 256];
             snprintf(file, sizeof(file), "%s/%s", path, items[k].file);
+            const int before = raw->frameCount;
             ok = read_art(raw, file, (OPXArtCut){0}, depth + 1);
+            for (int f = before; ok && f < raw->frameCount; f++) {
+                size_t size = strlen(items[k].file) + 1;
+                raw->frames[f].file = malloc(size);
+                if (raw->frames[f].file) memcpy(raw->frames[f].file, items[k].file, size);
+                else ok = false;
+            }
             k++;
         } while (ok && k < count && items[i].number >= 0 && items[k].number >= 0 && items[k].clipLength == items[i].clipLength &&
                  strncmp(items[k].file, items[i].file, items[i].clipLength) == 0);
@@ -487,11 +574,12 @@ static bool read_folder(OPXRawArt* raw, const char* path, int depth) {
 
 static bool read_art(OPXRawArt* raw, const char* path, OPXArtCut cut, int depth) {
     struct stat st;
-    if (stat(path, &st) != 0) {
+    const bool there = stat(path, &st) == 0;
+    if (!there && !find_packed(path)) {
         fprintf(stderr, "[Opxium Art] %s not found\n", path);
         return false;
     }
-    if (S_ISDIR(st.st_mode)) return depth == 0 && read_folder(raw, path, depth);
+    if (there && S_ISDIR(st.st_mode)) return depth == 0 && read_folder(raw, path, depth);
 
     const int firstClip = raw->clipCount, firstFrame = raw->frameCount;
     bool ok = false;
@@ -523,12 +611,19 @@ static bool read_art(OPXRawArt* raw, const char* path, OPXArtCut cut, int depth)
     return ok;
 }
 
-bool opx_art_load(OPXArt* art, const char* path, OPXArtCut cut) {
+bool opx_raw_read(OPXRawArt* raw, const char* path, OPXArtCut cut) { return read_art(raw, path, cut, 0); }
+
+static bool load(OPXArt* art, const char* path, OPXArtCut cut, bool whole) {
     memset(art, 0, sizeof(*art));
     art->texture = OPX_INVALID_TEXTURE;
     OPXRawArt raw = {0};
     raw.name = path;
+    raw.grid = whole;
     bool ok = read_art(&raw, path, cut, 0) && opx_raw_pack(&raw, art);
     opx_raw_free(&raw);
+    art->whole = whole;
     return ok;
 }
+
+bool opx_art_load(OPXArt* art, const char* path, OPXArtCut cut)       { return load(art, path, cut, false); }
+bool opx_art_load_whole(OPXArt* art, const char* path, OPXArtCut cut) { return load(art, path, cut, true); }

@@ -59,12 +59,13 @@ int main(int argc, char** argv) {
     fill(&out, 0, 0, out.w, out.h, 36, 38, 46);
 
     for (int i = 0; i < art.frameCount; i++) {
-        const OPXRect src = opx_sheet_frame(&art.sheet, i);
         const int x0 = i % columns * cellW + 3, y0 = i / columns * cellH + 3;
         number(&out, i, x0, y0, dot);
         for (int y = 0; y < art.frameH; y++) {
             for (int x = 0; x < art.frameW; x++) {
-                const unsigned char* p = art.pixels + ((size_t)((int)src.y + y) * (size_t)art.sheetW + (size_t)((int)src.x + x)) * 4;
+                static const unsigned char NOTHING[4] = {0};
+                const unsigned char* p = opx_art_pixel(&art, i, x, y);
+                if (!p) p = NOTHING;
                 const int under = (x + y) % 2 ? 64 : 76;   // a chequerboard shows what is see-through
                 int mixed[3];
                 for (int k = 0; k < 3; k++) mixed[k] = (p[k] * p[3] + under * (255 - p[3])) / 255;
