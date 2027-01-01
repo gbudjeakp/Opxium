@@ -400,10 +400,13 @@ void opx_uirender_picture(OPXUIRenderer* r, const OPXUIPicture* p, OPXRect box, 
                           const float over[4]) {
     int w, h;
     OPXRect place;
+    OPXRect from, kept;   // where the pixels are; they differ for a trimmed frame
     int iw, ih;   // the image it is in: its atlas page, or itself
     if (!r->sprites || !opx_texture_size(r->sprites, p->texture, &w, &h) ||
         !opx_texture_place(r->sprites, p->texture, &place, &iw, &ih)) return;
     OPXRect src = p->src.w > 0 && p->src.h > 0 ? p->src : (OPXRect){0, 0, (float)w, (float)h};
+    opx_texture_part(r->sprites, p->texture, src, &from, &kept);
+    if (kept.w <= 0 || kept.h <= 0) return;
     float extra[4] = {0}, tint[4] = {255, 255, 255, 255};
     const uint8_t* t = p->tint;
     if (t[0] || t[1] || t[2] || t[3]) for (int i = 0; i < 4; i++) tint[i] = t[i];
@@ -417,10 +420,18 @@ void opx_uirender_picture(OPXUIRenderer* r, const OPXUIPicture* p, OPXRect box, 
     for (int j = 0; j < 3; j++) {
         for (int i = 0; i < 3; i++) {
             OPXRect part = {box.x + dx[i], box.y + dy[j], dx[i + 1] - dx[i], dy[j + 1] - dy[j]};
-            OPXRect uv = {(place.x + src.x + sx[i]) / (float)iw, (place.y + src.y + sy[j]) / (float)ih,
-                          (sx[i + 1] - sx[i]) / (float)iw, (sy[j + 1] - sy[j]) / (float)ih};
+            // Only as much of it as there are pixels for
+            const float cutW = sx[i + 1] - sx[i], cutH = sy[j + 1] - sy[j];
+            const float u0 = fmaxf(from.x + sx[i], kept.x), u1 = fminf(from.x + sx[i + 1], kept.x + kept.w);
+            const float v0 = fmaxf(from.y + sy[j], kept.y), v1 = fminf(from.y + sy[j + 1], kept.y + kept.h);
+            if (u1 <= u0 || v1 <= v0) continue;
+            part.x += (u0 - from.x - sx[i]) * part.w / cutW;
+            part.y += (v0 - from.y - sy[j]) * part.h / cutH;
+            part.w *= (u1 - u0) / cutW;
+            part.h *= (v1 - v0) / cutH;
+            OPXRect uv = {(place.x + u0) / (float)iw, (place.y + v0) / (float)ih, (u1 - u0) / (float)iw, (v1 - v0) / (float)ih};
             if (p->flipX) {
-                part.x = box.x + box.w - dx[i + 1];
+                part.x = box.x * 2.0f + box.w - part.x - part.w;
                 uv.x += uv.w;
                 uv.w = -uv.w;
             }

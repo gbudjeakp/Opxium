@@ -53,7 +53,11 @@ typedef struct {
 
 typedef struct {
     bool     used;
-    int      width, height;
+    int      width, height;    // the pixels it has
+    int      gridW, gridH;     // of a trimmed texture: its size as if nothing was left out
+    OPXSpriteSheet   sheet;    // for a trimmed texture, its grid and where each frame's pixels are
+    OPXTrimmedFrame* trimmed;  // NULL for any other
+    int              trimmedCount;
     VkImage         image;     // VK_NULL_HANDLE for a texture in an atlas page
     VkDeviceMemory  memory;
     VkImageView     view;
@@ -182,6 +186,16 @@ OPXTextureHandle opx_texture_create(OPXSpriteRenderer* r, int width, int height,
 
 // Puts a new picture, of any size, in a texture that is already in use. The handle stays the same.
 bool opx_texture_replace(OPXSpriteRenderer* r, OPXTextureHandle texture, int width, int height, const unsigned char* rgba);
+
+// Makes a texture trimmed (see OPXTrimmedFrame in sprite.h): what it was made from is only the kept
+// parts, and sprites use it by the grid of `sheet`, `width` x `height` pixels in all. Replacing the
+// picture makes it an ordinary one again.
+bool opx_texture_set_trimmed(OPXSpriteRenderer* r, OPXTextureHandle texture, int width, int height,
+                             const OPXSpriteSheet* sheet, const OPXTrimmedFrame* frames, int count);
+
+// Where the pixels of a part of a texture are, in pixels of the texture's own picture. They differ
+// from `src` only when it is trimmed; see opx_sheet_trimmed.
+void opx_texture_part(const OPXSpriteRenderer* r, OPXTextureHandle texture, OPXRect src, OPXRect* from, OPXRect* kept);
 
 // Reads the file again into a texture that is in use. If it cannot be read the old picture stays.
 bool opx_texture_reload(OPXSpriteRenderer* r, OPXTextureHandle texture, const char* path);

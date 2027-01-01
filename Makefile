@@ -160,6 +160,12 @@ art: $(LIB)
 	@file="$(FILE)"; [ -e "$$file" ] || [ ! -e "$(PROJECT)/$$file" ] || file="$(PROJECT)/$$file"; \
 	./$(BUILD_DIR)/bin/art_info "$$file" "$(OUT)" $(CELL)
 
+# The program `make share` packs folders of animation frames with
+.PHONY: pack-art
+pack-art: release
+	@mkdir -p $(BUILD_DIR)/bin
+	@$(CC) $(CFLAGS) $(RELEASE_FLAGS) tools/pack_art.c $(LIB) -o $(BUILD_DIR)/bin/pack_art$(EXE) $(OPX_LDLIBS)
+
 # Put a finished copy of the engine in PREFIX and the `opxium` command in BINDIR, so games can live
 # in folders of their own and do not need this checkout:
 #   make install && opxium new my-game
@@ -175,6 +181,7 @@ install: deps-check
 	@$(MAKE) --no-print-directory BUILD_DIR=$(PACKAGE_DIR) ENGINE_ROOT="$(PREFIX)" release
 	@mkdir -p $(PACKAGE_DIR)/bin
 	@$(CC) $(CFLAGS) $(RELEASE_FLAGS) tools/art_info.c $(PACKAGE_DIR)/lib/libopxium.a -o $(PACKAGE_DIR)/bin/art_info $(OPX_LDLIBS)
+	@$(CC) $(CFLAGS) $(RELEASE_FLAGS) tools/pack_art.c $(PACKAGE_DIR)/lib/libopxium.a -o $(PACKAGE_DIR)/bin/pack_art$(EXE) $(OPX_LDLIBS)
 	@./tools/install.sh install "$(PREFIX)" "$(BINDIR)" "$(PACKAGE_DIR)"
 
 uninstall:

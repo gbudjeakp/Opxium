@@ -308,6 +308,7 @@ git commit -am "Version 1.2.3"   # in a branch, then merge the pull request
 <li><strong>The first start on a Mac:</strong> macOS does not know who made the game and refuses to open it until the player allows it in System Settings. A text file in the zip explains how. Only a paid Apple developer account takes that step away. Windows warns in the same way, once.</li>
 <li><strong>Saves</strong> go in the player's own folder, not in the game: <code>~/Library/Application Support/&lt;title&gt;</code> on macOS, <code>%APPDATA%\&lt;title&gt;</code> on Windows, <code>~/.local/share/&lt;title&gt;</code> on Linux. Changing the title later means players start without their old saves.</li>
 <li><strong>Left out:</strong> your C code and your own saves. Everything in <code>assets/</code>, <code>audio/</code>, <code>input/</code>, <code>scenes/</code> and <code>config/</code> goes along, so keep files you do not want to give away somewhere else.</li>
+<li><strong>Folders of frames</strong> (<code>walk_1.png</code>, <code>walk_2.png</code>, ...) go along as one picture each, without empty edges and repeated frames. Every pixel is compared before the separate files are left out. This is for folders where every PNG is one frame and at least half are numbered; the rest goes along as it is. If your own C code opens such files itself, without the engine's loaders, set <code>"packArt": false</code> in <code>config/game.json</code>.</li>
 <li><strong>One system at a time:</strong> a Mac packs games for Macs, Windows for Windows and Linux for Linux. To have all three, run it on all three.</li>
 </ul>
 <h2 id="getting-started-all-commands">All commands</h2>
@@ -795,7 +796,7 @@ examples/demo     a feature showcase project (`make demo`)
 examples/features a showcase of movement, map generators, rebinding and saves (`make features`)
 examples/coin-quest the tutorial game (`make tutorial`)
 examples/bench    a stress test with frame timings (`make bench`)
-tools/            new-project.sh (behind `make project`), install.sh and update.sh (`make install`, `opxium update`), share.sh (`opxium share`), version.sh (`make version`), opxium.sh (the `opxium` command), doctor.sh (`make doctor`), live.sh (`make live`), art_info.c (`make art`), docs art generators
+tools/            new-project.sh (behind `make project`), install.sh and update.sh (`make install`, `opxium update`), share.sh (`opxium share`), version.sh (`make version`), opxium.sh (the `opxium` command), doctor.sh (`make doctor`), live.sh (`make live`), pack_art.c (packs frames for `opxium share`), art_info.c (`make art`), docs art generators
 projects/         your games (git-ignored, created by `make project`)
 tests/            unit tests (`make test`)
 docs/             the docs site: these docs, the tutorial, Learn C and the roadmap, as hand-written pages
@@ -1243,6 +1244,31 @@ opx_art_draw(engine, &amp;game-&gt;heroAnim, vec3(x, y, 0), facingLeft);
 make art FILE=assets/tilesets/tiles.png CELL=18x18
 </code></pre>
 <p>This prints the frame size and the clips, and writes <code>build/art.png</code>: every frame with its number on it. Those are the numbers for a level's <a href="#levels-legend">legend</a>. It works from your game's folder and from the engine folder.</p>
+<h2 id="art-files">How many files, how much memory</h2>
+<p>A character does not need a file for every frame. Best is one <code>.aseprite</code> file with a tag for each animation. Art you downloaded as hundreds of numbered pictures can stay a folder:</p>
+<ul>
+<li><strong>In memory</strong>, empty edges are left out and frames that look the same are kept once. Frame numbers, sizes and your drawing code stay the same. Art that was told how it is cut (<code>opx_assets_sheet</code>, <code>tiles_16x16.png</code>) and the tiles of a level stay a plain grid.</li>
+<li><strong>For players</strong>, <a href="#share"><code>opxium share</code></a> makes one picture of every folder of numbered frames. Your own files are not touched, and the game loads the folder, or any file that was in it, by the same name.</li>
+<li><strong>Gear and looks</strong> do not need a sheet for every combination: see <a href="#art-outfit">layers</a>. A character that looks left is the one that looks right with <code>flipX</code>.</li>
+</ul>
+<p>An <code>OPXTileset</code> you fill with art yourself needs the whole grid: call <code>opx_assets_as_tiles(engine, art)</code> before you copy <code>art-&gt;sheet</code>.</p>
+<h2 id="art-outfit">A character in layers</h2>
+<p>Draw the body, the armour and the hair as separate files with the same clips, and the engine plays them in step. Ten bodies and ten armours are then twenty files and not a hundred.</p>
+<pre><code class="language-c">enum { BODY, ARMOUR, HAIR };   // drawn in this order, up to 12
+
+// once, and again whenever the player puts something on. hero is an OPXOutfit in your Game struct
+opx_outfit_wear(&amp;game-&gt;hero, BODY,   bodyArt,  0xFFFFFF);
+opx_outfit_wear(&amp;game-&gt;hero, ARMOUR, steelArt, 0xFFFFFF);   // NULL instead of art takes it off
+opx_outfit_wear(&amp;game-&gt;hero, HAIR,   hairArt,  0xC04020);   // white hair, tinted red
+
+// every frame, in .update
+opx_outfit_play(&amp;game-&gt;hero, moving ? &quot;walk&quot; : &quot;idle&quot;);
+opx_outfit_update(&amp;game-&gt;hero, dt);
+
+// every frame, in .draw
+opx_outfit_draw(engine, &amp;game-&gt;hero, vec3(x, y, 0), facingLeft);
+</code></pre>
+<p>The first slot that is worn sets the pace. A layer that has clips but not the one playing is not drawn; one without clips follows by frame number; a single picture is always shown. Every frame stands on the middle of its bottom edge, so draw all layers on a canvas of the same size. <code>opx_outfit_sprite</code> gives you one layer to change before you draw it, and <code>hero.slots[HAIR].hidden</code> leaves one out for now.</p>
 <h2 id="art-sheets">Sheets that do not say how they are cut</h2>
 <p>Many free sheets are a plain PNG. Give the frame size, then name the clips yourself:</p>
 <pre><code class="language-c">game-&gt;heroArt = opx_assets_sheet(engine, &quot;sprites/characters.png&quot;, 24, 24, 0);

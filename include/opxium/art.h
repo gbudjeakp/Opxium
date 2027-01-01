@@ -17,7 +17,8 @@
 //       run_strip8.png          8 frames side by side
 //       tiles_16x16.png         a grid of 16x16 frames ("Run (32x32).png" works too)
 //   hero/                     a folder: run_1.png, run_2.png, ... become the clip "run", and
-//                             Run.png, Idle.png, ... become a clip each
+//                             Run.png, Idle.png, ... become a clip each. `opxium share` packs the
+//                             numbered kind in one picture for players; your code stays the same
 //   OPXPixelArt               a picture typed into your C code, no file at all
 //
 // Reading the files needs no window or GPU, so it can be used (and tested) on its own.
@@ -51,15 +52,20 @@ typedef struct OPXArt {
     OPXArtClip* clips;
     int         clipCount;
 
-    // Every frame is in one picture, cut by `sheet`
+    // Every frame is in one picture, cut by `sheet`. When much of it would be empty or the same,
+    // only the parts of the frames with something in them are kept, each once, and `trimmed` says
+    // where. Drawing by `sheet` works the same either way; to read a pixel use opx_art_pixel.
     OPXSpriteSheet   sheet;
-    int              sheetW, sheetH;
-    unsigned char*   pixels;    // RGBA; released once it is on the GPU
+    int              sheetW, sheetH;   // the size of the grid
+    OPXTrimmedFrame* trimmed;          // one per frame, or NULL: the picture is the whole grid
+    int              imageW, imageH;   // the size of the picture
+    unsigned char*   pixels;    // the picture, RGBA; released once it is on the GPU
     OPXTextureHandle texture;   // OPX_INVALID_TEXTURE until the engine uploads it
 
     int         generation;     // goes up every time the file is read again
     bool        warned;         // already said that a clip is missing
     bool        missing;        // the file could not be read; this is a pink square standing in for it
+    bool        whole;          // never trimmed, because it is used for tiles
     OPXArtCut   cut;            // how it was asked to be cut
 } OPXArt;
 
@@ -67,7 +73,23 @@ typedef struct OPXArt {
 
 // Reads a file or folder. Prints why and returns false if it cannot be used.
 bool opx_art_load(OPXArt* art, const char* path, OPXArtCut cut);
+// The same, and never trimmed: the picture is the grid of `sheet`, as the tiles of a map need it
+bool opx_art_load_whole(OPXArt* art, const char* path, OPXArtCut cut);
 void opx_art_free(OPXArt* art);
+
+// The RGBA bytes of a pixel of a frame, NULL if nothing is kept there (it is see-through) or the
+// pixels are on the GPU already
+const unsigned char* opx_art_pixel(const OPXArt* art, int frame, int x, int y);
+
+// Whether there is art at this path: a file, a folder, or a picture `opxium share` has packed
+bool opx_art_exists(const char* path);
+
+// The pixels of a PNG, also of one that has been packed. Free them with free(); NULL if it cannot
+// be read.
+unsigned char* opx_art_read_png(const char* path, int* width, int* height);
+
+// Lets go of the packed picture kept in memory for the next file from the same folder
+void opx_art_forget_packed(void);
 
 // A picture typed as text. Each character is a pixel; '.' and ' ' are see-through.
 //
@@ -140,5 +162,44 @@ int  opx_art_frame(const OPXArtPlayer* player);
 // A sprite of the frame to show now, centred on a point of the screen. Change what you need and
 // give it to opx_sprite_draw. For something standing in the world, opx_art_draw (assets.h) is easier.
 OPXSpriteDraw opx_art_sprite(const OPXArtPlayer* player, float x, float y, float scale);
+
+// ── A character in layers ─────────────────────────────────────────────────────
+// A body, armour, hair and a sword as pictures of their own, drawn over each other in step. Ten
+// bodies and ten armours are then twenty animations and not a hundred.
+//
+//     enum { BODY, ARMOUR, HAIR };                          // drawn in this order
+//     opx_outfit_wear(&hero, BODY,   bodyArt,  0xFFFFFF);
+//     opx_outfit_wear(&hero, ARMOUR, steelArt, 0xFFFFFF);
+//     opx_outfit_wear(&hero, HAIR,   hairArt,  0xC04020);   // white hair, tinted red
+//     opx_outfit_play(&hero, moving ? "walk" : "idle");
+//     opx_outfit_update(&hero, dt);
+//     opx_outfit_draw(engine, &hero, feet, facingLeft);     // in .draw (assets.h)
+//
+// The first slot that is worn sets the pace. The others show the same step of their own clip with
+// the same name. One that has clips but not this one is not drawn (a shield while swimming); one
+// without any clips follows by frame number, and a single picture is always shown.
+
+#define OPX_OUTFIT_SLOTS 12
+
+typedef struct {
+    OPXArtPlayer player;   // the first slot's; player.finished works as for any other
+    struct {
+        OPXArt*  art;      // NULL: nothing in this slot
+        uint32_t rgb;      // tint, 0xRRGGBB
+        bool     hidden;   // worn, but not drawn now
+    } slots[OPX_OUTFIT_SLOTS];
+} OPXOutfit;
+
+// Puts art in a slot, or empties it with NULL. An animation that is playing goes on where it was.
+// False if there is no such slot.
+bool opx_outfit_wear(OPXOutfit* outfit, int slot, OPXArt* art, uint32_t rgb);
+
+// As opx_art_play, opx_art_play_once and opx_art_update
+void opx_outfit_play(OPXOutfit* outfit, const char* clip);
+void opx_outfit_play_once(OPXOutfit* outfit, const char* clip);
+void opx_outfit_update(OPXOutfit* outfit, float dt);
+
+// Which frame of the art in this slot to show now, -1 for none
+int  opx_outfit_frame(const OPXOutfit* outfit, int slot);
 
 #endif // OPXIUM_ART_H

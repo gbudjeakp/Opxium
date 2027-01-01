@@ -35,6 +35,23 @@ OPXRect opx_sheet_frame(const OPXSpriteSheet* sheet, int index) {
     return r;
 }
 
+void opx_sheet_trimmed(const OPXSpriteSheet* sheet, const OPXTrimmedFrame* frames, int count,
+                       OPXRect src, OPXRect* from, OPXRect* kept) {
+    *from = *kept = (OPXRect){0, 0, 0, 0};
+    if (sheet->columns <= 0 || sheet->cellW <= 0 || sheet->cellH <= 0) return;
+    int col = (int)floorf((src.x - (float)sheet->margin) / (float)(sheet->cellW + sheet->spacing));
+    int row = (int)floorf((src.y - (float)sheet->margin) / (float)(sheet->cellH + sheet->spacing));
+    int index = row * sheet->columns + col;
+    if (col < 0 || row < 0 || col >= sheet->columns || index >= count) return;
+
+    const OPXTrimmedFrame* f = &frames[index];
+    OPXRect cell = opx_sheet_frame(sheet, index);
+    *from = (OPXRect){src.x - cell.x + (float)(f->x - f->left), src.y - cell.y + (float)(f->y - f->top), src.w, src.h};
+    float left  = fmaxf(from->x, (float)f->x), top = fmaxf(from->y, (float)f->y);
+    float right = fminf(from->x + from->w, (float)(f->x + f->w)), bottom = fminf(from->y + from->h, (float)(f->y + f->h));
+    if (right > left && bottom > top) *kept = (OPXRect){left, top, right - left, bottom - top};
+}
+
 OPXAnimClip opx_anim_clip(int first, int count, float fps, bool loop) {
     OPXAnimClip clip = {first, count > 0 ? count : 1, fps, loop};
     return clip;

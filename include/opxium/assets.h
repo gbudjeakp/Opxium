@@ -61,6 +61,16 @@ void opx_art_draw(OpxiumEngine* engine, const OPXArtPlayer* player, Vec3 feet, b
 // The same, ready to change: a tint, a shader, its params. Give it to opx_sprite_draw.
 OPXSpriteDraw opx_art_world_sprite(const OpxiumEngine* engine, const OPXArtPlayer* player, Vec3 feet);
 
+// Draws every layer of a character in step (OPXOutfit in art.h), standing at a point in the world
+void opx_outfit_draw(OpxiumEngine* engine, const OPXOutfit* outfit, Vec3 feet, bool flipX);
+
+// One layer of it, ready to change and give to opx_sprite_draw. False if there is nothing to draw.
+bool opx_outfit_sprite(const OpxiumEngine* engine, const OPXOutfit* outfit, int slot, Vec3 feet, OPXSpriteDraw* out);
+
+// Makes the art fit for the tiles of a map, which have to lie in a whole grid. Levels do this for
+// their tiles; call it when you fill an OPXTileset with art yourself, before copying art->sheet.
+void opx_assets_as_tiles(OpxiumEngine* engine, OPXArt* art);
+
 // ── Shaders ───────────────────────────────────────────────────────────────────
 
 // assets/shaders/<name>, for example "water.frag": a small GLSL program that colours a sprite's

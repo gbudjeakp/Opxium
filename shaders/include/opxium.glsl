@@ -23,14 +23,16 @@ layout(push_constant) uniform OpxPush {
 layout(location = 0) in vec2 uv;             // this pixel's place in the texture, 0 to 1
 layout(location = 1) in vec4 tint;           // sprite.color
 layout(location = 2) flat in vec4 opx_rect;  // the frame's place in the texture: left, top, right, bottom
+layout(location = 3) flat in vec4 opx_kept;  // the part of it that has pixels: empty edges are not kept in memory
 
 layout(location = 0) out vec4 color;
 
 // The colour of the sprite at a place in the texture. Outside its own frame it is see-through, so
-// a shader that looks around (an outline, a wave) never picks up the next frame of the sheet.
+// a shader that looks around (an outline, a wave) never picks up the next frame of the sheet. Use
+// this and not texture(opx_texture, uv): where a frame is empty, other frames may be stored.
 vec4 opx_pixel(vec2 at) {
     vec4 found = textureLod(opx_texture, at, 0.0);
-    bool inside = all(greaterThanEqual(at, opx_rect.xy)) && all(lessThan(at, opx_rect.zw));
+    bool inside = all(greaterThanEqual(at, opx_kept.xy)) && all(lessThan(at, opx_kept.zw));
     return inside ? found : vec4(0.0);
 }
 

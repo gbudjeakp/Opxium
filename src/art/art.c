@@ -25,7 +25,7 @@ bool opx_raw_add_frame(OPXRawArt* raw, int w, int h, float seconds, unsigned cha
         raw->frames = grown;
         raw->frameCap = cap;
     }
-    raw->frames[raw->frameCount++] = (OPXRawFrame){w, h, seconds > 0.0f ? seconds : DEFAULT_FRAME_SECONDS, rgba};
+    raw->frames[raw->frameCount++] = (OPXRawFrame){w, h, seconds > 0.0f ? seconds : DEFAULT_FRAME_SECONDS, rgba, NULL};
     return true;
 }
 
@@ -51,7 +51,10 @@ bool opx_raw_add_clip(OPXRawArt* raw, const char* name, size_t nameLength, int f
 }
 
 void opx_raw_free(OPXRawArt* raw) {
-    for (int i = 0; i < raw->frameCount; i++) free(raw->frames[i].rgba);
+    for (int i = 0; i < raw->frameCount; i++) {
+        free(raw->frames[i].rgba);
+        free(raw->frames[i].file);
+    }
     free(raw->frames);
     free(raw->clips);
     raw->frames = NULL;
@@ -64,6 +67,165 @@ static void art_reset(OPXArt* art, const char* name) {
     art->texture = OPX_INVALID_TEXTURE;
     snprintf(art->name, sizeof(art->name), "%s", name ? name : "");
 }
+
+// ── Trimming ──────────────────────────────────────────────────────────────────
+
+typedef struct { int x, y, w, h, frame; uint64_t hash; } Box;   // the part of a frame with something in it
+
+static Box find_box(const OPXRawFrame* f, int frame) {
+    int left = f->w, right = -1, top = f->h, bottom = -1;
+    for (int y = 0; y < f->h; y++) {
+        const unsigned char* row = f->rgba + (size_t)y * (size_t)f->w * 4;
+        int x = 0;
+        while (x < f->w && row[x * 4 + 3] == 0) x++;
+        if (x == f->w) continue;
+        int end = f->w - 1;
+        while (row[end * 4 + 3] == 0) end--;
+        if (x < left) left = x;
+        if (end > right) right = end;
+        if (top > y) top = y;
+        bottom = y;
+    }
+    Box b = {0, 0, 0, 0, frame, 0};
+    if (right < 0) return b;
+    b = (Box){left, top, right - left + 1, bottom - top + 1, frame, 14695981039346656037u};
+    for (int y = 0; y < b.h; y++) {
+        const unsigned char* row = f->rgba + ((size_t)(top + y) * (size_t)f->w + (size_t)left) * 4;
+        for (int i = 0; i < b.w * 4; i++) b.hash = (b.hash ^ row[i]) * 1099511628211u;
+    }
+    return b;
+}
+
+static const unsigned char* box_row(const OPXRawArt* raw, const Box* b, int y) {
+    const OPXRawFrame* f = &raw->frames[b->frame];
+    return f->rgba + ((size_t)(b->y + y) * (size_t)f->w + (size_t)b->x) * 4;
+}
+
+static bool same_picture(const OPXRawArt* raw, const Box* a, const Box* b) {
+    if (a->hash != b->hash || a->w != b->w || a->h != b->h) return false;
+    for (int y = 0; y < a->h; y++)
+        if (memcmp(box_row(raw, a, y), box_row(raw, b, y), (size_t)a->w * 4) != 0) return false;
+    return true;
+}
+
+static int tallest_first(const void* pa, const void* pb) {
+    const Box* a = pa;
+    const Box* b = pb;
+    if (a->h != b->h) return a->h > b->h ? -1 : 1;
+    if (a->w != b->w) return a->w > b->w ? -1 : 1;
+    return (a->frame > b->frame) - (a->frame < b->frame);
+}
+
+// Puts the boxes along shelves in a picture `width` wide and returns how tall it gets. `frames`
+// (by the box's frame) may be NULL to only measure.
+static int shelve(const Box* boxes, int count, int width, OPXTrimmedFrame* frames, int* used) {
+    int x = 0, y = 0, shelf = 0;
+    *used = 0;
+    for (int i = 0; i < count; i++) {
+        const Box* b = &boxes[i];
+        if (x > 0 && x + b->w > width) { x = 0; y += shelf + 1; shelf = 0; }
+        if (shelf == 0) shelf = b->h;   // the first is the tallest
+        if (frames) { frames[b->frame].x = x; frames[b->frame].y = y; }
+        if (x + b->w > *used) *used = x + b->w;
+        x += b->w + 1;                  // a see-through pixel between them
+    }
+    return y + shelf;
+}
+
+// Keeps only what is in the frames, each picture once. False if that is not worth it or there is no
+// memory; the art is as it was then.
+static bool pack_trimmed(const OPXRawArt* raw, OPXArt* art) {
+    const int n = raw->frameCount;
+    Box* boxes = malloc(sizeof(Box) * (size_t)n * 2);   // all of them, then one of each
+    int* sameAs = malloc(sizeof(int) * (size_t)n);
+    OPXTrimmedFrame* frames = calloc((size_t)n, sizeof(OPXTrimmedFrame));
+    unsigned char* pixels = NULL;
+    bool ok = boxes && sameAs && frames;
+
+    int count = 0, widest = 1;
+    double area = 0;
+    for (int i = 0; ok && i < n; i++) {
+        boxes[i] = find_box(&raw->frames[i], i);
+        sameAs[i] = -1;
+        if (boxes[i].w == 0) continue;
+        Box* unique = boxes + n;
+        for (int k = 0; k < count && sameAs[i] < 0; k++)
+            if (same_picture(raw, &unique[k], &boxes[i])) sameAs[i] = unique[k].frame;
+        if (sameAs[i] >= 0) continue;
+        sameAs[i] = i;
+        unique[count++] = boxes[i];
+        if (boxes[i].w > widest) widest = boxes[i].w;
+        area += (double)(boxes[i].w + 1) * (boxes[i].h + 1);
+    }
+
+    int imageW = 1, imageH = 1;
+    if (ok && count > 0) {
+        Box* unique = boxes + n;
+        qsort(unique, (size_t)count, sizeof(Box), tallest_first);
+        double best = 0;
+        int bestW = 0;
+        for (int i = 0; i < 24; i++) {   // a few widths round a square; the smallest picture wins
+            int width = (int)(sqrt(area) * (0.7 + 0.05 * i)), used;
+            if (width < widest) width = widest;
+            if (width > OPX_ART_MAX_SHEET) width = OPX_ART_MAX_SHEET;
+            int height = shelve(unique, count, width, NULL, &used);
+            if (height <= OPX_ART_MAX_SHEET && (bestW == 0 || (double)used * height < best)) {
+                best = (double)used * height;
+                bestW = width;
+            }
+        }
+        ok = bestW > 0;
+        if (ok) imageH = shelve(unique, count, bestW, frames, &imageW);
+    }
+    // For less than a tenth a plain grid is simpler, unless that is too big to make
+    ok = ok && ((double)imageW * imageH <= 0.9 * art->sheetW * art->sheetH ||
+                art->sheetW > OPX_ART_MAX_SHEET || art->sheetH > OPX_ART_MAX_SHEET);
+    if (ok) pixels = calloc((size_t)imageW * (size_t)imageH, 4);
+    ok = ok && pixels;
+    for (int i = 0; ok && i < count; i++) {
+        const Box* b = &boxes[n + i];
+        for (int y = 0; y < b->h; y++)
+            memcpy(pixels + ((size_t)(frames[b->frame].y + y) * (size_t)imageW + (size_t)frames[b->frame].x) * 4,
+                   box_row(raw, b, y), (size_t)b->w * 4);
+    }
+    for (int i = 0; ok && i < n; i++) {
+        if (boxes[i].w == 0) continue;   // all see-through
+        const OPXRawFrame* f = &raw->frames[i];
+        frames[i].x    = frames[sameAs[i]].x;
+        frames[i].y    = frames[sameAs[i]].y;
+        frames[i].w    = boxes[i].w;
+        frames[i].h    = boxes[i].h;
+        frames[i].left = boxes[i].x + (art->frameW - f->w) / 2;
+        frames[i].top  = boxes[i].y + (art->frameH - f->h);
+    }
+    free(boxes);
+    free(sameAs);
+    if (!ok) { free(frames); free(pixels); return false; }
+    art->trimmed = frames;
+    art->pixels  = pixels;
+    art->imageW  = imageW;
+    art->imageH  = imageH;
+    return true;
+}
+
+const unsigned char* opx_art_pixel(const OPXArt* art, int frame, int x, int y) {
+    if (!art->pixels || frame < 0 || frame >= art->frameCount || x < 0 || y < 0 || x >= art->frameW || y >= art->frameH) return NULL;
+    if (art->trimmed) {
+        const OPXTrimmedFrame* t = &art->trimmed[frame];
+        x -= t->left;
+        y -= t->top;
+        if (x < 0 || y < 0 || x >= t->w || y >= t->h) return NULL;
+        x += t->x;
+        y += t->y;
+    } else {
+        OPXRect r = opx_sheet_frame(&art->sheet, frame);
+        x += (int)r.x;
+        y += (int)r.y;
+    }
+    return art->pixels + ((size_t)y * (size_t)art->imageW + (size_t)x) * 4;
+}
+
+// ── Packing ───────────────────────────────────────────────────────────────────
 
 bool opx_raw_pack(OPXRawArt* raw, OPXArt* art) {
     art_reset(art, raw->name);
@@ -87,20 +249,25 @@ bool opx_raw_pack(OPXRawArt* raw, OPXArt* art) {
     const int rows = (art->frameCount + columns - 1) / columns;
     art->sheetW = columns * cellW - gap;
     art->sheetH = rows * cellH - gap;
-    if (art->sheetH > OPX_ART_MAX_SHEET) {
+    art->sheet  = (OPXSpriteSheet){art->frameW, art->frameH, columns, rows, gap, 0};
+    const bool trimmed = !raw->grid && pack_trimmed(raw, art);
+    if (!trimmed && art->sheetH > OPX_ART_MAX_SHEET) {
         fprintf(stderr, "[Opxium Art] %s: %d frames of %dx%d do not fit in one picture\n", raw->name,
                 art->frameCount, art->frameW, art->frameH);
         return false;
     }
-    art->sheet = (OPXSpriteSheet){art->frameW, art->frameH, columns, rows, gap, 0};
-
-    art->pixels    = calloc((size_t)art->sheetW * (size_t)art->sheetH, 4);
+    if (!trimmed) {
+        art->imageW = art->sheetW;
+        art->imageH = art->sheetH;
+        art->pixels = calloc((size_t)art->sheetW * (size_t)art->sheetH, 4);
+    }
     art->durations = malloc(sizeof(float) * (size_t)art->frameCount);
     if (!art->pixels || !art->durations) { opx_art_free(art); return false; }
 
     for (int i = 0; i < art->frameCount; i++) {
         const OPXRawFrame* f = &raw->frames[i];
         art->durations[i] = f->seconds;
+        if (trimmed) continue;
         int x = (i % columns) * cellW + (art->frameW - f->w) / 2;
         int y = (i / columns) * cellH + (art->frameH - f->h);
         for (int row = 0; row < f->h; row++)
@@ -127,6 +294,8 @@ void opx_art_free(OPXArt* art) {
     free(art->durations);
     free(art->clips);
     free(art->pixels);
+    free(art->trimmed);
+    art->trimmed = NULL;
     art->durations = NULL;
     art->clips = NULL;
     art->pixels = NULL;
@@ -138,6 +307,7 @@ void opx_art_free(OPXArt* art) {
 bool opx_art_from_pixels(OPXArt* art, const char* name, const OPXPixelArt* source) {
     OPXRawArt raw = {0};
     raw.name = name ? name : "pixel art";
+    raw.grid = true;   // small, and often tiles
     art_reset(art, raw.name);
 
     int rowCount = 0, width = 0;
@@ -328,4 +498,51 @@ int opx_art_frame(const OPXArtPlayer* p) {
 OPXSpriteDraw opx_art_sprite(const OPXArtPlayer* p, float x, float y, float scale) {
     if (!p->art) return opx_sprite(OPX_INVALID_TEXTURE, x, y);
     return opx_sprite_frame(p->art->texture, &p->art->sheet, opx_art_frame(p), x, y, scale);
+}
+
+// ── A character in layers ─────────────────────────────────────────────────────
+
+static OPXArt* leader(const OPXOutfit* o) {
+    for (int i = 0; i < OPX_OUTFIT_SLOTS; i++)
+        if (o->slots[i].art) return o->slots[i].art;
+    return NULL;
+}
+
+bool opx_outfit_wear(OPXOutfit* o, int slot, OPXArt* art, uint32_t rgb) {
+    if (slot < 0 || slot >= OPX_OUTFIT_SLOTS) return false;
+    o->slots[slot].art = art;
+    o->slots[slot].rgb = rgb;
+    OPXArt* first = leader(o);
+    if (o->player.art != first) {   // the same clip and step of the art that sets the pace now
+        o->player.art = first;
+        if (first) {
+            look_up_clip(&o->player);
+            if (o->player.step >= clip_steps(&o->player)) opx_art_restart(&o->player);
+        }
+    }
+    return true;
+}
+
+void opx_outfit_play(OPXOutfit* o, const char* clip)      { play(&o->player, leader(o), clip, false); }
+void opx_outfit_play_once(OPXOutfit* o, const char* clip) { play(&o->player, leader(o), clip, true); }
+void opx_outfit_update(OPXOutfit* o, float dt)            { opx_art_update(&o->player, dt); }
+
+int opx_outfit_frame(const OPXOutfit* o, int slot) {
+    if (slot < 0 || slot >= OPX_OUTFIT_SLOTS) return -1;
+    const OPXArt* art = o->slots[slot].art;
+    if (!art || art->frameCount == 0 || o->slots[slot].hidden) return -1;
+    const int shown = opx_art_frame(&o->player);
+    if (art == o->player.art) return shown;
+    if (art->frameCount == 1) return 0;
+
+    int first = 0, count = art->frameCount, at = shown;
+    if (art->clipCount > 0 && o->player.clip[0]) {
+        const OPXArtClip* clip = opx_art_find_clip(art, o->player.clip);
+        if (!clip) return -1;
+        first = clip->first;
+        count = clip->count;
+        at    = shown - o->player.first;   // how far into the clip, whichever way it plays
+    }
+    if (at >= count) at = count - 1;   // fewer frames: it stays on its last
+    return first + (at > 0 ? at : 0);
 }

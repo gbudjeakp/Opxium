@@ -140,10 +140,21 @@ static bool exists(const char* path) { struct stat st; return stat(path, &st) ==
 
 // ── Art ───────────────────────────────────────────────────────────────────────
 
+// Tells the renderer where the pixels of trimmed art are
+static void set_trimmed(OpxiumEngine* engine, const OPXArt* art, OPXTextureHandle texture) {
+    if (art->trimmed && texture.id != OPX_INVALID_TEXTURE.id &&
+        !opx_texture_set_trimmed(&engine->sprites, texture, art->sheetW, art->sheetH, &art->sheet, art->trimmed, art->frameCount)) {
+        fprintf(stderr, "[Opxium Assets] Out of memory\n");
+        abort();
+    }
+}
+
 // Gives the picture to the GPU; the copy in memory is not needed after that
 static void upload_art(OpxiumEngine* engine, OPXArt* art) {
-    if (engine->spritesReady)
-        art->texture = opx_texture_create(&engine->sprites, art->sheetW, art->sheetH, art->pixels);
+    if (engine->spritesReady) {
+        art->texture = opx_texture_create(&engine->sprites, art->imageW, art->imageH, art->pixels);
+        set_trimmed(engine, art, art->texture);
+    }
     free(art->pixels);
     art->pixels = NULL;
 }
@@ -187,7 +198,7 @@ static OPXArt* load_art(OpxiumEngine* engine, const char* relative, OPXArtCut cu
         upload_art(engine, art);
         return art;
     }
-    if (!exists(path)) {
+    if (!opx_art_exists(path)) {
         explain_missing("assets", relative, path);
         make_stand_in(art, relative, cut);
     } else if (!opx_art_load(art, path, cut)) {
@@ -220,7 +231,7 @@ OPXArt* opx_assets_pixels(OpxiumEngine* engine, const char* name, const OPXPixel
 
 static bool reload_art(OpxiumEngine* engine, OPXArt* art, const char* path) {
     OPXArt fresh;
-    if (!opx_art_load(&fresh, path, art->cut)) return false;
+    if (!(art->whole ? opx_art_load_whole : opx_art_load)(&fresh, path, art->cut)) return false;
 
     // Clips your code added belong to the code, not to the file
     for (int i = 0; i < art->clipCount; i++) {
@@ -229,11 +240,12 @@ static bool reload_art(OpxiumEngine* engine, OPXArt* art, const char* path) {
     }
     if (engine->spritesReady) {
         if (art->texture.id == OPX_INVALID_TEXTURE.id)
-            art->texture = opx_texture_create(&engine->sprites, fresh.sheetW, fresh.sheetH, fresh.pixels);
-        else if (!opx_texture_replace(&engine->sprites, art->texture, fresh.sheetW, fresh.sheetH, fresh.pixels)) {
+            art->texture = opx_texture_create(&engine->sprites, fresh.imageW, fresh.imageH, fresh.pixels);
+        else if (!opx_texture_replace(&engine->sprites, art->texture, fresh.imageW, fresh.imageH, fresh.pixels)) {
             opx_art_free(&fresh);
             return false;
         }
+        set_trimmed(engine, &fresh, art->texture);
     }
     free(fresh.pixels);
     fresh.pixels     = NULL;
@@ -246,6 +258,14 @@ static bool reload_art(OpxiumEngine* engine, OPXArt* art, const char* path) {
     if (engine->sceneLoaded && engine->scene.hasTileset && engine->scene.tileset.texture.id == art->texture.id)
         engine->scene.tileset.sheet = art->sheet;
     return true;
+}
+
+void opx_assets_as_tiles(OpxiumEngine* engine, OPXArt* art) {
+    if (!art || art->whole) return;
+    art->whole = true;   // also when the file is read again later
+    char path[OPX_PATH_MAX];
+    if (art->trimmed && (!asset_path(engine, art->name, path, sizeof(path)) || !reload_art(engine, art, path)))
+        fprintf(stderr, "[Opxium Assets] Cannot use %s for tiles\n", art->name);
 }
 
 OPXSpriteDraw opx_art_world_sprite(const OpxiumEngine* engine, const OPXArtPlayer* player, Vec3 feet) {
@@ -261,6 +281,30 @@ void opx_art_draw(OpxiumEngine* engine, const OPXArtPlayer* player, Vec3 feet, b
     OPXSpriteDraw s = opx_art_world_sprite(engine, player, feet);
     s.flipX = flipX;
     opx_sprite_draw(&engine->sprites, &s);
+}
+
+bool opx_outfit_sprite(const OpxiumEngine* engine, const OPXOutfit* outfit, int slot, Vec3 feet, OPXSpriteDraw* out) {
+    const int frame = opx_outfit_frame(outfit, slot);
+    if (frame < 0) return false;
+    const OPXArt* art = outfit->slots[slot].art;
+    const uint32_t rgb = outfit->slots[slot].rgb;
+    *out = opx_art_world_sprite(engine, &outfit->player, feet);
+    out->texture  = art->texture;
+    out->src      = opx_sheet_frame(&art->sheet, frame);
+    out->size     = vec2(out->src.w * engine->camera.zoom, out->src.h * engine->camera.zoom);
+    out->color[0] = (uint8_t)(rgb >> 16);
+    out->color[1] = (uint8_t)(rgb >> 8);
+    out->color[2] = (uint8_t)rgb;
+    return true;
+}
+
+void opx_outfit_draw(OpxiumEngine* engine, const OPXOutfit* outfit, Vec3 feet, bool flipX) {
+    for (int slot = 0; slot < OPX_OUTFIT_SLOTS; slot++) {   // at one depth, so they keep this order
+        OPXSpriteDraw s;
+        if (!opx_outfit_sprite(engine, outfit, slot, feet, &s)) continue;
+        s.flipX = flipX;
+        opx_sprite_draw(&engine->sprites, &s);
+    }
 }
 
 // ── Shaders ───────────────────────────────────────────────────────────────────
@@ -333,6 +377,7 @@ void opx_assets_reload_changed(OpxiumEngine* engine) {
 }
 
 void opx_assets_free(OpxiumEngine* engine) {
+    opx_art_forget_packed();
     for (int i = 0; i < engine->artCount; i++) {
         opx_art_free(engine->arts[i]);
         free(engine->arts[i]);
@@ -384,11 +429,16 @@ OPXTextureHandle opx_assets_texture(OpxiumEngine* engine, const char* relative) 
 
     char path[OPX_PATH_MAX];
     if (!asset_path(engine, relative, path, sizeof(path))) return OPX_INVALID_TEXTURE;
-    if (!exists(path)) {
+    if (!opx_art_exists(path)) {
         explain_missing("assets", relative, path);
         return OPX_INVALID_TEXTURE;
     }
-    OPXTextureHandle tex = opx_texture_load(&engine->sprites, path);
+    OPXTextureHandle tex = OPX_INVALID_TEXTURE;
+    int w, h;
+    unsigned char* packed = exists(path) ? NULL : opx_art_read_png(path, &w, &h);   // `opxium share` packed it
+    if (packed) tex = opx_texture_create(&engine->sprites, w, h, packed);
+    else tex = opx_texture_load(&engine->sprites, path);
+    free(packed);
     if (tex.id != OPX_INVALID_TEXTURE.id) {
         opx_assetmap_add(&engine->textureCache, relative, tex.id);
         watch(engine, OPX_WATCH_TEXTURE, relative, path, tex.id, NULL);
