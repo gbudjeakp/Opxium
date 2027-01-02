@@ -3,6 +3,7 @@
 
 #include "types.h"
 #include "math.h"
+#include <stddef.h>
 
 // A look inside the running game. F3 opens it: how long each part of a frame takes, what is drawn, what
 // blocks and what the physics bodies are, over the game; stop, one frame at a time, slow motion; and
@@ -26,6 +27,11 @@ void opx_debug_circle(OpxiumEngine* engine, Vec2 at, float radius, uint32_t colo
 void opx_debug_path(OpxiumEngine* engine, const Vec2* points, int count, uint32_t color);
 void opx_debug_text(OpxiumEngine* engine, Vec3 at, const char* format, ...);
 
+// For the list of entities (a button in the panel, or `entities` in the console): what a component is called,
+// and, if you like, a function that writes what is in it.
+typedef void (*OPXShowFn)(const void* component, char* out, size_t size);
+void opx_debug_component(OpxiumEngine* engine, uint8_t component, const char* name, OPXShowFn show);
+
 // ── Used by the engine ────────────────────────────────────────────────────────
 
 #define OPX_MAX_TUNES       64
@@ -44,6 +50,9 @@ typedef struct {
     struct { Vec2 a, b; uint32_t color; } *lines;
     struct { Vec3 at; char text[64]; } *words;
     int   lineCount, wordCount;
+    bool  entities;                       // the list is shown
+    uint32_t chosen;                      // 1 + an entity of it
+    struct { char name[24]; OPXShowFn show; } components[64];
 } OPXDebug;
 
 void  opx_debug_update(OpxiumEngine* engine);          // the key

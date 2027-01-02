@@ -1,6 +1,7 @@
 // Tests for the audio module. Most use the silent engine and look at the sound it would have
 // made, so they run anywhere. Opening a real sound device is skipped when there is none.
 #include "opxium/audio.h"
+#include "opxium/beat.h"
 #include "opxium/camera.h"
 #include <math.h>
 #include <stdio.h>
@@ -229,8 +230,115 @@ static void test_real_device(void) {
     opx_audio_destroy(audio);
 }
 
+static void test_groups(void) {
+    OPXAudio* audio = silent();
+    OPXSoundHandle high = opx_sound_create_tone(audio, 6000.0f, 3.0f), low = opx_sound_create_tone(audio, 100.0f, 3.0f);
+    opx_sound_play(audio, high);
+    const float open = listen(audio).left;
+    opx_audio_set_filter(audio, OPX_AUDIO_EFFECTS, 400);
+    for (int i = 0; i < 4; i++) listen(audio);
+    CHECK(listen(audio).left < open * 0.1f);                     // the high one is gone
+    opx_sound_stop(audio, high);
+    opx_sound_play(audio, low);
+    listen(audio);
+    CHECK(listen(audio).left > open * 0.6f);                     // the low one is not
+    opx_sound_stop(audio, low);
+    opx_audio_set_filter(audio, OPX_AUDIO_EFFECTS, 0);
+    for (int i = 0; i < 4; i++) listen(audio);
+
+    OPXSoundHandle blip = opx_sound_create_tone(audio, 440.0f, 0.05f);
+    opx_audio_set_echo(audio, OPX_AUDIO_EFFECTS, 0.5f, 0.3f, 0.5f);
+    for (int i = 0; i < 2; i++) listen(audio);
+    opx_sound_play(audio, blip);
+    const float first = listen(audio).left, rest = listen(audio).left;
+    listen(audio);
+    const float back = listen(audio).left;
+    CHECK(first > 0.02f && rest < first * 0.01f && near(back, first * 0.5f, first * 0.1f));
+    listen(audio); listen(audio);
+    CHECK(near(listen(audio).left, first * 0.25f, first * 0.1f));
+    opx_audio_set_echo(audio, OPX_AUDIO_EFFECTS, 0, 0.3f, 0);
+    for (int i = 0; i < 12; i++) listen(audio);
+    CHECK(listen(audio).left < 1e-4f);
+
+    // Music goes down while someone talks
+    OPXSoundHandle voice = opx_sound_create_tone(audio, 440.0f, 0.5f);
+    opx_sound_set_group(audio, low, OPX_AUDIO_MUSIC);
+    opx_sound_set_group(audio, voice, OPX_AUDIO_VOICE);
+    opx_audio_set_group_volume(audio, OPX_AUDIO_VOICE, 0);
+    opx_audio_duck(audio, OPX_AUDIO_VOICE, OPX_AUDIO_MUSIC, 0.25f);
+    opx_sound_set_looping(audio, low, true);
+    opx_sound_play(audio, low);
+    opx_audio_update(audio, 0.1f);
+    const float full = listen(audio).left;
+    opx_sound_play(audio, voice);
+    for (int i = 0; i < 10; i++) opx_audio_update(audio, 0.1f);
+    listen(audio);
+    CHECK(near(listen(audio).left, full * 0.25f, full * 0.06f));
+    for (int i = 0; i < 6; i++) listen(audio);
+    for (int i = 0; i < 10; i++) opx_audio_update(audio, 0.1f);
+    listen(audio);
+    CHECK(listen(audio).left > full * 0.6f);
+    opx_audio_destroy(audio);
+}
+
+static void test_limit(void) {
+    OPXAudio* audio = silent();
+    OPXSoundHandle tone = opx_sound_create_tone(audio, 440.0f, 2.0f);
+    opx_sound_play_once(audio, tone);
+    const float one = listen(audio).left;
+    for (int i = 0; i < 5; i++) opx_sound_play_once(audio, tone);
+    CHECK(listen(audio).left > one * 3);
+    for (int i = 0; i < 25; i++) listen(audio);
+    opx_sound_set_limit(audio, tone, 1);
+    for (int i = 0; i < 6; i++) opx_sound_play_once(audio, tone);
+    CHECK(near(listen(audio).left, one, one * 0.1f));
+    opx_sound_set_variation(audio, tone, 0, 0.5f);
+    float least = 1e9f, most = 0;
+    for (int i = 0; i < 20; i++) { opx_sound_play_once(audio, tone); const float l = listen(audio).left; least = fminf(least, l); most = fmaxf(most, l); }
+    CHECK(least > one * 0.4f && most < one * 1.6f && most > least * 1.3f);
+    opx_audio_destroy(audio);
+}
+
+static void test_beat(void) {
+    OPXAudio* audio = silent();
+    OPXSoundHandle parts[2] = {opx_sound_create_tone(audio, 200, 4), opx_sound_create_tone(audio, 300, 4)};
+    OPXSoundHandle other = opx_sound_create_tone(audio, 250, 4);
+    OPXBeat a, b;
+    opx_beat_make(&a, audio, parts, 2, 120, 4);
+    opx_beat_make(&b, audio, &other, 1, 120, 4);
+    opx_beat_start(&a, 0);
+    int beats = 0, bars = 0, changedAt = -1;
+    opx_beat_intensity(&a, 1);
+    for (int i = 0; i < 65; i++) {                                // 6.5 seconds, past the loop at 4
+        listen(audio);
+        opx_beat_update(&a, 0.1f);
+        opx_audio_update(audio, 0.1f);
+        beats += a.beat;
+        bars  += a.bar;
+        if (changedAt < 0 && opx_sound_volume(audio, parts[1]) > 0) changedAt = beats;
+    }
+    CHECK(beats == 12 || beats == 13);
+    CHECK(bars == 3 && changedAt == 4);                           // the second part waited for the bar
+    CHECK(near(opx_sound_seconds(audio, parts[0]), opx_sound_seconds(audio, parts[1]), 1e-5f));
+    opx_beat_switch(&a, &b);
+    bool early = false;
+    for (int i = 0; i < 30 && a.playing; i++) {
+        listen(audio);
+        early = early || opx_sound_is_playing(audio, other);
+        opx_beat_update(&a, 0.1f);
+        opx_audio_update(audio, 0.1f);
+    }
+    CHECK(!a.playing && b.playing && !early);
+    listen(audio); listen(audio);
+    CHECK(opx_sound_is_playing(audio, other));
+    opx_audio_destroy(audio);
+}
+
 int main(void) {
     test_playing();
+    test_groups();
+    test_limit();
+    test_beat();
     test_files_and_handles();
     test_places();
     test_voices();

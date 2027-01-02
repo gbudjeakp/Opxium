@@ -241,7 +241,9 @@ OpxiumResult opxium_create_logical_device(
     }
 
     // Specify device features to use
-    VkPhysicalDeviceFeatures deviceFeatures = {0};
+    VkPhysicalDeviceFeatures deviceFeatures = {0}, can;
+    vkGetPhysicalDeviceFeatures(physicalDevice, &can);
+    deviceFeatures.textureCompressionBC = can.textureCompressionBC;   // for .dds files
 
     // Build extension list; on macOS add portability_subset if the device exposes it
     uint32_t enabledExtCount = DEVICE_EXTENSION_COUNT;

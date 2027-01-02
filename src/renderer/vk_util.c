@@ -80,8 +80,12 @@ bool opx_vk_create_image_rgba(VkDevice device, VkPhysicalDevice phys, VkQueue qu
                               VkCommandPool pool, int width, int height, VkFormat format,
                               const unsigned char* pixels, VkImage* image, VkDeviceMemory* memory,
                               VkImageView* view) {
+    return opx_vk_create_image(device, phys, queue, pool, width, height, format, pixels, (size_t)width * (size_t)height * 4, image, memory, view);
+}
+
+bool opx_vk_create_image(VkDevice device, VkPhysicalDevice phys, VkQueue queue, VkCommandPool pool, int width, int height,
+                         VkFormat format, const unsigned char* pixels, size_t bytes, VkImage* image, VkDeviceMemory* memory, VkImageView* view) {
     *image = VK_NULL_HANDLE; *memory = VK_NULL_HANDLE; *view = VK_NULL_HANDLE;
-    const VkDeviceSize bytes = (VkDeviceSize)width * (VkDeviceSize)height * 4;
 
     VkBuffer staging = VK_NULL_HANDLE;
     VkDeviceMemory stagingMem = VK_NULL_HANDLE;

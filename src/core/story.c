@@ -12,14 +12,14 @@
 
 // ── What a file becomes ───────────────────────────────────────────────────────
 
-typedef enum { ITEM_TEXT, ITEM_EFFECT, ITEM_GOTO, ITEM_CHOICE } ItemKind;
+typedef enum { ITEM_TEXT, ITEM_EFFECT, ITEM_GOTO, ITEM_CHOICE, ITEM_COMMAND } ItemKind;
 
 typedef struct {
     ItemKind kind;
     int      line;          // in the file, for messages
     char*    cond;          // shown or done only when true; NULL for always
     char*    speaker;       // ITEM_TEXT
-    char*    text;          // ITEM_TEXT, ITEM_CHOICE
+    char*    text;          // ITEM_TEXT, ITEM_CHOICE, ITEM_COMMAND
     char*    effects;       // ITEM_EFFECT, ITEM_CHOICE
     char*    target;        // ITEM_GOTO, ITEM_CHOICE
     char*    elseTarget;    // ITEM_CHOICE with a check that fails
@@ -79,6 +79,12 @@ struct OPXStory {
     OPXRandom* rng;
     OPXCheck   check;
     bool       hasCheck;
+
+    void     (*command)(const char* command, void* data);
+    _Alignas(max_align_t) char commandData[64];
+    char**     waiting;      // commands of the screen, run once it is complete
+    int        waitingCount;
+    bool       quiet;        // the screen is shown again: its commands have been done
 };
 
 // ── Small helpers ─────────────────────────────────────────────────────────────
@@ -474,6 +480,9 @@ static void parse_body(OPXStory* st, Passage* p, const char* s, int line, const 
         it->kind = ITEM_EFFECT;
         it->effects = copy_text(s + 1);
         if (!run_effects(NULL, it->effects)) fail(st, line, "cannot read the changes \"%s\"", it->effects);
+    } else if (s[0] == '!') {
+        it->kind = ITEM_COMMAND;
+        it->text = copy_text(s + 1);
     } else if (starts_with(s, "->")) {
         it->kind = ITEM_GOTO;
         it->target = copy_text(s + 2);
@@ -647,6 +656,15 @@ static void add_choice(OPXStory* st, const Item* it) {
     c->chance  = it->skill ? opx_check_chance(evaluate(st, it->skill, NULL), evaluate(st, it->difficulty, NULL)) : -1.0f;
 }
 
+static void add_command(OPXStory* st, const char* text) {
+    if (!st->command || st->quiet) return;
+    char** grown = realloc(st->waiting, sizeof(char*) * (size_t)(st->waitingCount + 1));
+    if (!grown) return;
+    st->waiting = grown;
+    st->waiting[st->waitingCount] = fill_in(st, text);
+    if (st->waiting[st->waitingCount]) st->waitingCount++;
+}
+
 // Runs a passage from its top. Lines and choices add to what is on screen.
 static void run_passage(OPXStory* st, int index) {
     for (int hops = 0; hops < 100 && index >= 0; hops++) {
@@ -664,6 +682,7 @@ static void run_passage(OPXStory* st, int index) {
                 case ITEM_TEXT:   add_line(st, it->speaker, it->text); break;
                 case ITEM_EFFECT: run_effects(st, it->effects); break;
                 case ITEM_CHOICE: add_choice(st, it); break;
+                case ITEM_COMMAND: add_command(st, it->text); break;
                 case ITEM_GOTO:
                     if (strcmp(it->target, "END") == 0) st->ended = true;
                     else next = find_passage(st->passages, st->passageCount, it->target);
@@ -685,6 +704,22 @@ static void show(OPXStory* st, int index) {
     st->screen = index;
     vars_copy(&st->snapshot, &st->vars);
     run_passage(st, index);
+    // Only now, because a command may choose, or go to another passage
+    char** commands = st->waiting;
+    const int count = st->waitingCount;
+    st->waiting = NULL;
+    st->waitingCount = 0;
+    for (int i = 0; i < count; i++) {
+        st->command(commands[i], st->commandData);
+        free(commands[i]);
+    }
+    free(commands);
+}
+
+static void show_again(OPXStory* st, int index) {
+    st->quiet = true;
+    show(st, index);
+    st->quiet = false;
 }
 
 // ── The public side ───────────────────────────────────────────────────────────
@@ -755,6 +790,21 @@ void opx_story_free(OPXStory* st) {
     vars_free(&st->vars);
     vars_free(&st->snapshot);
     free(st);
+}
+
+void opx_story_use_commands(OPXStory* st, void (*fn)(const char* command, void* data), const void* data, size_t size) {
+    if (!st || size > sizeof(st->commandData)) return;
+    st->command = fn;
+    if (data) memcpy(st->commandData, data, size);
+    // The passage on screen was shown before anyone listened
+    const Passage* p = st->screen >= 0 && st->screen < st->passageCount ? &st->passages[st->screen] : NULL;
+    for (int i = 0; fn && p && i < p->count; i++) {
+        const Item* it = &p->items[i];
+        if (it->kind != ITEM_COMMAND || !condition(st, it->cond)) continue;
+        char* text = fill_in(st, it->text);
+        if (text) fn(text, st->commandData);
+        free(text);
+    }
 }
 
 const char* opx_story_error(const OPXStory* st) { return st ? st->error : ""; }
@@ -874,7 +924,7 @@ bool opx_story_reload_if_changed(OPXStory* st) {
     st->passageCount = count;
     int index = find_passage(ps, count, screenName);
     vars_copy(&st->vars, &st->snapshot);
-    show(st, index >= 0 ? index : 0);
+    show_again(st, index >= 0 ? index : 0);
     printf("[Opxium Story] Reloaded %s\n", st->name);
     return true;
 }
@@ -933,6 +983,6 @@ bool opx_story_load_save(OPXStory* st, const OPXSave* save, const char* prefix) 
     }
     free(values);
     st->hasCheck = false;
-    show(st, index);
+    show_again(st, index);
     return true;
 }

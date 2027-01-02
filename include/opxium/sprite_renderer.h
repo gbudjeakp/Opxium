@@ -78,6 +78,7 @@ typedef struct {
     VkDescriptorSet set;
     int      page;             // 1 + its atlas page; 0 for a texture with its own image
     int      atlasX, atlasY;   // where its pixels start in the page
+    size_t   bytes;            // of a compressed one; 0: 4 a pixel
 } OPXTexture;
 
 typedef struct {
@@ -131,6 +132,8 @@ typedef struct {
     float zoom;
 } OPXTileLook;
 
+#define OPX_MAX_VIEWS 4
+
 typedef struct OPXSpriteRenderer {
     VkDevice         device;
     VkPhysicalDevice physicalDevice;
@@ -156,6 +159,10 @@ typedef struct OPXSpriteRenderer {
     OPXTextureHandle whiteTexture;  // 1x1 white, used by opx_sprites_rect
     OPXAtlasPage     pages[OPX_ATLAS_MAX_PAGES];
     bool             atlasOff;      // every texture gets its own image (OPXIUM_ATLAS=0)
+
+    // Parts of the window with a camera each (split screen). The first is the whole window.
+    struct { OPXRect part; uint32_t sprites, tiles; } views[OPX_MAX_VIEWS + 1];   // where each begins in the queues
+    int            viewCount;
 
     OPXSpriteDraw* drawQueue;       // sprites submitted this frame
     uint32_t       count;
@@ -196,6 +203,9 @@ void opx_sprites_destroy(OPXSpriteRenderer* r);
 // Loads a PNG from a file path. Returns OPX_INVALID_TEXTURE if it cannot be read or decoded.
 // Most games should use opx_assets_texture() instead, which resolves paths inside assets/.
 OPXTextureHandle opx_texture_load(OPXSpriteRenderer* r, const char* path);
+
+// The same for a compressed picture: a .dds file with BC1, BC3 or BC7 in it. It is never in an atlas page.
+OPXTextureHandle opx_texture_load_dds(OPXSpriteRenderer* r, const char* path);
 
 // Creates a texture from width * height RGBA pixels (4 bytes each)
 OPXTextureHandle opx_texture_create(OPXSpriteRenderer* r, int width, int height, const unsigned char* rgba);
@@ -260,9 +270,28 @@ void opx_sprites_rect(OPXSpriteRenderer* r, float x, float y, float w, float h,
                       uint8_t cr, uint8_t cg, uint8_t cb, uint8_t ca, int layer, float depth);
 
 // Sorts and records everything queued this frame; the engine calls this inside the render pass
+// What is queued from here on goes in this part of the window, and its places count from there
+void opx_sprites_view(OPXSpriteRenderer* r, OPXRect part);
+
 void opx_sprites_record(OPXSpriteRenderer* r, VkCommandBuffer cmd, VkExtent2D extent);
 
-// ── For screen.c ──────────────────────────────────────────────────────────────
+// ── For screen.c and ui_renderer.c ────────────────────────────────────────────
+
+// One sprite as the GPU gets it: 80 bytes. The vertex shader makes its four corners, so nothing is
+// written six times over.
+typedef struct {
+    float pos[2];      // where its origin is on the screen
+    float size[2];
+    float origin[2];   // in pixels from its top left corner
+    float rotation;
+    float flip;        // 1: mirrored left to right, 2: upside down, 3: both; and 4: solid
+    float rect[4];     // where the frame lies in the texture: left, top, right, bottom
+    float color[4];
+    float kept[4];     // the part of rect that has pixels; the rest of a trimmed frame is see-through
+} OPXSpriteInstance;
+// Draws one that is in `buffer` at this place, now, with a shader
+void opx_sprites_record_one(const OPXSpriteRenderer* r, VkCommandBuffer cmd, VkBuffer buffer, VkDeviceSize at, uint32_t shader,
+                            VkDescriptorSet set, const float screen[2], const float params[4]);
 
 // Makes *set point at a view, allocating it the first time
 bool opx_sprites_make_set(OPXSpriteRenderer* r, VkImageView view, VkSampler sampler, VkDescriptorSet* set);

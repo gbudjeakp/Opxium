@@ -1,4 +1,5 @@
 #include "opxium/project.h"
+#include "opxium/mods.h"
 #include "cJSON.h"
 #include "platform.h"
 #include <stdio.h>
@@ -124,6 +125,16 @@ bool opx_project_resolve(const OPXProject* project, OPXProjectDir dir, const cha
     if (!relative_path_is_safe(relative)) return false;
 
     char base[OPX_PATH_MAX];
+    if (project->modCount > 0 && *relative && (dir == OPX_DIR_ASSETS || dir == OPX_DIR_AUDIO || dir == OPX_DIR_SCENES || dir == OPX_DIR_UI)) {
+        char mods[OPX_PATH_MAX], rest[OPX_PATH_MAX];
+        struct stat st;
+        for (int i = project->modCount - 1; i >= 0 && opx_mods_folder(project, mods, sizeof(mods)); i--)
+            if (join_path(base, sizeof(base), mods, project->mods[i], DIR_NAMES[dir]) && join_path(rest, sizeof(rest), base, relative, NULL) &&
+                stat(rest, &st) == 0 && strlen(rest) < capacity) {
+                memcpy(out, rest, strlen(rest) + 1);
+                return true;
+            }
+    }
     if (!join_path(base, sizeof(base), project->root, DIR_NAMES[dir], NULL)) return false;
     return join_path(out, capacity, base, relative, NULL);
 }
@@ -196,12 +207,19 @@ static void read_config(OPXProject* project, OpxiumConfig* config) {
     if (cJSON_IsNumber(backgroundFps) && backgroundFps->valuedouble >= 0) config->backgroundFps = (int)backgroundFps->valuedouble;
     const cJSON* lowPower = cJSON_GetObjectItemCaseSensitive(json, "lowPower");
     if (cJSON_IsBool(lowPower)) config->lowPower = cJSON_IsTrue(lowPower);
+    const cJSON* away = cJSON_GetObjectItemCaseSensitive(json, "pauseInBackground");
+    if (cJSON_IsBool(away)) config->pauseInBackground = cJSON_IsTrue(away);
+    const cJSON* mods = cJSON_GetObjectItemCaseSensitive(json, "mods");
+    if (cJSON_IsBool(mods)) config->mods = cJSON_IsTrue(mods);
+    const cJSON* memory = cJSON_GetObjectItemCaseSensitive(json, "pictureMemory");
+    if (cJSON_IsNumber(memory) && memory->valuedouble >= 0) config->pictureMemory = (int)memory->valuedouble;
 
     cJSON_Delete(json);
 }
 
 void opx_project_load_config(OPXProject* project, OpxiumConfig* config) {
     read_config(project, config);
+    if (config->mods) opx_mods_open(project);
     if (project->shared) config->hotReload = config->debugView = config->enableValidation = false;   // tools for whoever makes the game
 }
 

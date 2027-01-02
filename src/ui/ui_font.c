@@ -2,6 +2,8 @@
 #include "../../vendor/stb_truetype.h"
 
 #include "opxium/ui_font.h"
+#include "opxium/richtext.h"
+#include "text_order.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -75,13 +77,15 @@ int opx_fonts_add(OPXFonts* fonts, unsigned char* data, size_t size) {
 // Which font has this letter, and which of its pictures it is
 static int find_shape(const OPXFonts* fonts, int* font, uint32_t code) {
     if (*font < 0 || *font >= fonts->count) *font = 0;
-    for (int pass = 0; pass < 2; pass++) {
+    for (int pass = 0; pass < 3; pass++) {
         for (int i = 0; i <= fonts->count; i++) {   // the one asked for, then all of them
             int f = i == 0 ? *font : i - 1;
             int shape = stbtt_FindGlyphIndex(fonts->fonts[f].info, (int)code);
             if (shape) { *font = f; return shape; }
         }
-        code = '?';
+        // A font without the joined shapes of Arabic may have the plain letters
+        const uint32_t plain = opx_text_unshaped(code);
+        code = plain && pass == 0 ? plain : '?';
     }
     return 0;
 }
@@ -179,8 +183,20 @@ float opx_fonts_width(const OPXFonts* fonts, int font, const char* text, int len
     if (fonts->count == 0) return 0;
     float width = 0;
     const char* end = text + length;
+    if (opx_text_needs_order(text, length)) {
+        uint32_t codes[OPX_TEXT_LINE_MAX];
+        const int count = opx_text_visual(text, length, codes, OPX_TEXT_LINE_MAX);
+        for (int i = 0; i < count; i++) {
+            if (opx_text_is_mark(codes[i])) continue;
+            int from = font, shape = find_shape(fonts, &from, codes[i]);
+            width += shape_advance(&fonts->fonts[from], shape) * fontSize + spacing;
+        }
+        return width;
+    }
     while (text < end) {
-        int from = font, shape = find_shape(fonts, &from, opx_utf8_next(&text, end));
+        const uint32_t code = opx_utf8_next(&text, end);
+        if (opx_text_is_mark(code)) continue;   // it stands on the letter before
+        int from = font, shape = find_shape(fonts, &from, code);
         width += shape_advance(&fonts->fonts[from], shape) * fontSize + spacing;
     }
     return width;

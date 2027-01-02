@@ -87,7 +87,8 @@ void hud_draw(OpxiumEngine* engine, const OPXUIInput* input, float dt, void* use
         "Toolkit: tile tools, autotiling, movers, a bounce pad and camera shake",
         "Widgets: ready-made controls", "Story: a story file, stats, checks and menu screens",
         "Fight: senses, turns to attack, a flow field, trails and lightning",
-        "Night: isometric, lamps and shadows, a shockwave"};
+        "Night: isometric, lamps and shadows, a shockwave",
+        "Storm: two views, weather, bags, trees that fade"};
     static const char* const HINTS[PAGE_COUNT] = {
         "Move, jump, climb with up and down", "Hold the mouse to walk.  R: next world",
         "Walk into the ladder to climb, off the top to go down", "Click to throw a ball.  R: build it up again",
@@ -96,7 +97,8 @@ void hud_draw(OpxiumEngine* engine, const OPXUIInput* input, float dt, void* use
         "Run, jump on the pad.  Click to throw.  R: a new level from a new seed",
         "Try everything; Reset opens a dialog", "Click a choice, try on gear, open the menu",
         "Move; click to swing; jump to dash, which they hear",
-        "Move; click a tile; jump for a shockwave; F3 for the debug view and its sliders"};
+        "Move; click a tile; jump for a shockwave; F3 for the debug view and its sliders",
+        "Move the left one; drag things between the bags; F4 for the console"};
     static char hint[192];
     snprintf(hint, sizeof(hint), "%s.  Tab: next page  F1: menu  F11: fullscreen", HINTS[f->page]);
 
@@ -146,6 +148,10 @@ void hud_draw(OpxiumEngine* engine, const OPXUIInput* input, float dt, void* use
             if (t) snprintf(info, sizeof(info), "Tile %d, %d, height %d", f->night.picked.x, f->night.picked.y, t->height);
             else snprintf(info, sizeof(info), "No tile under the mouse");
         } break;
+        case PAGE_STORM:
+            snprintf(info, sizeof(info), "Rain %.0f%%, snow %.0f%%, fog %.0f%%", (double)f->storm.weather.now.rain * 100,
+                     (double)f->storm.weather.now.snow * 100, (double)f->storm.weather.now.fog * 100);
+            break;
         case PAGE_FIGHT:
             snprintf(info, sizeof(info), "Health %.0f. Felled: %d. Attacking now: %d of at most %d%s", opx_stat(&f->fight.stats, "health"),
                      f->fight.felled, f->fight.turns.count, f->fight.turns.most,
@@ -171,4 +177,5 @@ void hud_draw(OpxiumEngine* engine, const OPXUIInput* input, float dt, void* use
     }
     if (!f->menuOpen && f->page == PAGE_WIDGETS) widgets_page_ui(&f->widgets, engine);
     if (!f->menuOpen && f->page == PAGE_STORY) story_page_ui(&f->story, engine);
+    if (!f->menuOpen && f->page == PAGE_STORM) storm_ui(&f->storm, engine);
 }

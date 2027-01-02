@@ -52,6 +52,18 @@ typedef struct {
     struct cJSON* props;       // the entity's "props" object, or NULL. Owned by the scene.
 } OPXSceneEntity;
 
+// A picture that tiles of the map come from, and a tile that is not simply one of the first picture's:
+// it is from another, or flipped. Such tiles get ids after those of the first picture. See mapfile.h.
+#define OPX_SCENE_MAX_PICTURES 16
+#define OPX_FLIP_X    1
+#define OPX_FLIP_Y    2
+#define OPX_FLIP_TURN 4   // over its diagonal, before the other two: with one of them, a quarter turn
+
+typedef struct { char file[128]; int tileW, tileH, spacing, margin, count; } OPXTilePicture;
+// `of` is the tile in the editor and `frame` what is shown, which differ for some animated tiles.
+// `follows`: another frame of the one before.
+typedef struct { uint16_t of, frame; uint8_t picture, flip; bool follows; } OPXTilePart;
+
 typedef struct OPXScene {
     char         name[OPX_SCENE_NAME_MAX];
     OPXSceneMode mode;
@@ -79,6 +91,10 @@ typedef struct OPXScene {
     int            layerCount;   // ids are used: what is solid is all in `map`
     OPXTileset     tileset;
     bool           hasMap, hasTileset;
+    OPXTilePicture pictures[OPX_SCENE_MAX_PICTURES];
+    int            pictureCount;
+    OPXTilePart*   parts;        // ids pictures[0].count and up
+    int            partCount;
     OPXSoundHandle music;
 
     // ECS entities created while spawning: the ones whose opx_entity_birth is in this range. They

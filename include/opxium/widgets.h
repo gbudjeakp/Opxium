@@ -60,6 +60,7 @@ typedef struct {
     float    controlWidth;                     // of sliders, fields and bars
     float    borderWidth;
     float    margin;                           // from the edge of the screen
+    bool     rightToLeft;                      // columns line up on the right (see richtext.h)
 } OPXUITheme;
 
 OPXUITheme opx_ui_theme_dark(void);    // the default
@@ -163,6 +164,10 @@ void opx_ui_width(float width);
 
 // The keys and gamepad choose controls outside dialogs too (a title screen); off by default
 void opx_ui_keys(bool on);
+
+// How much letters, and anything of yours, should move: 1, or less for players who cannot stand it
+// (see access.h)
+float opx_ui_motion(void);
 
 bool opx_ui_hovered(void);        // the mouse is over the control made just before
 // The mouse is over a panel or control, so a click there is for the UI and not the game

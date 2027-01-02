@@ -7,7 +7,7 @@
 // Maps drawn in Tiled (mapeditor.org) or LDtk (ldtk.io), the two popular free map editors. Put the
 // map file in scenes/ and its tileset picture anywhere under assets/, then:
 //
-//   opx_scene_change(engine, "forest");          // scenes/forest.tmj (or .json, or .ldtk)
+//   opx_scene_change(engine, "forest");          // scenes/forest.tmj (or .tmx, .json or .ldtk)
 //   opx_scene_change(engine, "world:Level_2");   // one level of scenes/world.ldtk
 //
 // The map loads like any other level: its objects or entities go to your spawners (see
@@ -27,9 +27,12 @@
 // Custom properties of the map (Tiled) or level fields (LDtk) set the rest: mode ("isometric", "sideview2d" or
 // "topdown25d"), zoom, heightScale and music.
 //
-// Not supported: Tiled's XML files (.tmx; save as JSON instead), infinite Tiled maps, compressed
-// tile layers (use CSV or uncompressed Base64), tiles from more than one tileset picture in one map,
-// flipped and turned tiles (drawn unturned), and hexagonal maps.
+// Tiled's own .tmx and .tsx files are read as well as its JSON, and so are infinite maps (the part that
+// has tiles; its top left corner becomes 0, 0), tile layers compressed with zlib or gzip, several tilesets
+// in one map, and flipped and turned tiles. The ids of the first tileset stay as they are in the editor;
+// flipped tiles and those of other tilesets come after them.
+//
+// Not supported: layers compressed with Zstandard, object templates and hexagonal maps.
 
 // Reads a file next to the map (an external tileset, a level saved in its own file): `path` is
 // relative to the map's folder. Returns text from malloc, or NULL.
@@ -49,7 +52,11 @@ bool opx_tiled_parse(OPXScene* scene, const char* name, const char* json, const 
 bool opx_ldtk_parse(OPXScene* scene, const char* name, const char* json, const char* level,
                     const OPXMapFileOptions* options);
 
-// True if the JSON text looks like a Tiled map rather than an Opxium scene file
+// Copies one tile of w x h RGBA pixels, flipped (OPX_FLIP_). The strides are the widths of the whole
+// pictures, in pixels. A tile that is turned has to be square.
+void opx_tile_copy(unsigned char* to, int toStride, const unsigned char* from, int fromStride, int w, int h, int flip);
+
+// True if the text looks like a Tiled map rather than an Opxium scene file
 bool opx_mapfile_is_tiled(const char* json);
 
 // The OPX_TILE_ flags a name in a map editor stands for ("Solid" is OPX_TILE_BLOCKED); 0 if none

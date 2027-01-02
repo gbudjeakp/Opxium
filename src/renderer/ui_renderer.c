@@ -1,5 +1,7 @@
 #include "opxium/ui_renderer.h"
 #include "vk_util.h"
+#include "opxium/richtext.h"
+#include "../ui/text_order.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -344,7 +346,7 @@ static OPXUIVertex* reserve(OPXUIRenderer* r, uint32_t texture, bool any) {
     const OPXRect* clip = current_clip(r);
     if (clip->w <= 0 || clip->h <= 0 || r->vertexCount + 6 > OPX_UI_MAX_VERTICES) return NULL;
     OPXUIBatch* b = r->batchCount ? &r->batches[r->batchCount - 1] : NULL;
-    if (!b || (b->texture != texture && !any) || memcmp(&b->clip, clip, sizeof(*clip)) != 0) {
+    if (!b || b->shader || (b->texture != texture && !any) || memcmp(&b->clip, clip, sizeof(*clip)) != 0) {
         if (r->batchCount == OPX_UI_MAX_BATCHES) return NULL;
         b = &r->batches[r->batchCount++];
         *b = (OPXUIBatch){.texture = texture, .clip = *clip, .first = r->vertexCount};
@@ -396,6 +398,24 @@ void opx_uirender_border(OPXUIRenderer* r, OPXRect box, const float radii[4], co
     push_quad(r, LETTERS, KIND_BORDER, box, (OPXRect){0}, box, radii, color, widths);
 }
 
+// A picture with a shader is one sprite, drawn with the sprite renderer's own pipeline. It is kept in the
+// vertex buffer with the rest: one vertex has room for it.
+_Static_assert(sizeof(OPXUIVertex) >= sizeof(OPXSpriteInstance), "a sprite has to fit in a vertex");
+
+static void push_shaded(OPXUIRenderer* r, const OPXUIPicture* p, OPXRect box, OPXRect frame, OPXRect kept, int iw, int ih, const float tint[4]) {
+    if (p->shader.id >= OPX_MAX_SHADERS || r->vertexCount + 1 > OPX_UI_MAX_VERTICES || r->batchCount == OPX_UI_MAX_BATCHES) return;
+    OPXSpriteInstance s = {
+        .pos = {box.x, box.y}, .size = {box.w, box.h}, .flip = p->flipX ? 1.0f : 0.0f,
+        .rect = {frame.x / (float)iw, frame.y / (float)ih, (frame.x + frame.w) / (float)iw, (frame.y + frame.h) / (float)ih},
+        .kept = {kept.x / (float)iw, kept.y / (float)ih, (kept.x + kept.w) / (float)iw, (kept.y + kept.h) / (float)ih},
+    };
+    to_target(r, tint, s.color);
+    OPXUIBatch* b = &r->batches[r->batchCount++];
+    *b = (OPXUIBatch){.texture = p->texture.id, .clip = *current_clip(r), .first = r->vertexCount, .count = 1, .shader = p->shader.id};
+    memcpy(b->params, p->params, sizeof(b->params));
+    memcpy(&r->mapped[r->frame][r->vertexCount++], &s, sizeof(s));
+}
+
 void opx_uirender_picture(OPXUIRenderer* r, const OPXUIPicture* p, OPXRect box, const float radii[4],
                           const float over[4]) {
     int w, h;
@@ -410,6 +430,10 @@ void opx_uirender_picture(OPXUIRenderer* r, const OPXUIPicture* p, OPXRect box, 
     float extra[4] = {0}, tint[4] = {255, 255, 255, 255};
     const uint8_t* t = p->tint;
     if (t[0] || t[1] || t[2] || t[3]) for (int i = 0; i < 4; i++) tint[i] = t[i];
+    if (p->shader.id != 0) {
+        push_shaded(r, p, box, (OPXRect){place.x + from.x, place.y + from.y, src.w, src.h}, (OPXRect){place.x + kept.x, place.y + kept.y, kept.w, kept.h}, iw, ih, tint);
+        return;
+    }
     if (over) to_target(r, over, extra);
 
     // Cut in three both ways: edge, middle, edge. Without a slice the middle is everything.
@@ -450,10 +474,29 @@ void opx_uirender_text_font(OPXUIRenderer* r, int font, float x, float y, float 
     const float k      = fontSize / (float)size, s = r->pixelScale, atlas = (float)f->atlasSize;
     const float base   = roundf((y + f->fonts[font].ascent * fontSize) * s) / s;
     const char* end    = text + length;
-    while (text < end) {
-        const OPXGlyph* g = opx_fonts_glyph(f, font, opx_utf8_next(&text, end), size);
+    uint32_t codes[OPX_TEXT_LINE_MAX];
+    const bool order = opx_text_needs_order(text, length);
+    const int count  = order ? opx_text_visual(text, length, codes, OPX_TEXT_LINE_MAX) : 0;
+    OPXRect last = {x, base, 0, 0};   // the letter before, for the accents that stand on it
+    for (int i = 0; order ? i < count : text < end; i++) {
+        const uint32_t code = order ? codes[i] : opx_utf8_next(&text, end);
+        const OPXGlyph* g = opx_fonts_glyph(f, font, code, size);
         if (!g) continue;
         OPXRect box = {roundf((x + g->left * k) * s) / s, base + g->top * k, (float)g->w * k, (float)g->h * k};
+        if (opx_text_is_mark(code)) {
+            if (last.w <= 0 || box.w <= 0) continue;
+            box.x = roundf((last.x + (last.w - box.w) * 0.5f) * s) / s;
+            const float gap = fontSize * 0.04f;
+            if (box.y + box.h < base - fontSize * 0.2f) {   // above: clear of a tall letter, and of another accent
+                if (box.y + box.h > last.y - gap) box.y = last.y - gap - box.h;
+                last.y = box.y;
+                last.h += gap + box.h;
+            }
+            push_quad(r, LETTERS, KIND_TEXT, box, (OPXRect){(float)g->x / atlas, (float)g->y / atlas, (float)g->w / atlas, (float)g->h / atlas},
+                      box, NULL, color, NULL);
+            continue;
+        }
+        last = box;
         push_quad(r, LETTERS, KIND_TEXT, box, (OPXRect){(float)g->x / atlas, (float)g->y / atlas, (float)g->w / atlas, (float)g->h / atlas},
                   box, NULL, color, NULL);
         x += g->advance * fontSize + spacing;
@@ -483,10 +526,8 @@ void opx_uirender_record(OPXUIRenderer* r, VkCommandBuffer cmd, VkExtent2D exten
     float sx = (float)extent.width / r->screenWidth, sy = (float)extent.height / r->screenHeight;
     VkDeviceSize offset = 0;
 
-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->pipeline);
     vkCmdSetViewport(cmd, 0, 1, &viewport);
-    vkCmdPushConstants(cmd, r->pipelineLayout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(screen), screen);
-    vkCmdBindVertexBuffers(cmd, 0, 1, &r->vertexBuffers[r->frame], &offset);
+    bool ours = false;   // our own pipeline is the one in use
     for (uint32_t i = 0; i < r->batchCount; i++) {
         const OPXUIBatch* b = &r->batches[i];
         int x0 = (int)fmaxf(floorf(b->clip.x * sx), 0), y0 = (int)fmaxf(floorf(b->clip.y * sy), 0);
@@ -496,6 +537,18 @@ void opx_uirender_record(OPXUIRenderer* r, VkCommandBuffer cmd, VkExtent2D exten
         VkRect2D scissor = {{x0, y0}, {(uint32_t)(x1 - x0), (uint32_t)(y1 - y0)}};
         VkDescriptorSet set = set_of(r, b->texture);
         vkCmdSetScissor(cmd, 0, 1, &scissor);
+        if (b->shader) {
+            const VkDeviceSize at = b->first * sizeof(OPXUIVertex);
+            opx_sprites_record_one(r->sprites, cmd, r->vertexBuffers[r->frame], at, b->shader, set, screen, b->params);
+            ours = false;
+            continue;
+        }
+        if (!ours) {
+            vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->pipeline);
+            vkCmdPushConstants(cmd, r->pipelineLayout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(screen), screen);
+            vkCmdBindVertexBuffers(cmd, 0, 1, &r->vertexBuffers[r->frame], &offset);
+            ours = true;
+        }
         vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->pipelineLayout, 0, 1, &set, 0, NULL);
         vkCmdDraw(cmd, b->count, 1, b->first, 0);
     }

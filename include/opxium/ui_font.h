@@ -9,8 +9,9 @@
 // it is needed, into one picture that the UI renderer keeps on the GPU. So any letter a font has can
 // be used, and none costs anything until then.
 //
-// Each letter stands on its own: scripts whose letters join or change places (Arabic, Hindi) and
-// right-to-left text do not come out right.
+// Accents that are letters of their own (U+0301 and the like, as in the Urhobo "ẹ́") stand on the
+// letter before. Hebrew and Arabic come out right too, see richtext.h. Scripts whose letters change
+// places (Hindi, Thai vowels) do not.
 //
 // Games add fonts with opx_assets_font (assets.h). Font 0 is the engine's.
 

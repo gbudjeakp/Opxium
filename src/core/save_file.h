@@ -18,4 +18,6 @@ bool   opx_save_slot_ok(const char* slot);                  // a name a slot may
 // saves/<name><suffix>
 bool opx_save_file_path(const OPXProject* project, const char* name, const char* suffix, char* out, size_t capacity);
 
+#define OPX_SAVE_ABOUT "_about"   // the group opx_save_describe writes
+
 #endif // OPXIUM_SAVE_FILE_H

@@ -4,6 +4,7 @@
 
 #include "opxium/assets.h"
 #include "opxium/engine.h"
+#include "opxium/particles.h"
 #include "platform.h"
 #include "loader.h"
 #include <dirent.h>
@@ -361,6 +362,15 @@ OPXShaderHandle opx_assets_shader(OpxiumEngine* engine, const char* name) {
 
 // ── Reading changed files again ───────────────────────────────────────────────
 
+// Pictures that were put together into one are not watched on their own
+static uint64_t joined_stamp(const OpxiumEngine* engine) {
+    uint64_t stamp = 0;
+    char path[OPX_PATH_MAX];
+    for (int i = 0; engine->scene.partCount > 0 && i < engine->scene.pictureCount; i++)
+        if (opx_project_resolve(&engine->project, OPX_DIR_ASSETS, engine->scene.pictures[i].file, path, sizeof(path))) stamp += opx_assets_stamp(path);
+    return stamp;
+}
+
 uint64_t opx_assets_scene_stamp(const OpxiumEngine* engine) {
     const OPXLevelEntry* level = opx_level_find(engine, engine->scene.name);
     char relative[OPX_SCENE_NAME_MAX + 8], path[OPX_PATH_MAX];
@@ -369,13 +379,43 @@ uint64_t opx_assets_scene_stamp(const OpxiumEngine* engine) {
         return opx_project_resolve(&engine->project, OPX_DIR_SCENES, level->level->file, path, sizeof(path)) ? opx_assets_stamp(path) : 0;
     }
     if (engine->scene.sourceFile[0])   // a map from Tiled or LDtk
-        return opx_project_resolve(&engine->project, OPX_DIR_SCENES, engine->scene.sourceFile, path, sizeof(path)) ? opx_assets_stamp(path) : 0;
+        return opx_project_resolve(&engine->project, OPX_DIR_SCENES, engine->scene.sourceFile, path, sizeof(path)) ? opx_assets_stamp(path) + joined_stamp(engine) : 0;
     uint64_t stamp = 0;
     snprintf(relative, sizeof(relative), "%s.json", engine->scene.name);
     if (opx_project_resolve(&engine->project, OPX_DIR_SCENES, relative, path, sizeof(path))) stamp = opx_assets_stamp(path);
     if (opx_project_resolve(&engine->project, OPX_DIR_ASSETS, engine->scene.tilemapFile, path, sizeof(path)))
         stamp += opx_assets_stamp(path);
     return stamp;
+}
+
+static bool reload_style(OpxiumEngine* engine, OPXParticleStyle* style, const char* path) {
+    FILE* f = fopen(path, "rb");
+    if (!f) return false;
+    static char text[16384];
+    text[fread(text, 1, sizeof(text) - 1, f)] = '\0';
+    fclose(f);
+    return opx_particle_style_parse(style, text, engine);
+}
+
+const OPXParticleStyle* opx_assets_particles(OpxiumEngine* engine, const char* name) {
+    static const OPXParticleStyle plain = {.life = {1, 1}, .size = {1, 1}};
+    for (int i = 0; i < engine->styleCount; i++) if (strcmp(engine->styles[i].name, name) == 0) return engine->styles[i].style;
+    OPXStyleEntry* grown = realloc(engine->styles, sizeof(OPXStyleEntry) * (size_t)(engine->styleCount + 1));
+    if (!grown) return &plain;
+    engine->styles = grown;
+    OPXParticleStyle* style = malloc(sizeof(*style));
+    if (!style) return &plain;
+    *style = plain;
+    OPXStyleEntry* e = &engine->styles[engine->styleCount++];   // before it is read, so that two that name each other end
+    snprintf(e->name, sizeof(e->name), "%s", name);
+    e->style = style;
+    char relative[OPX_ASSET_KEY_MAX + 16], path[OPX_PATH_MAX];
+    snprintf(relative, sizeof(relative), "particles/%s", name);
+    if (!opx_project_resolve(&engine->project, OPX_DIR_ASSETS, relative, path, sizeof(path))) return style;
+    if (!reload_style(engine, style, path)) fprintf(stderr, "[Opxium Assets] assets/%s is not there, or is not JSON\n", relative);
+    watch(engine, OPX_WATCH_PARTICLES, name, path, 0, NULL);
+    if (engine->watchCount > 0 && engine->config.hotReload) engine->watches[engine->watchCount - 1].style = style;
+    return style;
 }
 
 void opx_assets_reload_changed(OpxiumEngine* engine) {
@@ -387,6 +427,7 @@ void opx_assets_reload_changed(OpxiumEngine* engine) {
         bool ok = false;
         if (w->kind == OPX_WATCH_ART) ok = reload_art(engine, w->art, w->path);
         else if (w->kind == OPX_WATCH_TEXTURE) ok = opx_texture_reload(&engine->sprites, (OPXTextureHandle){w->id}, w->path);
+        else if (w->kind == OPX_WATCH_PARTICLES) ok = reload_style(engine, w->style, w->path);
         else ok = opx_shader_reload(&engine->sprites, (OPXShaderHandle){w->id}, w->path);
         if (ok) printf("[Opxium] %s changed; now showing the new one\n", w->name);
         else fprintf(stderr, "[Opxium] %s changed but cannot be read; keeping the old one\n", w->name);
@@ -410,6 +451,10 @@ void opx_assets_free(OpxiumEngine* engine) {
     }
     free(engine->arts);
     free(engine->watches);
+    for (int i = 0; i < engine->styleCount; i++) free(engine->styles[i].style);
+    free(engine->styles);
+    engine->styles = NULL;
+    engine->styleCount = 0;
     engine->arts = NULL;
     engine->watches = NULL;
     engine->artCount = engine->watchCount = 0;
@@ -473,13 +518,16 @@ OPXTextureHandle opx_assets_texture(OpxiumEngine* engine, const char* relative) 
     int w, h;
     unsigned char* packed = exists(path) ? NULL : opx_art_read_png(path, &w, &h);   // `opxium share` packed it
     engine->sprites.loading = relative;
+    const size_t length = strlen(relative);
+    const bool dds = length > 4 && strcmp(relative + length - 4, ".dds") == 0;
     if (packed) tex = opx_texture_create(&engine->sprites, w, h, packed);
+    else if (dds) tex = opx_texture_load_dds(&engine->sprites, path);
     else tex = opx_texture_load(&engine->sprites, path);
     engine->sprites.loading = NULL;
     free(packed);
     if (tex.id != OPX_INVALID_TEXTURE.id) {
         opx_assetmap_add(&engine->textureCache, relative, tex.id);
-        watch(engine, OPX_WATCH_TEXTURE, relative, path, tex.id, NULL);
+        if (!dds) watch(engine, OPX_WATCH_TEXTURE, relative, path, tex.id, NULL);
     }
     return tex;
 }
@@ -500,7 +548,7 @@ bool opx_assets_tileset(OpxiumEngine* engine, const char* relative, int cellW, i
     return true;
 }
 
-static OPXSoundHandle load_sound(OpxiumEngine* engine, const char* relative, bool streaming) {
+static OPXSoundHandle load_sound(OpxiumEngine* engine, const char* relative, bool streaming, bool ahead) {
     if (!engine->audio) return OPX_INVALID_SOUND;
 
     // The same file can be loaded both ways, so the cache key includes how it was loaded
@@ -519,17 +567,19 @@ static OPXSoundHandle load_sound(OpxiumEngine* engine, const char* relative, boo
         explain_missing("audio", relative, path);
         return OPX_INVALID_SOUND;
     }
-    OPXSoundHandle sound = opx_sound_load(engine->audio, path, streaming);
+    OPXSoundHandle sound = ahead ? opx_sound_load_ahead(engine->audio, path) : opx_sound_load(engine->audio, path, streaming);
     if (sound.id != OPX_INVALID_SOUND.id) opx_assetmap_add(&engine->soundCache, key, sound.id);
     return sound;
 }
 
 OPXSoundHandle opx_assets_sound(OpxiumEngine* engine, const char* relative) {
-    return load_sound(engine, relative, false);
+    return load_sound(engine, relative, false, false);
 }
 
+void opx_preload_sound(OpxiumEngine* engine, const char* relative) { load_sound(engine, relative, false, true); }
+
 OPXSoundHandle opx_assets_music(OpxiumEngine* engine, const char* relative) {
-    OPXSoundHandle music = load_sound(engine, relative, true);
+    OPXSoundHandle music = load_sound(engine, relative, true, false);
     if (music.id != OPX_INVALID_SOUND.id) opx_sound_set_group(engine->audio, music, OPX_AUDIO_MUSIC);
     return music;
 }

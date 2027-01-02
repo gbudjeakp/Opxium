@@ -35,6 +35,9 @@ typedef struct {
     bool       wasDown;
     bool       waiting;     // pressed, and not answered with opx_action_use yet
     double     pressedAt;   // input->time of that press
+    bool       held;        // one that is held, see opx_access_hold
+    bool       latched;     // it goes on after a tap
+    bool       touched;     // its key was down the frame before
 } OPXAction;
 
 // One source for an axis: either a stick or trigger, or a pair of buttons
@@ -53,6 +56,8 @@ typedef struct {
 
 // ── Raw device state ──────────────────────────────────────────────────────────
 
+#define OPX_MORE_PADS 3
+
 // Everything read from the keyboard, mouse and gamepad for one frame. The engine fills this in;
 // make your own for tests, replays or an AI player and pass it to opx_input_update_from.
 typedef struct {
@@ -61,6 +66,7 @@ typedef struct {
     bool     hasPad;
     bool     padButtons[GLFW_GAMEPAD_BUTTON_LAST + 1];
     float    padAxes[GLFW_GAMEPAD_AXIS_LAST + 1];  // sticks -1..1 (up is negative), triggers 0..1
+    struct { bool has, buttons[GLFW_GAMEPAD_BUTTON_LAST + 1]; float axes[GLFW_GAMEPAD_AXIS_LAST + 1]; } morePads[OPX_MORE_PADS];   // after the first
     Vec2     mousePosition;
     float    scroll;
     uint32_t typed[OPX_TYPED_MAX];                 // Unicode; 8, 13 and 27 are Backspace, Enter, Escape
@@ -95,6 +101,8 @@ typedef enum {
 
 // ── Input ─────────────────────────────────────────────────────────────────────
 
+typedef enum { OPX_DEVICE_KEYBOARD, OPX_DEVICE_GAMEPAD } OPXInputDevice;   // the keyboard goes with the mouse
+
 // Named actions and axes mapped to physical inputs by input/controls.json
 typedef struct {
     GLFWwindow*    window;
@@ -112,6 +120,8 @@ typedef struct {
     OPXRebindState rebind;
     int            rebindAction, rebindSlot;
     bool           waitForRelease; // ignore everything until all buttons are up
+    OPXInputDevice device;         // what the player used last
+    bool           tapToHold;      // see access.h
 } OPXInput;
 
 void opx_input_init(OPXInput* input, GLFWwindow* window);
@@ -129,8 +139,25 @@ bool opx_input_parse_binding(const char* text, OPXBinding* out);
 // The reverse: writes the binding's name, as used in controls.json. Good for "Press Space to jump".
 void opx_input_binding_name(const OPXBinding* binding, char* out, size_t capacity);
 
+// What an action is on, for the device the player used last: "press [J]" or "press [X]". `binding` gets the
+// name as in controls.json, `shown` a short one for people ("Shift", "Left click", "LB"); either may be NULL.
+// False, and "?", if it is on nothing. [key:jump] in richtext.h draws it.
+bool opx_input_hint(const OPXInput* input, const char* action, char* binding, size_t bindingSize, char* shown, size_t shownSize);
+
 // Call once per frame after polling window events (the engine does)
 void opx_input_update(OPXInput* input);
+
+// Reads the devices without using what they say
+void opx_input_read(OPXInput* input, OPXRawInput* raw);
+
+// Several players at one computer. Give each an OPXInput of its own, with opx_input_init(&p, NULL) and its
+// own controls loaded, and bring it up to date every frame from what the engine has read:
+//
+//   opx_input_update_device(&player[0], &engine->rawInput, OPX_KEYBOARD_ONLY);
+//   opx_input_update_device(&player[1], &engine->rawInput, 0);          // the first gamepad; up to 3
+#define OPX_KEYBOARD_ONLY (-1)   // and the mouse
+void opx_input_update_device(OPXInput* input, const OPXRawInput* raw, int pad);
+int  opx_input_pads(const OPXRawInput* raw);      // how many gamepads there are, at most 4
 
 // The same, but from your own device state instead of the real keyboard, mouse and gamepad
 void opx_input_update_from(OPXInput* input, const OPXRawInput* raw);

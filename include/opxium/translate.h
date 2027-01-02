@@ -35,4 +35,14 @@ const char* opx_tr(const char* key);
 const char* opx_trf_(const char* key, ...);   // the words end with NULL
 bool        opx_tr_has(const char* key);
 
+// For a number of things. The key has a text for each form the language has:
+//   "wolves": { "one": "{0} wolf", "other": "{0} wolves" }              in English
+//   "wolves": { "one": "{0} волк", "few": "{0} волка", "many": "{0} волков" }
+//   opx_trn("wolves", n)           {0} is the number, {1} and on the words given after it
+// Forms: zero, one, two, few, many, other, as Unicode's CLDR names them. One that is missing is taken from
+// other, then from any there is. Languages it has no rule for have one and other, as English.
+#define opx_trn(...) opx_trn_(__VA_ARGS__, (const char*)0)
+const char* opx_trn_(const char* key, int n, ...);
+const char* opx_plural_form(const char* language, int n);   // "one", "few"..., for "pl" or "pt-BR"
+
 #endif

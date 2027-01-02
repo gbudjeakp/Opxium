@@ -46,6 +46,9 @@ typedef struct {
     int  backgroundFps;      // while the window is not in front (default 15; 0: as when in front)
     bool lowPower;           // for menus and games told in words: wait for input, and draw only when
                              // something happens (opx_redraw) or about 4 times a second (default false)
+    bool pauseInBackground;  // the game's time stands still while another window is in front (default false)
+    bool mods;               // players may put changes in a mods folder (see mods.h; default false)
+    int  pictureMemory;      // megabytes of pictures you mean to stay under; over it you are told once (see memory.h; 0: no limit)
 } OpxiumConfig;
 
 // Result codes

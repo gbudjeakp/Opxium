@@ -37,6 +37,22 @@ void opx_camera_track_in(OpxiumEngine* engine, Vec2 target, OPXRect bounds, floa
 // Shakes the camera: 0.3 for a hit, 1 for an explosion. Shakes add up and die away by themselves.
 void opx_camera_shake(OpxiumEngine* engine, float amount);
 
+// ── Several players on one screen ─────────────────────────────────────────────
+// Cuts the window in 2 (side by side), 3 or 4 parts; 1 makes it whole again. Each part shows the world
+// through engine->views[i].camera, which starts as a copy of engine->camera. Your draw function is called
+// once for each, with engine->camera set to that one and engine->viewNow saying which:
+//
+//   opx_split_screen(engine, 2);                                             // once
+//   for (int i = 0; i < 2; i++) engine->views[i].camera.position = hero[i].at;   // every update
+//
+// The UI stays one layer over the whole window; opx_view_rect is where in it a part is. Parts of another
+// size: set engine->views[i].part afterwards. In a new level, call it again.
+void    opx_split_screen(OpxiumEngine* engine, int parts);
+OPXRect opx_view_rect(const OpxiumEngine* engine, int view);             // in the window's units
+int     opx_view_at(const OpxiumEngine* engine, Vec2 screen);            // which part that is in, -1 for none
+// For opx_mouse_world and the like with several: where a place of the window is, seen through that part
+Vec2    opx_view_to_world(const OpxiumEngine* engine, int view, Vec2 screen);
+
 // ── Drawing in the world ──────────────────────────────────────────────────────
 // Positions and sizes are in world units, like the map. Colours are 0xRRGGBB. Call these from your
 // draw function; they go over the tiles and under nothing else unless you say (OPX_LAYER_OVERLAY).
@@ -65,6 +81,16 @@ double opx_game_time(const OpxiumEngine* engine);           // seconds the game'
 
 void  opx_fade_out(OpxiumEngine* engine, float seconds, uint32_t color);   // 0x000000 for black
 void  opx_fade_in(OpxiumEngine* engine, float seconds);
+// How the screen is covered and uncovered from now on, in place of getting dark all over
+typedef enum {
+    OPX_WIPE_FADE,
+    OPX_WIPE_CIRCLE,     // closes round opx_wipe_centre (the middle of the screen, or the hero)
+    OPX_WIPE_LEFT,       // comes in from the left and leaves to the right
+    OPX_WIPE_BLINDS,
+    OPX_WIPE_TILES,      // squares, one after the other from the top left corner
+} OPXWipe;
+void  opx_fade_style(OpxiumEngine* engine, OPXWipe wipe);
+void  opx_wipe_centre(OpxiumEngine* engine, Vec2 screen);
 // Fades out, changes to the scene while the screen is covered, and fades in again. While something is
 // being read ahead (see loading.h) it stays covered.
 void  opx_fade_to_scene(OpxiumEngine* engine, const char* scene, float seconds);
@@ -84,5 +110,7 @@ void opx_redraw(OpxiumEngine* engine, float seconds);
 
 void opx_music_play(OpxiumEngine* engine, const char* relative, float fadeSeconds);
 void opx_music_stop(OpxiumEngine* engine, float fadeSeconds);
+
+void opx_views_measure(OpxiumEngine* engine);   // the engine calls this every frame
 
 #endif // OPXIUM_SHORTCUTS_H

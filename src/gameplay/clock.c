@@ -1,4 +1,5 @@
 #include "opxium/clock.h"
+#include "opxium/save.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -124,4 +125,29 @@ double opx_real_time(void) { return (double)time(NULL); }
 double opx_real_away(double savedAt, double most) {
     const double away = opx_real_time() - savedAt;
     return away > 0.0 ? fmin(away, most) : 0.0;   // also for a save without the time
+}
+
+// Each is a group in the save: when it began and how long it takes
+void opx_wait_start(OPXSave* save, const char* name, double seconds) {
+    OPXSave* timers = opx_save_group(save, "timers");
+    OPXSave* one = timers ? opx_save_group(timers, name) : NULL;
+    if (!one) return;
+    opx_save_set_number(one, "from", opx_real_time());
+    opx_save_set_number(one, "takes", fmax(seconds, 0));
+}
+
+static const OPXSave* timer_of(const OPXSave* save, const char* name) {
+    return opx_save_get_group(opx_save_get_group(save, "timers"), name);
+}
+
+double opx_wait_left(const OPXSave* save, const char* name) {
+    const OPXSave* one = timer_of(save, name);
+    const double takes = opx_save_number(one, "takes", 0);
+    return takes - opx_real_away(opx_save_number(one, "from", 0), takes);
+}
+
+bool opx_wait_done(OPXSave* save, const char* name) {
+    if (!timer_of(save, name) || opx_wait_left(save, name) > 0) return false;
+    opx_save_remove(opx_save_group(save, "timers"), name);
+    return true;
 }

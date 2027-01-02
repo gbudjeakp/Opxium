@@ -30,12 +30,17 @@ typedef struct {
     float    scale;     // how big one pixel of the edges is on screen; 0 = 1
     bool     flipX;
     uint8_t  tint[4];   // RGBA 0..255; all zero = as it is
+    OPXShaderHandle shader;     // from opx_assets_shader, the same shaders as for sprites; {0} = none. Such a
+                                // picture has no slice and no round corners
+    float    params[4];         // opx_params in the shader
 } OPXUIPicture;
 
 typedef struct {
     uint32_t texture;           // UINT32_MAX = the letters
     OPXRect  clip;
     uint32_t first, count;
+    uint32_t shader;            // 0, or the shader of the one sprite this is
+    float    params[4];
 } OPXUIBatch;
 
 // Batched 2D renderer for rectangles, pictures and text. Coordinates are in logical (window) units.

@@ -1,6 +1,11 @@
 #include "platform.h"
 #include "opxium/engine.h"
+#include "opxium/memory.h"
 #include "opxium/shortcuts.h"
+#include "opxium/jobs.h"
+#include "opxium/access.h"
+#include "../renderer/vk_util.h"
+#include "opxium/replay.h"
 #include "opxium/popup.h"
 #include "opxium/widgets.h"
 #include "opxium/instance.h"
@@ -132,30 +137,44 @@ static void update_sprites(OpxiumEngine* engine, uint32_t frame) {
     engine->camera.viewW = (float)winW;
     engine->camera.viewH = (float)winH;
     engine->sprites.time = (float)glfwGetTime();
-    engine->camera.shake = opx_shake_update(&engine->cameraShake, engine->realDeltaTime);
+    engine->camera.shake = vec2_scale(opx_shake_update(&engine->cameraShake, engine->realDeltaTime), opx_ui_motion());
+    opx_access_frame(engine);
     opx_sprites_begin(&engine->sprites, frame, (float)winW, (float)winH);
     if (winW <= 0 || winH <= 0) return;
-    opx_scene_draw(engine);
-    if (engine->drawFn)
-        engine->drawFn(engine, engine->deltaTime, engine->drawUserData);
-    opx_debug_draw(engine);
+    opx_views_measure(engine);
+    const OPXCamera whole = engine->camera;
+    const int views = engine->viewCount > 1 ? engine->viewCount : 1;
+    for (int v = 0; v < views; v++) {
+        engine->viewNow = v;
+        if (views > 1) {
+            engine->camera = engine->views[v].camera;
+            engine->camera.shake = whole.shake;
+            opx_sprites_view(&engine->sprites, (OPXRect){engine->views[v].part.x * whole.viewW, engine->views[v].part.y * whole.viewH, engine->camera.viewW, engine->camera.viewH});
+        }
+        opx_scene_draw(engine);
+        if (engine->drawFn) engine->drawFn(engine, v == 0 ? engine->deltaTime : 0.0f, engine->drawUserData);
+        opx_debug_draw(engine);
+        opx_editor_draw(engine);
+        opx_screen_view_end(engine, v);
+        if (views > 1) engine->views[v].camera = engine->camera;   // moved while drawing
+    }
+    if (views > 1) engine->camera = whole;
+    engine->viewNow = 0;
 }
 
 // Arrow keys, Enter and Escape, and the first gamepad's d-pad, A and B, for moving between UI
 // controls. Each counts on the frame it goes down.
 static void read_navigation(OpxiumEngine* engine, OPXUIInput* input) {
-    GLFWwindow* w = engine->window.handle;
-    GLFWgamepadstate pad = {0};
-    bool hasPad = glfwJoystickIsGamepad(GLFW_JOYSTICK_1) && glfwGetGamepadState(GLFW_JOYSTICK_1, &pad);
+    const OPXRawInput* raw = &engine->rawInput;
     bool typing = engine->input.textField != NULL || engine->input.waitForRelease;   // the keys are words now
     bool held[6] = {
-        (!typing && glfwGetKey(w, GLFW_KEY_UP) == GLFW_PRESS) || (hasPad && pad.buttons[GLFW_GAMEPAD_BUTTON_DPAD_UP]),
-        (!typing && glfwGetKey(w, GLFW_KEY_DOWN) == GLFW_PRESS) || (hasPad && pad.buttons[GLFW_GAMEPAD_BUTTON_DPAD_DOWN]),
-        (!typing && glfwGetKey(w, GLFW_KEY_LEFT) == GLFW_PRESS) || (hasPad && pad.buttons[GLFW_GAMEPAD_BUTTON_DPAD_LEFT]),
-        (!typing && glfwGetKey(w, GLFW_KEY_RIGHT) == GLFW_PRESS) || (hasPad && pad.buttons[GLFW_GAMEPAD_BUTTON_DPAD_RIGHT]),
-        (!typing && (glfwGetKey(w, GLFW_KEY_ENTER) == GLFW_PRESS || glfwGetKey(w, GLFW_KEY_KP_ENTER) == GLFW_PRESS)) ||
-            (hasPad && pad.buttons[GLFW_GAMEPAD_BUTTON_A]),
-        (!typing && glfwGetKey(w, GLFW_KEY_ESCAPE) == GLFW_PRESS) || (hasPad && pad.buttons[GLFW_GAMEPAD_BUTTON_B]),
+        (!typing && raw->keys[GLFW_KEY_UP]) || (raw->hasPad && raw->padButtons[GLFW_GAMEPAD_BUTTON_DPAD_UP]),
+        (!typing && raw->keys[GLFW_KEY_DOWN]) || (raw->hasPad && raw->padButtons[GLFW_GAMEPAD_BUTTON_DPAD_DOWN]),
+        (!typing && raw->keys[GLFW_KEY_LEFT]) || (raw->hasPad && raw->padButtons[GLFW_GAMEPAD_BUTTON_DPAD_LEFT]),
+        (!typing && raw->keys[GLFW_KEY_RIGHT]) || (raw->hasPad && raw->padButtons[GLFW_GAMEPAD_BUTTON_DPAD_RIGHT]),
+        (!typing && (raw->keys[GLFW_KEY_ENTER] || raw->keys[GLFW_KEY_KP_ENTER])) ||
+            (raw->hasPad && raw->padButtons[GLFW_GAMEPAD_BUTTON_A]),
+        (!typing && raw->keys[GLFW_KEY_ESCAPE]) || (raw->hasPad && raw->padButtons[GLFW_GAMEPAD_BUTTON_B]),
     };
     bool* pressed[6] = {&input->navUp, &input->navDown, &input->navLeft, &input->navRight, &input->navAccept, &input->navBack};
     uint32_t now = 0;
@@ -164,6 +183,50 @@ static void read_navigation(OpxiumEngine* engine, OPXUIInput* input) {
         *pressed[i] = held[i] && !(engine->navWasDown & (1u << i));
     }
     engine->navWasDown = now;
+}
+
+// The rectangles of a wipe, over the UI
+static void wipe_rects(OPXUIRenderer* r, OPXRect box, const void* data) {
+    const OpxiumEngine* engine = data;
+    const float t = engine->fade, w = box.w, h = box.h;
+    const uint8_t red = (uint8_t)(engine->fadeColor >> 16), green = (uint8_t)(engine->fadeColor >> 8), blue = (uint8_t)engine->fadeColor;
+    #define COVER(x, y, rw, rh) opx_uirender_rect(r, (x), (y), (rw), (rh), red, green, blue, 255)
+    if (engine->wipe == OPX_WIPE_LEFT) {
+        if (engine->fadeTarget >= 1.0f) COVER(0, 0, w * t, h);
+        else COVER(w * (1 - t), 0, w * t, h);
+    } else if (engine->wipe == OPX_WIPE_BLINDS) {
+        enum { SLATS = 12 };
+        for (int i = 0; i < SLATS; i++) COVER(0, floorf(h * (float)i / SLATS), w, ceilf(h / SLATS * t));
+    } else if (engine->wipe == OPX_WIPE_TILES) {
+        const float size = fmaxf(w, h) / 16.0f, most = w / size + h / size;
+        for (float y = 0; y * size < h; y++)
+            for (float x = 0; x * size < w; x++) {
+                const float in = ceilf(size * opx_clamp01(t * 2.0f - (x + y) / most)), rest = (size - in) * 0.5f;
+                if (in > 0) COVER(floorf(x * size + rest), floorf(y * size + rest), in + 1, in + 1);
+            }
+    } else {   // a circle that is left, line by line
+        const bool middle = engine->wipeCentre.x == 0 && engine->wipeCentre.y == 0;
+        const Vec2 c = middle ? vec2(w * 0.5f, h * 0.5f) : engine->wipeCentre;
+        const float radius = vec2_len(vec2(fmaxf(c.x, w - c.x), fmaxf(c.y, h - c.y))) * (1 - t), line = 3;
+        for (float y = 0; y < h; y += line) {
+            const float d = y + line * 0.5f - c.y, half = radius * radius > d * d ? sqrtf(radius * radius - d * d) : 0;
+            const float left = half > 0 ? opx_clamp(c.x - half, 0, w) : w, right = half > 0 ? opx_clamp(c.x + half, 0, w) : w;
+            if (left > 0) COVER(0, y, left, line);
+            if (right < w) COVER(right, y, w - right, line);
+        }
+    }
+    #undef COVER
+}
+
+static void draw_cover(OpxiumEngine* engine, float w, float h) {
+    if (engine->fade <= 0.0f) return;
+    const uint32_t c = engine->fadeColor;
+    if (engine->wipe == OPX_WIPE_FADE || engine->fade >= 1.0f) {
+        opx_ui_cover((Clay_Color){(float)((c >> 16) & 0xFF), (float)((c >> 8) & 0xFF), (float)(c & 0xFF), 255.0f * engine->fade});
+        return;
+    }
+    CLAY_AUTO_ID({.layout = {.sizing = {CLAY_SIZING_FIXED(w), CLAY_SIZING_FIXED(h)}},
+                  .floating = {.attachTo = CLAY_ATTACH_TO_ROOT, .zIndex = 32767}, .custom = {.customData = opx_ui_custom(&engine->clayUi, wipe_rects, engine)}}) {}
 }
 
 static void update_ui(OpxiumEngine* engine, uint32_t frame) {
@@ -175,13 +238,11 @@ static void update_ui(OpxiumEngine* engine, uint32_t frame) {
         return;
     }
 
-    double mx, my;
-    glfwGetCursorPos(engine->window.handle, &mx, &my);
-    bool down = glfwGetMouseButton(engine->window.handle, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
+    const bool down = engine->rawInput.mouse[GLFW_MOUSE_BUTTON_LEFT];
 
     OPXUIInput input = {0};
-    input.mouseX        = (float)mx;
-    input.mouseY        = (float)my;
+    input.mouseX        = engine->rawInput.mousePosition.x;
+    input.mouseY        = engine->rawInput.mousePosition.y;
     input.mouseDown     = down;
     input.mouseClicked  = down && !engine->mouseWasDown;
     input.mouseReleased = !down && engine->mouseWasDown;
@@ -195,12 +256,11 @@ static void update_ui(OpxiumEngine* engine, uint32_t frame) {
     opx_clay_ui_begin(&engine->clayUi, &input, (float)winW, (float)winH, engine->realDeltaTime);
     opx_popups_draw(engine);   // handed in before the UI is, so they lie under it
     opx_debug_words(engine);
-    if (engine->uiFn) engine->uiFn(engine, &input, engine->realDeltaTime, engine->uiUserData);
+    if (engine->uiFn && !engine->editor.open) engine->uiFn(engine, &input, engine->realDeltaTime, engine->uiUserData);
+    opx_editor_ui(engine);
     opx_debug_ui(engine);
-    if (engine->fade > 0.0f) {
-        uint32_t c = engine->fadeColor;
-        opx_ui_cover((Clay_Color){(float)((c >> 16) & 0xFF), (float)((c >> 8) & 0xFF), (float)(c & 0xFF), 255.0f * engine->fade});
-    }
+    opx_console_ui(engine);
+    draw_cover(engine, (float)winW, (float)winH);
     opx_clay_ui_end(&engine->clayUi, engine->realDeltaTime);
 }
 
@@ -212,6 +272,32 @@ static bool screenshot_overdue(OpxiumEngine* engine, const char* waitingFor) {
             screenshotLimit, framesDrawn, screenshotFrame, w, h, waitingFor);
     engine->isRunning = false;
     return true;
+}
+
+static bool replayFromStart;   // the program was started to play a recording, so it ends with it
+
+// A test by picture, see replay.h
+static void compare_with_golden(OpxiumEngine* engine) {
+    const char* golden = getenv("OPXIUM_GOLDEN");
+    if (!golden || !*golden) return;
+    FILE* there = fopen(golden, "rb");
+    if (!there) {
+        size_t size = 0;
+        unsigned char* bytes = opx_vk_read_file(screenshotPath, &size);
+        FILE* out = bytes ? fopen(golden, "wb") : NULL;
+        if (out && fwrite(bytes, 1, size, out) == size) printf("[Opxium] %s did not exist: this picture is it now\n", golden);
+        else fprintf(stderr, "[Opxium] Could not write %s\n", golden);
+        if (out) fclose(out);
+        free(bytes);
+        return;
+    }
+    fclose(there);
+    const char* allowed = getenv("OPXIUM_GOLDEN_MAX");   // per cent
+    const float differs = opx_picture_difference(screenshotPath, golden) * 100, most = allowed ? (float)atof(allowed) : 0.2f;
+    const bool bad = differs < 0 || differs > most;
+    if (bad) engine->exitCode = 1;
+    if (differs < 0) fprintf(stderr, "[Opxium] %s cannot be compared with %s: another size, or no picture\n", screenshotPath, golden);
+    else fprintf(bad ? stderr : stdout, "[Opxium] The picture differs %.3f%% from %s (%.3f%% is allowed)\n", (double)differs, golden, (double)most);
 }
 
 static void draw_one_frame(OpxiumEngine* engine) {
@@ -311,7 +397,7 @@ static void draw_one_frame(OpxiumEngine* engine) {
     if (capturing_this_frame()) {
         vkDeviceWaitIdle(engine->device);
         if (opx_screenshot_save(&screenshot, engine->device, screenshotPath))
-            printf("[Opxium] Saved screenshot %s\n", screenshotPath);
+            { printf("[Opxium] Saved screenshot %s\n", screenshotPath); compare_with_golden(engine); }
         else
             fprintf(stderr, "[Opxium] Could not save screenshot %s\n", screenshotPath);
         engine->isRunning = false;
@@ -501,6 +587,7 @@ OpxiumResult opxium_engine_init(OpxiumEngine* engine, const OpxiumConfig* reques
     engine->cameraShake = opx_shake_make(12.0f);
     engine->timeScale = 1.0f;
     engine->debug.speed = 1.0f;
+    engine->joinedTiles = OPX_INVALID_TEXTURE;
     const char* debug = getenv("OPXIUM_DEBUG");   // 1: open from the start, for pictures
     if (debug && strcmp(debug, "1") == 0) engine->debug.open = true;
     engine->music = OPX_INVALID_SOUND;
@@ -554,6 +641,11 @@ OpxiumResult opxium_engine_init(OpxiumEngine* engine, const OpxiumConfig* reques
         screenshotPath = NULL;
     }
 
+    const char* record = getenv("OPXIUM_RECORD");
+    const char* replay = getenv("OPXIUM_REPLAY");
+    if (replay && *replay) replayFromStart = opx_replay_play(engine, replay);
+    else if (record && *record) opx_replay_record(engine, record);
+
     engine->isInitialized = true;
     engine->isRunning = true;
     engine->window.onRefresh = redraw_while_resizing;
@@ -602,6 +694,11 @@ void opxium_engine_run(OpxiumEngine* engine) {
         return;
     }
 
+    const char* check = getenv("OPXIUM_CHECK");
+    if (check && strcmp(check, "1") == 0) {
+        engine->exitCode = opx_levels_check(engine) > 0;
+        return;
+    }
     printf("[Opxium] Entering main loop\n");
 
     while (!opxium_window_should_close(&engine->window) && engine->isRunning) {
@@ -612,16 +709,26 @@ void opxium_engine_run(OpxiumEngine* engine) {
         }
         opx_loader_update(engine);
         opx_scene_apply_pending(engine);
-        opx_input_update(&engine->input);
-
         double now = glfwGetTime();
         float real = (float)fmin(now - engine->lastFrameTime, OPX_MAX_FRAME_TIME);
         engine->lastFrameTime = now;
+        opx_input_read(&engine->input, &engine->rawInput);
+        if (engine->replay && !opx_replay_frame(engine->replay, &engine->rawInput, &real)) {
+            const bool played = opx_replay_playing(engine);
+            opx_replay_stop(engine);
+            real = 0;
+            if (played && replayFromStart) opxium_engine_request_quit(engine);
+        }
+        opx_input_update_from(&engine->input, &engine->rawInput);
         // The game's time: stopped while paused or in a hit stop, slower or faster with timeScale
         engine->realDeltaTime = real;
-        float scale = engine->paused || engine->hitStop > 0.0f ? 0.0f : fmaxf(engine->timeScale, 0.0f);
+        const bool away = engine->config.pauseInBackground && !screenshotPath && !engine->replay && !glfwGetWindowAttrib(engine->window.handle, GLFW_FOCUSED);
+        float scale = engine->paused || away || engine->hitStop > 0.0f ? 0.0f : fmaxf(engine->timeScale, 0.0f);
         engine->hitStop = fmaxf(engine->hitStop - real, 0.0f);
         opx_debug_update(engine);
+        opx_console_update(engine);
+        opx_editor_update(engine);
+        opx_memory_check(engine);
         engine->deltaTime = opx_debug_time(engine, real * scale);
         engine->gameTime += engine->deltaTime;
         opx_popups_update(engine, engine->deltaTime);
@@ -636,8 +743,10 @@ void opxium_engine_run(OpxiumEngine* engine) {
         }
         engine->frameStart = now;
         double t = glfwGetTime();
-        if (engine->updateFn) engine->updateFn(engine, engine->deltaTime, engine->updateUserData);
-        opx_world_run_systems(&engine->ecs, OPX_PHASE_UPDATE, engine->deltaTime);
+        if (!engine->editor.open) {   // while a level is being changed the keys are the editor's
+            if (engine->updateFn) engine->updateFn(engine, engine->deltaTime, engine->updateUserData);
+            opx_world_run_systems(&engine->ecs, OPX_PHASE_UPDATE, engine->deltaTime);
+        }
         stats->update = ms_since(t);
 
         t = glfwGetTime();
@@ -750,6 +859,9 @@ void opxium_engine_shutdown(OpxiumEngine* engine) {
     opx_world_destroy(&engine->ecs);
     opx_events_free(&engine->events);
     opx_debug_free(engine);
+    opx_editor_free(engine);
+    opx_jobs_stop();
+    opx_replay_stop(engine);
     opx_physics_destroy(&engine->physics);
 
     // Destroy in reverse order of creation
@@ -805,7 +917,8 @@ int opx_game_run(const OPXGame* game) {
     if (ok) opxium_engine_run(engine);
     if (game->stop) game->stop(engine, game->data);
 
+    const int exitCode = engine->exitCode;
     opxium_engine_shutdown(engine);
     free(engine);
-    return ok ? EXIT_SUCCESS : EXIT_FAILURE;
+    return ok && exitCode == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }

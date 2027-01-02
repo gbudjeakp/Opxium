@@ -231,6 +231,7 @@ void opx_scene_free(OPXScene* scene, OPXWorld* world) {
     if (scene->hasMap) opx_tilemap_destroy(&scene->map);
     for (int i = 0; i < scene->layerCount; i++) opx_tilemap_destroy(&scene->layers[i]);
     free(scene->layers);
+    free(scene->parts);
     free(scene->entities);
     if (scene->document) cJSON_Delete(scene->document);
     memset(scene, 0, sizeof(*scene));
@@ -288,6 +289,57 @@ static bool read_map_file(OpxiumEngine* engine, OPXScene* next, const char* name
     return ok;
 }
 
+// One picture with every tile the map draws, when they are not simply those of its first picture: that
+// one's first, then the others in the order of their ids.
+static bool join_tiles(OpxiumEngine* engine, OPXScene* next) {
+    const int w = next->tileW, h = next->tileH, total = next->pictures[0].count + next->partCount, columns = 4096 / w < 64 ? 4096 / w : 64;
+    if (columns < 1 || h < 1 || (total / columns + 1) * h > 8192) {
+        fprintf(stderr, "[Opxium Scene] %s: too many different tiles to draw\n", next->name);
+        return false;
+    }
+    const int width = columns * w, height = (total + columns - 1) / columns * h;
+    unsigned char* all = calloc((size_t)width * (size_t)height, 4);
+    unsigned char* one = malloc((size_t)w * (size_t)h * 4);
+    bool ok = all && one;
+    for (int p = 0; p < next->pictureCount && ok; p++) {
+        const OPXTilePicture* pic = &next->pictures[p];
+        char path[OPX_PATH_MAX];
+        int pw = 0, ph = 0;
+        unsigned char* pixels = opx_project_resolve(&engine->project, OPX_DIR_ASSETS, pic->file, path, sizeof(path)) ? opx_art_read_png(path, &pw, &ph) : NULL;
+        if (!pixels) {
+            fprintf(stderr, "[Opxium Scene] %s: cannot read assets/%s\n", next->name, pic->file);
+            if (p == 0) ok = false;
+            continue;
+        }
+        const OPXSpriteSheet sheet = opx_sheet_make_margin(pw, ph, pic->tileW, pic->tileH, pic->spacing, pic->margin);
+        const int frames = opx_sheet_frame_count(&sheet);
+        for (int id = 0; id < total; id++) {
+            const OPXTilePart* part = id < next->pictures[0].count ? NULL : &next->parts[id - next->pictures[0].count];
+            const int frame = part ? part->frame : id;
+            if ((part ? part->picture : 0) != p || frame >= frames) continue;
+            const OPXRect from = opx_sheet_frame(&sheet, frame);
+            for (int y = 0; y < h; y++)   // as large as the tiles of the first picture
+                for (int x = 0; x < w; x++)
+                    memcpy(one + ((size_t)y * (size_t)w + (size_t)x) * 4,
+                           pixels + ((size_t)((int)from.y + y * pic->tileH / h) * (size_t)pw + (size_t)((int)from.x + x * pic->tileW / w)) * 4, 4);
+            opx_tile_copy(all + ((size_t)(id / columns * h) * (size_t)width + (size_t)(id % columns * w)) * 4, width, one, w, w, h, part ? part->flip : 0);
+        }
+        free(pixels);
+    }
+    if (ok) {
+        OPXTextureHandle* t = &engine->joinedTiles;   // one for all levels, as there is one level at a time
+        if (t->id == OPX_INVALID_TEXTURE.id) *t = opx_texture_create(&engine->sprites, width, height, all);
+        else ok = opx_texture_replace(&engine->sprites, *t, width, height, all);
+        ok = ok && t->id != OPX_INVALID_TEXTURE.id;
+        next->tileset.texture = *t;
+        next->tileset.sheet   = opx_sheet_make(width, height, w, h, 0);
+        next->hasTileset = ok;
+    }
+    free(all);
+    free(one);
+    return ok;
+}
+
 // A scene from scenes/<name>.json, or a map from Tiled or LDtk, with its map and tiles. "world:Level_2"
 // is the level Level_2 in a map with many levels.
 static bool read_scene_file(OpxiumEngine* engine, OPXScene* next, const char* name) {
@@ -297,15 +349,15 @@ static bool read_scene_file(OpxiumEngine* engine, OPXScene* next, const char* na
     const char* level = NULL;
     if (colon) { *colon = '\0'; level = colon + 1; }
 
-    static const char* const kinds[] = {".json", ".tmj", ".ldtk"};
+    static const char* const kinds[] = {".json", ".tmj", ".ldtk", ".tmx"};
     char* text = NULL;
-    for (int i = 0; i < 3 && !text; i++) {
+    for (int i = 0; i < 4 && !text; i++) {
         snprintf(file, sizeof(file), "%s%s", base, kinds[i]);
         text = opx_project_read_file(&engine->project, OPX_DIR_SCENES, file, NULL);
     }
     if (!text) {
         fprintf(stderr, "[Opxium Scene] No level called \"%s\": none is registered with opx_level_register, and "
-                        "scenes/ has no %s.json, %s.tmj or %s.ldtk\n", name, base, base, base);
+                        "scenes/ has no %s.json, .tmj, .tmx or .ldtk\n", name, base);
         return false;
     }
 
@@ -317,7 +369,8 @@ static bool read_scene_file(OpxiumEngine* engine, OPXScene* next, const char* na
     if (!ok) return false;
     next->hasMap = true;
 
-    if (next->tilesetFile[0]) {
+    if (next->partCount > 0) join_tiles(engine, next);
+    else if (next->tilesetFile[0]) {
         OPXTileEffect effects[OPX_TILESET_MAX_EFFECTS];   // from the map; loading the picture clears them
         int effectCount = next->tileset.effectCount;
         memcpy(effects, next->tileset.effects, sizeof(effects));

@@ -244,7 +244,7 @@ void opx_save_remove(OPXSave* save, const char* name) {
 // ── Versions ──────────────────────────────────────────────────────────────────
 
 #define VERSION_KEY "_version"
-#define ABOUT_KEY   "_about"
+#define ABOUT_KEY OPX_SAVE_ABOUT
 
 void opx_save_set_version(OPXSave* save, int version) { opx_save_set_number(save, VERSION_KEY, version); }
 int  opx_save_version(const OPXSave* save) { return (int)opx_save_number(save, VERSION_KEY, 0); }

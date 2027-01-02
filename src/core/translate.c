@@ -124,15 +124,7 @@ const char* opx_tr(const char* key) {
 
 bool opx_tr_has(const char* key) { return key && find(key) != NULL; }
 
-const char* opx_trf_(const char* key, ...) {
-    const char* words[10] = {0};
-    int count = 0;
-    const char* pattern = opx_tr(key);
-    va_list args;   // the words, until the NULL the macro adds
-    va_start(args, key);
-    for (const char* w = va_arg(args, const char*); w && count < 10; w = va_arg(args, const char*)) words[count++] = w;
-    va_end(args);
-
+static const char* fill(const char* pattern, const char* const words[10], int count) {
     char* out = T.formatted[T.nextFormatted];
     T.nextFormatted = (T.nextFormatted + 1) % 4;
     size_t n = 0, cap = sizeof(T.formatted[0]);
@@ -148,4 +140,68 @@ const char* opx_trf_(const char* key, ...) {
     }
     out[n] = '\0';
     return out;
+}
+
+static int collect(va_list args, const char* words[10], int count) {   // until the NULL the macro adds
+    for (const char* w = va_arg(args, const char*); w; w = va_arg(args, const char*)) if (count < 10) words[count++] = w;
+    return count;
+}
+
+const char* opx_trf_(const char* key, ...) {
+    const char* words[10] = {0};
+    va_list args;
+    va_start(args, key);
+    const int count = collect(args, words, 0);
+    va_end(args);
+    return fill(opx_tr(key), words, count);
+}
+
+// ── How many ──────────────────────────────────────────────────────────────────
+
+static bool one_of(const char* language, const char* list) {   // "ru" in " ru uk be "
+    char word[8];
+    int n = 0;
+    while (language[n] && language[n] != '-' && language[n] != '_' && n < 5) n++;
+    snprintf(word, sizeof(word), " %.*s ", n, language);
+    return n > 0 && strstr(list, word) != NULL;
+}
+
+const char* opx_plural_form(const char* language, int number) {
+    const long long n = number < 0 ? -(long long)number : number;
+    const int d = (int)(n % 10), h = (int)(n % 100);
+    if (!language) language = "";
+    if (one_of(language, " ja zh ko vi th id ms lo my yo ig wo ")) return "other";
+    if (one_of(language, " ru uk be ")) return d == 1 && h != 11 ? "one" : d >= 2 && d <= 4 && (h < 12 || h > 14) ? "few" : "many";
+    if (one_of(language, " sr hr bs sh ")) return d == 1 && h != 11 ? "one" : d >= 2 && d <= 4 && (h < 12 || h > 14) ? "few" : "other";
+    if (one_of(language, " pl ")) return n == 1 ? "one" : d >= 2 && d <= 4 && (h < 12 || h > 14) ? "few" : "many";
+    if (one_of(language, " cs sk ")) return n == 1 ? "one" : n >= 2 && n <= 4 ? "few" : "other";
+    if (one_of(language, " lt ")) return h >= 11 && h <= 19 ? "other" : d == 1 ? "one" : d >= 2 ? "few" : "other";
+    if (one_of(language, " lv ")) return d == 0 || (h >= 11 && h <= 19) ? "zero" : d == 1 ? "one" : "other";
+    if (one_of(language, " sl ")) return h == 1 ? "one" : h == 2 ? "two" : h == 3 || h == 4 ? "few" : "other";
+    if (one_of(language, " ro mo ")) return n == 1 ? "one" : n == 0 || (h >= 1 && h <= 19) ? "few" : "other";
+    if (one_of(language, " ar ")) return n == 0 ? "zero" : n == 1 ? "one" : n == 2 ? "two" : h >= 3 && h <= 10 ? "few" : h >= 11 ? "many" : "other";
+    if (one_of(language, " he iw ")) return n == 1 ? "one" : n == 2 ? "two" : "other";
+    if (one_of(language, " ga ")) return n == 1 ? "one" : n == 2 ? "two" : n >= 3 && n <= 6 ? "few" : n >= 7 && n <= 10 ? "many" : "other";
+    if (one_of(language, " cy ")) return n == 0 ? "zero" : n == 1 ? "one" : n == 2 ? "two" : n == 3 ? "few" : n == 6 ? "many" : "other";
+    if (one_of(language, " is mk ")) return d == 1 && h != 11 ? "one" : "other";
+    if (strncmp(language, "pt-PT", 5) != 0 && one_of(language, " fr pt hy ff hi bn am fa zu ln ti ak mg ")) return n <= 1 ? "one" : "other";
+    return n == 1 ? "one" : "other";
+}
+
+const char* opx_trn_(const char* key, int n, ...) {
+    static const char* const FORMS[] = {"other", "many", "few", "two", "one", "zero"};
+    char name[288], number[16];
+    snprintf(name, sizeof(name), "%s.%s", key ? key : "", opx_plural_form(T.name, n));
+    const Entry* e = find(name);
+    for (size_t i = 0; !e && i < sizeof(FORMS) / sizeof(FORMS[0]); i++) {
+        snprintf(name, sizeof(name), "%s.%s", key ? key : "", FORMS[i]);
+        e = find(name);
+    }
+    snprintf(number, sizeof(number), "%d", n);
+    const char* words[10] = {number};
+    va_list args;
+    va_start(args, n);
+    const int count = collect(args, words, 1);
+    va_end(args);
+    return fill(e ? e->text : opx_tr(key), words, count);
 }

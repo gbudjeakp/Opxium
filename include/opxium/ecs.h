@@ -139,6 +139,12 @@ typedef bool (*OPXSystemFn)(OPXWorld* world, OPXEntity entity, void* userData);
 void opx_world_each(OPXWorld* world, uint64_t componentMask,
                     OPXSystemFn fn, void* userData);
 
+// The same on every core of the computer, for thousands of them. `fn` may read anything that no other
+// call changes, and change only the components of its own entity; it may not make, destroy, add or remove
+// anything, and not use the engine. Set a flag in a component and do those afterwards.
+typedef void (*OPXParallelFn)(OPXWorld* world, OPXEntity entity, void* userData);
+void opx_world_each_parallel(OPXWorld* world, uint64_t componentMask, OPXParallelFn fn, void* userData);
+
 // Build a component mask from up to 8 component IDs (pass -1 to terminate)
 uint64_t opx_mask(int id0, int id1, int id2, int id3,
                   int id4, int id5, int id6, int id7);

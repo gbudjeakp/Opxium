@@ -16,7 +16,7 @@ layout(set = 0, binding = 0) uniform sampler2D opx_texture;
 layout(push_constant) uniform OpxPush {
     vec2  opx_screen;   // size of the window
     float opx_time;     // seconds since the game started
-    float opx_unused;
+    float opx_srgb;     // 1 if the textures are sRGB, so that reading them gives linear light
     vec4  opx_params;   // whatever your C code put in sprite.params
 };
 
@@ -49,3 +49,17 @@ vec4 opx_blended(vec4 c) { return opx_blend >= 2 ? vec4(c.rgb * c.a, c.a) : c; }
 // How far it is to the next pixel of the picture. opx_pixel(uv + opx_step() * vec2(1, 0)) is the
 // pixel to the right.
 vec2 opx_step() { return 1.0 / vec2(textureSize(opx_texture, 0)); }
+
+// Bumps, for light that comes from a side. The picture is twice as wide: on the left what it looks like, on
+// the right its normals (the bluish pictures that tools such as Laigter make; green is up). Load it with
+// opx_assets_texture, give the sprite the left half as `src`, call opx_light_on for it, and write:
+//
+//     vec4 pixel = opx_pixel(uv);
+//     color = vec4(pixel.rgb * opx_bumps(uv), pixel.a) * tint;
+float opx_bumps(vec2 at) {
+    vec3 n = textureLod(opx_texture, at + vec2(opx_rect.z - opx_rect.x, 0.0), 0.0).rgb;
+    if (opx_srgb > 0.5) n = mix(n * 12.92, 1.055 * pow(n, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, n));   // the bytes as they were
+    n = normalize(n * 2.0 - 1.0);
+    vec3 light = normalize(vec3(opx_params.x, -opx_params.y, opx_params.z));
+    return mix(1.0, max(dot(n, light), 0.0) * 1.6, opx_params.w);
+}
