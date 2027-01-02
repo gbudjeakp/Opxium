@@ -30,6 +30,7 @@ layout(location = 0) out vec2 uv;
 layout(location = 1) out vec4 tint;
 layout(location = 2) flat out vec4 opx_rect;
 layout(location = 3) flat out vec4 opx_kept;
+layout(location = 4) flat out float solid;
 
 const vec2 CORNERS[6] = vec2[](vec2(0, 0), vec2(1, 0), vec2(1, 1), vec2(0, 0), vec2(1, 1), vec2(0, 1));
 
@@ -61,6 +62,7 @@ void main() {
     vec4 rect = vec4(topLeft / image, (topLeft + cell) / image);
     uv = mix(rect.xy, rect.zw, corner);
     tint = vec4(vec3(inMotion.z), 1.0);
+    solid = 0.0;
     opx_rect = rect;
     opx_kept = rect;
 }

@@ -85,14 +85,18 @@ void hud_draw(OpxiumEngine* engine, const OPXUIInput* input, float dt, void* use
         "Machines: hinges, motors, springs, ropes and glue", "Particles: rain, fire, smoke and sparks",
         "Interface: pictures, round corners, scrolling and letters",
         "Toolkit: tile tools, autotiling, movers, a bounce pad and camera shake",
-        "Widgets: ready-made controls", "Story: a story file, stats, checks and menu screens"};
+        "Widgets: ready-made controls", "Story: a story file, stats, checks and menu screens",
+        "Fight: senses, turns to attack, a flow field, trails and lightning",
+        "Night: isometric, lamps and shadows, a shockwave"};
     static const char* const HINTS[PAGE_COUNT] = {
         "Move, jump, climb with up and down", "Hold the mouse to walk.  R: next world",
         "Walk into the ladder to climb, off the top to go down", "Click to throw a ball.  R: build it up again",
         "Left and right drive the car.  Click to throw a ball.  R: build it up again",
         "Click for sparks", "Scroll the list, click a row",
         "Run, jump on the pad.  Click to throw.  R: a new level from a new seed",
-        "Try everything; Reset opens a dialog", "Click a choice, try on gear, open the menu"};
+        "Try everything; Reset opens a dialog", "Click a choice, try on gear, open the menu",
+        "Move; click to swing; jump to dash, which they hear",
+        "Move; click a tile; jump for a shockwave; F3 for the debug view and its sliders"};
     static char hint[192];
     snprintf(hint, sizeof(hint), "%s.  Tab: next page  F1: menu  F11: fullscreen", HINTS[f->page]);
 
@@ -136,6 +140,16 @@ void hud_draw(OpxiumEngine* engine, const OPXUIInput* input, float dt, void* use
             snprintf(info, sizeof(info), "Passage \"%s\", %d choices. Menu screens open: %d",
                      f->story.story ? opx_story_passage(f->story.story) : "-",
                      f->story.story ? opx_story_choice_count(f->story.story) : 0, f->story.menu.depth);
+            break;
+        case PAGE_NIGHT: {
+            const OPXTile* t = opx_tilemap_at(&f->night.map, f->night.picked.x, f->night.picked.y);
+            if (t) snprintf(info, sizeof(info), "Tile %d, %d, height %d", f->night.picked.x, f->night.picked.y, t->height);
+            else snprintf(info, sizeof(info), "No tile under the mouse");
+        } break;
+        case PAGE_FIGHT:
+            snprintf(info, sizeof(info), "Health %.0f. Felled: %d. Attacking now: %d of at most %d%s", opx_stat(&f->fight.stats, "health"),
+                     f->fight.felled, f->fight.turns.count, f->fight.turns.most,
+                     opx_effect_left(&f->fight.stats, "bitten") > 0 ? ". Bitten: slower for a while" : "");
             break;
         default:
             snprintf(info, sizeof(info), "Hero: %s", h->climbing ? "climbing" : h->onSlope ? "on a slope" : h->platform ? "riding a platform"

@@ -23,8 +23,8 @@
 //
 // Text is copied, so a buffer that is gone by the end of the function is fine, and the text
 // functions take printf formats. Everything works with the mouse. In a dialog the arrow keys with
-// Enter, and a gamepad's d-pad with A, work too: they move a highlight from one control to the
-// next. For a title screen without a dialog, turn that on with opx_ui_keys(true); it is off
+// Enter, and a gamepad's d-pad with A, work too: they move a highlight to the nearest control that
+// way, in any layout. For a title screen without a dialog, turn that on with opx_ui_keys(true); it is off
 // otherwise so that the keys that move your hero do not press buttons in the HUD.
 //
 // Two controls in one block with the same words need telling apart: put ## and anything after the
@@ -87,8 +87,14 @@ typedef enum {
 // A panel in the middle of the screen with a title, over the game, which is dimmed. While it is
 // open nothing behind it can be clicked.
 #define OPX_UI_DIALOG(title)   OPX_UI__BLOCK(opx_ui_dialog_begin(title))
-// A list that scrolls when there is more in it than `height` pixels
+// A list that scrolls when there is more in it than `height` pixels. It follows what the keys choose.
 #define OPX_UI_SCROLL(height)  OPX_UI__BLOCK(opx_ui_scroll_begin(height))
+
+// Scrolls the list so that the control made just before can be seen: the page a book was opened at, a line
+// that was added at the end. Call it once, when that changes, or the player cannot scroll away.
+void opx_ui_scroll_here(void);
+// The same for any scrolling Clay element and one inside it: opx_ui_scroll_to(CLAY_ID("List"), CLAY_IDI("Row", 7))
+void opx_ui_scroll_to(Clay_ElementId list, Clay_ElementId item);
 
 // The same as functions; each begin needs an opx_ui_end
 void opx_ui_screen_begin(OPXUIAnchor anchor);

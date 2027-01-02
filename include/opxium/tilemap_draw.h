@@ -29,6 +29,10 @@ typedef struct {
     uint8_t heightShade; // how much darker each level below the highest ground gets (default 14), so
                          // higher ground reads as nearer; 0 turns it off
     int     layer;      // sprite layer, OPX_LAYER_GROUND by default
+    int     raisedLayer; // sprite layer of tiles higher than level 0; -1 (the default): the same. With
+                         // OPX_LAYER_OBJECTS walls hide who is behind them and floors stay under everyone
+    const Vec3* seen;    // places of people who should stay in sight: in an ISO map, raised tiles in
+    int     seenCount;   // front of them are see-through
     bool    topsOnly;   // no cliff faces: for a layer of flowers or rugs that lies on another map
 } OPXTileDrawOptions;
 
@@ -39,7 +43,8 @@ OPXTileDrawOptions opx_tile_draw_options(void);
 //   TOPDOWN_25D  raised tiles are lifted up the screen and the cliff face below them is drawn
 //                with darker copies of the tile, so height reads as depth.
 //   ISO          tiles are drawn as diamonds. Tile art must be isoTileW pixels wide with the
-//                diamond at the bottom of the image (the part above it is the block's side).
+//                diamond at the bottom of the image (what is above it stands on the tile). The sides
+//                of raised tiles are made of darker copies, the right side darker than the left.
 // Tiles use the same depth values as opx_camera_depth(), so with options.layer set to
 // OPX_LAYER_OBJECTS they sort together with your characters (a tall tile can then hide someone
 // standing behind it). By default tiles are drawn first, under everything.

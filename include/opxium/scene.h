@@ -11,17 +11,21 @@
 // level.h, the easiest), or as a file, scenes/<name>.json:
 //
 //   {
-//     "mode": "topdown25d",                         // or "sideview2d"
+//     "mode": "topdown25d",                         // or "sideview2d" or "isometric"
 //     "tilemap": "tilemaps/island.json",            // under assets/
 //     "tileset": { "texture": "tilesets/town.png", "tileW": 16, "tileH": 16, "spacing": 1 },
 //     "camera":  { "zoom": 4, "heightScale": 8 },   // optional
 //     "music": "music/island.ogg",                  // optional, under audio/
 //     "background": [135, 206, 235],                // optional sky colour, RGB 0-255
+//     "ambient": [90, 90, 140],                     // optional light, see opx_ambient; left out: daylight
 //     "entities": [
 //       { "type": "coin",   "tile": [5, 7], "props": { "value": 10 } },
 //       { "type": "player", "tile": [2, 2], "z": 1 }
 //     ]
 //   }
+//
+// Tiles of an isometric scene are pictures of diamonds, "tileW" wide. The diamond is at the bottom of
+// the picture and half as high as wide, unless "diamondH" in the tileset says another height.
 //
 // Tile positions are in tiles; an entity is placed at the centre of its tile.
 //
@@ -35,6 +39,7 @@
 typedef enum {
     OPX_SCENE_TOPDOWN_25D,  // top-down with tile heights; characters walk, jump and fall off ledges
     OPX_SCENE_SIDEVIEW_2D,  // side view; characters run and jump under gravity
+    OPX_SCENE_ISOMETRIC,    // the same world as TOPDOWN_25D, seen from a corner: diamonds and blocks
 } OPXSceneMode;
 
 typedef struct {
@@ -61,6 +66,9 @@ typedef struct OPXScene {
     uint8_t      background[3];
     float        zoom;
     float        heightScale;
+    float        diamondH;     // ISOMETRIC: height of a tile's diamond in pixels; 0 = half its width
+    bool         hasAmbient;
+    uint8_t      ambient[3];
 
     OPXSceneEntity* entities;
     int             entityCount;
@@ -137,6 +145,10 @@ void opx_scene_change(OpxiumEngine* engine, const char* name);
 // Draws the scene's tilemap with the engine camera. The engine already does this every frame
 // before your draw callback, so you only call it yourself for custom ordering.
 void opx_scene_draw(OpxiumEngine* engine);
+
+// Keeps someone in sight in an isometric scene: raised tiles in front of them become see-through this
+// frame. Call it every frame from your update function, for the hero and who else matters (at most 16).
+void opx_scene_keep_in_sight(OpxiumEngine* engine, Vec3 who);
 
 // Starts the current scene again from the beginning
 void opx_scene_restart(OpxiumEngine* engine);

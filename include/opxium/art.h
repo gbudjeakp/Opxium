@@ -44,6 +44,24 @@ typedef struct {
 // How to cut a PNG that does not say it itself. All zero: work it out from the file.
 typedef struct { int cellW, cellH, spacing; } OPXArtCut;
 
+// Something that happens on a frame: "hit" when the blow lands, "step" when a foot comes down.
+// In Aseprite, write the word in the user data of a cel, or of a tag as "hit:4 step:2,6" (frames
+// counted from 1 inside the tag; a word without a number is its first frame).
+typedef struct {
+    char name[OPX_ART_NAME_MAX];
+    int  frame;
+    bool fromCode;   // added with opx_art_add_event, so it outlives a reload of the file
+} OPXArtEvent;
+
+// A rectangle that belongs to frames, in pixels from the frame's top left: where a blow reaches, or
+// where someone can be hurt. Aseprite's slices become these, one for each place a slice has.
+typedef struct {
+    char    name[OPX_ART_NAME_MAX];
+    int     first, count;   // the frames it is there
+    OPXRect rect;
+    bool    fromCode;       // added with opx_art_add_box
+} OPXArtBox;
+
 typedef struct OPXArt {
     char        name[192];      // the file it came from, for messages
     int         frameW, frameH;
@@ -51,6 +69,10 @@ typedef struct OPXArt {
     float*      durations;      // seconds, one per frame
     OPXArtClip* clips;
     int         clipCount;
+    OPXArtEvent* events;
+    int          eventCount;
+    OPXArtBox*   boxes;
+    int          boxCount;
 
     // Every frame is in one picture, cut by `sheet`. When much of it would be empty or the same,
     // only the parts of the frames with something in them are kept, each once, and `trimmed` says
@@ -122,6 +144,11 @@ bool opx_art_from_pixels(OPXArt* art, const char* name, const OPXPixelArt* sourc
 // the file has. Adding a name again replaces it.
 bool opx_art_clip(OPXArt* art, const char* name, int first, int count, float fps);
 
+// An event or a box for art whose file has none. `frame` and `first` are frame numbers of the art,
+// from 0, as `make art` prints them. They are added to what the file has.
+bool opx_art_add_event(OPXArt* art, const char* name, int frame);
+bool opx_art_add_box(OPXArt* art, const char* name, int first, int count, OPXRect rect);
+
 // NULL if there is no clip with this name. Upper and lower case are the same.
 const OPXArtClip* opx_art_find_clip(const OPXArt* art, const char* name);
 
@@ -129,6 +156,9 @@ const OPXArtClip* opx_art_find_clip(const OPXArt* art, const char* name);
 void opx_art_print(const OPXArt* art);
 
 // ── Playing ───────────────────────────────────────────────────────────────────
+
+#define OPX_ART_STRETCHES 4
+#define OPX_ART_EVENTS_KEPT 16
 
 // One thing playing an animation. Many players can share the same art.
 typedef struct {
@@ -142,6 +172,11 @@ typedef struct {
     float   time;                     // seconds this frame has been shown
     bool    finished;                 // a clip that plays once has reached its end
     int     generation;
+    bool    started;                  // the first frame's events have been given
+    int     passed[OPX_ART_EVENTS_KEPT];   // events of the last update, as indexes in art->events
+    int     passedCount;
+    struct { int first, count; float seconds; } stretch[OPX_ART_STRETCHES];   // see opx_art_stretch
+    int     stretchCount;
 } OPXArtPlayer;
 
 // Plays a clip by name, or every frame if `clip` is NULL. Does nothing if it is already playing,
@@ -156,12 +191,88 @@ void opx_art_restart(OPXArtPlayer* player);
 
 void opx_art_update(OPXArtPlayer* player, float dt);
 
+// Frames `first` to `first + count - 1` of the clip (from 0) take `seconds` together, each keeping
+// its share: a wind-up that lasts as long as the attack says, whoever drew it. Call it after
+// opx_art_play; it lasts until another clip plays. Up to OPX_ART_STRETCHES parts of a clip.
+void opx_art_stretch(OPXArtPlayer* player, int first, int count, float seconds);
+
+// The events the last update passed, in order (at most `most`; gives how many there were). Each is
+// given once for every time its frame comes up, also when a slow computer skipped over the frame.
+//     if (opx_art_event(&p, "hit")) strike();
+int  opx_art_events(const OPXArtPlayer* player, const char** names, int most);
+bool opx_art_event(const OPXArtPlayer* player, const char* name);
+// Whether the clip has reached this event since it began (this time round): "may be cut short
+// from here on"
+bool opx_art_passed(const OPXArtPlayer* player, const char* name);
+
+// The boxes with this name (NULL for all) on the frame shown now, turned round with flipX. They are
+// measured from the feet, the middle of the frame's bottom edge, in pixels of the picture:
+//     opx_rect_move(box, feet) is where it is in a world where a pixel is a unit.
+// Gives how many there are; writes at most `most`.
+int  opx_art_boxes(const OPXArtPlayer* player, const char* name, bool flipX, OPXRect* out, int most);
+
 // Which frame to show now
 int  opx_art_frame(const OPXArtPlayer* player);
 
 // A sprite of the frame to show now, centred on a point of the screen. Change what you need and
 // give it to opx_sprite_draw. For something standing in the world, opx_art_draw (assets.h) is easier.
 OPXSpriteDraw opx_art_sprite(const OPXArtPlayer* player, float x, float y, float scale);
+
+// ── States ────────────────────────────────────────────────────────────────────
+// Which animation may follow which, written down once in a table. The game asks for a state; the
+// table says whether it may.
+//
+//     static const OPXArtState STATES[] = {
+//         {"idle"}, {"walk"}, {"run"},
+//         {"attack", .once = true, .next = "idle"},
+//         {"dash",   .once = true, .next = "idle"},
+//     };
+//     static const OPXArtChange CHANGES[] = {
+//         {"idle", "walk"}, {"walk", "idle"},
+//         {"walk", "run", .inStep = true},            // goes on with the same foot
+//         {"idle", "attack"}, {"walk", "attack"},
+//         {"attack", "dash", .after = "cancel"},      // only once the art's "cancel" event has passed
+//         {NULL, "hurt"},                             // from anything
+//     };
+//     OPXArtMachine m = opx_art_machine(STATES, 5, CHANGES, 7);   // starts in the first state
+//
+//     if (opx_action_pressed(input, "dash")) opx_art_ask(&m, &player, "dash");
+//     opx_art_machine_update(&m, &player, dt);        // instead of opx_art_update
+//
+// Give &outfit.player for a character in layers.
+
+typedef struct {
+    const char* name;
+    const char* clip;     // NULL: the clip with the state's name
+    bool        once;     // stop at the end, then go to `next` if there is one
+    const char* next;
+} OPXArtState;
+
+typedef struct {
+    const char* from;     // NULL: any state but `to` itself
+    const char* to;
+    const char* after;    // only once this event of the clip has passed; "end": once it is finished
+    bool        inStep;   // go on as far into the clip as the last one was, instead of from its start
+} OPXArtChange;
+
+typedef struct {
+    const OPXArtState*  states;
+    int                 stateCount;
+    const OPXArtChange* changes;
+    int                 changeCount;
+    int                 current;
+    bool                playing;
+} OPXArtMachine;
+
+// The tables are not copied; they have to stay where they are
+OPXArtMachine opx_art_machine(const OPXArtState* states, int stateCount, const OPXArtChange* changes, int changeCount);
+// True if it is in that state now: it was already, or the table allows the change. A state only
+// starts again from itself if the table has that change.
+bool        opx_art_ask(OPXArtMachine* machine, OPXArtPlayer* player, const char* state);
+bool        opx_art_may(const OPXArtMachine* machine, const OPXArtPlayer* player, const char* state);   // only asks
+void        opx_art_force(OPXArtMachine* machine, OPXArtPlayer* player, const char* state);   // whatever the table says
+void        opx_art_machine_update(OPXArtMachine* machine, OPXArtPlayer* player, float dt);
+const char* opx_art_state(const OPXArtMachine* machine);
 
 // ── A character in layers ─────────────────────────────────────────────────────
 // A body, armour, hair and a sword as pictures of their own, drawn over each other in step. Ten

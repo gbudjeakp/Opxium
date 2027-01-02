@@ -1,6 +1,7 @@
 #include "platform.h"
 #include "opxium/engine.h"
 #include "opxium/shortcuts.h"
+#include "opxium/popup.h"
 #include "opxium/widgets.h"
 #include "opxium/instance.h"
 #include "opxium/surface.h"
@@ -13,6 +14,7 @@
 #include "opxium/input.h"
 #include "opxium/run.h"
 #include "../renderer/screenshot.h"
+#include "../renderer/save_picture.h"
 #include <stdlib.h>
 #include <math.h>
 #include <stdio.h>
@@ -90,24 +92,9 @@ static void record_command_buffer(OpxiumEngine* engine, VkCommandBuffer cmd, uin
     beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
     vkBeginCommandBuffer(cmd, &beginInfo);
 
-    VkClearValue clearColor = {{{engine->clearColor[0], engine->clearColor[1], engine->clearColor[2],
-                                 engine->clearColor[3]}}};
-
-    VkRenderPassBeginInfo rpInfo = {0};
-    rpInfo.sType             = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
-    rpInfo.renderPass        = engine->renderer.renderPass;
-    rpInfo.framebuffer       = engine->renderer.framebuffers[imageIndex];
-    rpInfo.renderArea.offset = (VkOffset2D){0, 0};
-    rpInfo.renderArea.extent = engine->swapchain.extent;
-    rpInfo.clearValueCount   = 1;
-    rpInfo.pClearValues      = &clearColor;
-
-    if (engine->uiReady) opx_uirender_upload(&engine->uiRenderer, cmd);   // not allowed inside the pass
-    vkCmdBeginRenderPass(cmd, &rpInfo, VK_SUBPASS_CONTENTS_INLINE);
-    if (engine->spritesReady) opx_sprites_record(&engine->sprites, cmd, engine->swapchain.extent);
-    if (engine->uiReady) opx_uirender_record(&engine->uiRenderer, cmd, engine->swapchain.extent);
-    vkCmdEndRenderPass(cmd);
-    if (capturing_this_frame()) opx_screenshot_record(&screenshot, cmd, engine->swapchain.images[imageIndex]);
+    if (engine->uiReady) opx_uirender_upload(&engine->uiRenderer, cmd);   // not allowed inside a pass
+    opx_screen_record(engine, cmd, imageIndex);
+    if (capturing_this_frame()) opx_screenshot_record(&screenshot, cmd, engine->swapchain.images[imageIndex], VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
     vkEndCommandBuffer(cmd);
 }
 
@@ -121,6 +108,7 @@ static bool window_is_minimized(OpxiumEngine* engine) {
 static void resize_swapchain(OpxiumEngine* engine) {
     engine->window.framebufferResized = false;
     vkDeviceWaitIdle(engine->device);
+    opx_screen_resized(engine);
     VkFormat format = engine->swapchain.imageFormat;
     if (opxium_swapchain_create(engine->physicalDevice, engine->device, engine->surface, &engine->window,
                                 &engine->swapchain) != OPXIUM_SUCCESS ||
@@ -150,6 +138,7 @@ static void update_sprites(OpxiumEngine* engine, uint32_t frame) {
     opx_scene_draw(engine);
     if (engine->drawFn)
         engine->drawFn(engine, engine->deltaTime, engine->drawUserData);
+    opx_debug_draw(engine);
 }
 
 // Arrow keys, Enter and Escape, and the first gamepad's d-pad, A and B, for moving between UI
@@ -204,7 +193,10 @@ static void update_ui(OpxiumEngine* engine, uint32_t frame) {
                        (float)engine->swapchain.extent.width / (float)winW);
     // The UI keeps moving while the game is paused
     opx_clay_ui_begin(&engine->clayUi, &input, (float)winW, (float)winH, engine->realDeltaTime);
+    opx_popups_draw(engine);   // handed in before the UI is, so they lie under it
+    opx_debug_words(engine);
     if (engine->uiFn) engine->uiFn(engine, &input, engine->realDeltaTime, engine->uiUserData);
+    opx_debug_ui(engine);
     if (engine->fade > 0.0f) {
         uint32_t c = engine->fadeColor;
         opx_ui_cover((Clay_Color){(float)((c >> 16) & 0xFF), (float)((c >> 8) & 0xFF), (float)(c & 0xFF), 255.0f * engine->fade});
@@ -241,6 +233,7 @@ static void draw_one_frame(OpxiumEngine* engine) {
     if (screenshot_overdue(engine, "frames to be drawn")) return;
     double t = glfwGetTime();
     if (engine->spritesReady) update_sprites(engine, frame);
+    opx_screen_prepare(engine, frame);
     engine->stats.draw = ms_since(t);
     t = glfwGetTime();
     if (engine->uiReady) update_ui(engine, frame);
@@ -297,6 +290,8 @@ static void draw_one_frame(OpxiumEngine* engine) {
         return;
     }
 
+    opx_save_picture_finish(engine);
+
     VkSwapchainKHR swapchains[] = {engine->swapchain.handle};
     VkPresentInfoKHR presentInfo = {0};
     presentInfo.sType              = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
@@ -332,6 +327,8 @@ static void draw_frame(OpxiumEngine* engine) {
     if (engine->isDrawing) return;   // a game changing to fullscreen from its draw or UI callback
     engine->isDrawing = true;
     draw_one_frame(engine);
+    opx_screen_clear(engine);
+    engine->inSightCount = 0;
     engine->isDrawing = false;
 }
 
@@ -355,6 +352,7 @@ OpxiumConfig opxium_default_config(void) {
     config.fixedTimestep = 1.0f / 60.0f;
     config.fullscreen = false;
     config.hotReload = true;
+    config.debugView = true;
     config.vsync = true;
     config.maxFps = 0;
     config.backgroundFps = 15;
@@ -498,9 +496,13 @@ OpxiumResult opxium_engine_init(OpxiumEngine* engine, const OpxiumConfig* reques
     engine->clearColor[0] = 0.08f; engine->clearColor[1] = 0.08f; engine->clearColor[2] = 0.12f; engine->clearColor[3] = 1.0f;
 
     // Sprites are non-fatal too: without them the window still shows the UI
+    opx_screen_init(engine);
     engine->camera = opx_camera_default();
     engine->cameraShake = opx_shake_make(12.0f);
     engine->timeScale = 1.0f;
+    engine->debug.speed = 1.0f;
+    const char* debug = getenv("OPXIUM_DEBUG");   // 1: open from the start, for pictures
+    if (debug && strcmp(debug, "1") == 0) engine->debug.open = true;
     engine->music = OPX_INVALID_SOUND;
     {
         char spriteVert[OPX_PATH_MAX], spriteFrag[OPX_PATH_MAX];
@@ -608,6 +610,7 @@ void opxium_engine_run(OpxiumEngine* engine) {
             opx_assets_reload_changed(engine);
             engine->nextReloadCheck = glfwGetTime() + OPX_RELOAD_CHECK_TIME;
         }
+        opx_loader_update(engine);
         opx_scene_apply_pending(engine);
         opx_input_update(&engine->input);
 
@@ -618,8 +621,10 @@ void opxium_engine_run(OpxiumEngine* engine) {
         engine->realDeltaTime = real;
         float scale = engine->paused || engine->hitStop > 0.0f ? 0.0f : fmaxf(engine->timeScale, 0.0f);
         engine->hitStop = fmaxf(engine->hitStop - real, 0.0f);
-        engine->deltaTime = real * scale;
+        opx_debug_update(engine);
+        engine->deltaTime = opx_debug_time(engine, real * scale);
         engine->gameTime += engine->deltaTime;
+        opx_popups_update(engine, engine->deltaTime);
         opx_fade_update(engine, real);
         opx_audio_update(engine->audio, real);
 
@@ -734,6 +739,7 @@ void opxium_engine_shutdown(OpxiumEngine* engine) {
         opx_scene_free(&engine->scene, &engine->ecs);
         engine->sceneLoaded = false;
     }
+    opx_screen_destroy(engine);
     if (engine->spritesReady) {
         opx_sprites_destroy(&engine->sprites);
         engine->spritesReady = false;
@@ -743,6 +749,7 @@ void opxium_engine_shutdown(OpxiumEngine* engine) {
     opx_audio_destroy(engine->audio);
     opx_world_destroy(&engine->ecs);
     opx_events_free(&engine->events);
+    opx_debug_free(engine);
     opx_physics_destroy(&engine->physics);
 
     // Destroy in reverse order of creation

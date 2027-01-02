@@ -40,6 +40,7 @@ typedef struct {
 } Cel;
 
 typedef struct { int firstCel, celCount; float seconds; } Frame;
+typedef struct { int from, to; } Tag;
 
 typedef struct {
     int      w, h, bytesPerPixel, transparentIndex;
@@ -48,6 +49,7 @@ typedef struct {
     Layer*   layers;  int layerCount, layerCap;
     Cel*     cels;    int celCount, celCap;
     Frame*   frames;  int frameCount;
+    Tag*     tags;    int tagCount, tagsNoted;   // noted: whose user data has been read
     bool     sawTilemap, sawBlend;
     bool     groupVisible[64];   // is the group at this depth, and everything above it, shown?
 } Sprite;
@@ -173,9 +175,13 @@ static bool read_cel(Sprite* s, Reader* r, int frame) {
     return true;
 }
 
-static bool read_tags(OPXRawArt* raw, Reader* r) {
+static bool read_tags(OPXRawArt* raw, Sprite* s, Reader* r) {
     unsigned count = read_word(r);
     take(r, 8);
+    free(s->tags);
+    s->tags = calloc(count ? count : 1, sizeof(Tag));
+    s->tagCount = s->tagsNoted = 0;
+    if (!s->tags) return false;
     for (unsigned i = 0; i < count; i++) {
         int from = (int)read_word(r), to = (int)read_word(r);
         unsigned direction = read_byte(r), repeat = read_word(r);
@@ -183,12 +189,66 @@ static bool read_tags(OPXRawArt* raw, Reader* r) {
         unsigned length = read_word(r);
         const unsigned char* name = take(r, length);
         if (r->bad) return false;
+        s->tags[s->tagCount++] = (Tag){from, to};
         if (!opx_raw_add_clip(raw, (const char*)name, length, from, to - from + 1,
                               direction == 1 ? OPX_ART_REVERSE : direction >= 2 ? OPX_ART_PINGPONG : OPX_ART_FORWARD,
                               repeat == 1))
             return false;
     }
     return true;
+}
+
+// Words an artist wrote on a cel or a tag are events: "hit" is on the first frame, "step:2,6" on
+// the second and the sixth, counted from 1
+static bool read_events(OPXRawArt* raw, Reader* r, int from, int to) {
+    if (!(read_dword(r) & 1)) return true;   // no text
+    unsigned length = read_word(r);
+    const char* at = (const char*)take(r, length);
+    if (!at) return false;
+    const char* end = at + length;
+    while (at < end) {
+        if (*at == '\0' || *at == ' ' || *at == '\t' || *at == '\r' || *at == '\n' || *at == ';' || *at == ',') { at++; continue; }
+        const char* name = at;
+        while (at < end && !strchr(" \t\r\n;,:", *at)) at++;
+        const size_t nameLength = (size_t)(at - name);
+        if (at == end || *at != ':') {
+            if (nameLength && !opx_raw_add_event(raw, name, nameLength, from)) return false;
+            continue;
+        }
+        do {   // a list of numbers
+            at++;
+            int number = 0;
+            while (at < end && *at >= '0' && *at <= '9') { if (number < 100000) number = number * 10 + (*at - '0'); at++; }
+            if (nameLength && number >= 1 && number <= to - from + 1 &&
+                !opx_raw_add_event(raw, name, nameLength, from + number - 1)) return false;
+        } while (at < end && *at == ',');
+        while (at < end && !strchr(" \t\r\n;", *at)) at++;   // anything else in this word
+    }
+    return true;
+}
+
+// A slice has a place from each of its keys to the next; those are boxes
+static bool read_slice(OPXRawArt* raw, const Sprite* s, Reader* r) {
+    uint32_t keys = read_dword(r), flags = read_dword(r);
+    read_dword(r);
+    unsigned length = read_word(r);
+    const char* name = (const char*)take(r, length);
+    OPXRect last = {0};
+    int from = -1;
+    for (uint32_t k = 0; k < keys && !r->bad; k++) {
+        uint32_t frame = read_dword(r);
+        int32_t x = (int32_t)read_dword(r), y = (int32_t)read_dword(r);
+        uint32_t w = read_dword(r), h = read_dword(r);
+        if (flags & 1) take(r, 16);
+        if (flags & 2) take(r, 8);
+        if (r->bad || frame >= (uint32_t)s->frameCount) break;
+        if (from >= 0 && (int)frame > from && last.w > 0 && last.h > 0 &&
+            !opx_raw_add_box(raw, name, length, from, (int)frame - from, last)) return false;
+        from = (int)frame;
+        last = (OPXRect){(float)x, (float)y, (float)w, (float)h};
+    }
+    if (r->bad) return false;
+    return from < 0 || last.w <= 0 || last.h <= 0 || opx_raw_add_box(raw, name, length, from, s->frameCount - from, last);
 }
 
 // Puts a cel over what is already there, the usual "source over destination" way
@@ -276,6 +336,7 @@ static bool read_sprite(OPXRawArt* raw, Sprite* s, Reader* r) {
         s->frames[f].firstCel = s->celCount;
         s->frames[f].seconds  = ms ? (float)ms / 1000.0f : speed;
 
+        unsigned noted = 0;   // what the next user data chunk is about
         for (uint32_t c = 0; c < chunks; c++) {
             uint32_t chunkBytes = read_dword(&fr);
             if (chunkBytes < 6) return false;
@@ -283,15 +344,26 @@ static bool read_sprite(OPXRawArt* raw, Sprite* s, Reader* r) {
             if (!data) return false;
             Reader cr = {data, data + chunkBytes - 4, false};
             bool ok = true;
-            switch (read_word(&cr)) {
+            const unsigned kind = read_word(&cr);
+            switch (kind) {
                 case 0x0004: read_old_palette(s, &cr, 1); break;
                 case 0x0011: read_old_palette(s, &cr, 4); break;
                 case 0x2004: ok = read_layer(s, &cr, (flags & 1) != 0); break;
                 case 0x2005: ok = read_cel(s, &cr, f); break;
-                case 0x2018: ok = read_tags(raw, &cr); break;
+                case 0x2018: ok = read_tags(raw, s, &cr); break;
                 case 0x2019: read_palette(s, &cr); break;
-                default: break;   // slices, user data, colour profiles: nothing a game needs
+                case 0x2020:
+                    if (noted == 0x2005) ok = read_events(raw, &cr, f, f);
+                    else if (noted == 0x2018 && s->tagsNoted < s->tagCount) {   // one for each tag, in order
+                        const Tag t = s->tags[s->tagsNoted++];
+                        ok = read_events(raw, &cr, t.from, t.to);
+                    }
+                    break;
+                case 0x2022: ok = read_slice(raw, s, &cr); break;
+                default: break;   // colour profiles and such: nothing a game needs
             }
+            if (kind != 0x2020) noted = kind;
+            else if (noted != 0x2018) noted = 0;
             if (!ok) return false;
         }
     }
@@ -313,5 +385,6 @@ bool opx_aseprite_read(OPXRawArt* raw, const unsigned char* data, size_t size) {
     free(s.cels);
     free(s.layers);
     free(s.frames);
+    free(s.tags);
     return ok;
 }

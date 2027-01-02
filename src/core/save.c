@@ -1,11 +1,13 @@
 #include "opxium/save.h"
 #include "save_file.h"
 #include "platform.h"
+#include <dirent.h>
 #include <errno.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 // ── Files ─────────────────────────────────────────────────────────────────────
 
@@ -22,6 +24,10 @@ static bool save_path(const OPXProject* project, const char* name, const char* s
     if (!save_dir(project, dir, sizeof(dir))) return false;
     int n = snprintf(out, capacity, "%s/%s%s", dir, name, suffix);
     return n > 0 && (size_t)n < capacity;
+}
+
+bool opx_save_file_path(const OPXProject* project, const char* name, const char* suffix, char* out, size_t capacity) {
+    return save_path(project, name, suffix, out, capacity);
 }
 
 static cJSON* read_json(const char* path) {
@@ -55,20 +61,27 @@ cJSON* opx_save_file_read(const OPXProject* project, const char* name) {
     return json;
 }
 
-bool opx_save_file_write(const OPXProject* project, const char* name, const cJSON* json) {
-    char dir[OPX_PATH_MAX], path[OPX_PATH_MAX], backup[OPX_PATH_MAX], fresh[OPX_PATH_MAX];
-    if (!save_dir(project, dir, sizeof(dir)) || !save_path(project, name, ".json", path, sizeof(path)) ||
-        !save_path(project, name, ".bak", backup, sizeof(backup)) ||
-        !save_path(project, name, ".tmp", fresh, sizeof(fresh))) {
-        fprintf(stderr, "[Opxium Save] The path to the saves folder is too long\n");
-        return false;
-    }
+bool opx_save_file_make_dir(const OPXProject* project) {
+    char dir[OPX_PATH_MAX];
+    if (!save_dir(project, dir, sizeof(dir))) return false;
     if (project->saves[0])   // ~/.local/share may not be there yet
         for (char* p = dir + 1; (p = strchr(p, '/')); p++) { *p = '\0'; opx_platform_make_dir(dir); *p = '/'; }
     if (!opx_platform_make_dir(dir)) {
         fprintf(stderr, "[Opxium Save] Could not create %s: %s\n", dir, strerror(errno));
         return false;
     }
+    return true;
+}
+
+bool opx_save_file_write(const OPXProject* project, const char* name, const cJSON* json) {
+    char path[OPX_PATH_MAX], backup[OPX_PATH_MAX], fresh[OPX_PATH_MAX];
+    if (!save_path(project, name, ".json", path, sizeof(path)) ||
+        !save_path(project, name, ".bak", backup, sizeof(backup)) ||
+        !save_path(project, name, ".tmp", fresh, sizeof(fresh))) {
+        fprintf(stderr, "[Opxium Save] The path to the saves folder is too long\n");
+        return false;
+    }
+    if (!opx_save_file_make_dir(project)) return false;
 
     char* text = cJSON_Print(json);
     if (!text) return false;
@@ -107,6 +120,7 @@ bool opx_save_file_delete(const OPXProject* project, const char* name) {
     char path[OPX_PATH_MAX];
     if (save_path(project, name, ".json", path, sizeof(path))) remove(path);
     if (save_path(project, name, ".bak", path, sizeof(path))) remove(path);
+    if (save_path(project, name, ".png", path, sizeof(path))) remove(path);
     return !opx_save_file_exists(project, name);
 }
 
@@ -115,7 +129,7 @@ bool opx_save_file_delete(const OPXProject* project, const char* name) {
 
 static cJSON* as_json(const OPXSave* save) { return (cJSON*)(uintptr_t)save; }
 
-static bool slot_ok(const char* slot) {
+bool opx_save_slot_ok(const char* slot) {
     bool ok = slot && *slot && slot[0] != '-' && slot[0] != '_' && strlen(slot) <= 64;
     for (const char* c = slot; ok && *c; c++)
         ok = (*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9') || *c == '-' || *c == '_';
@@ -186,18 +200,124 @@ int opx_save_numbers(const OPXSave* save, const char* name, double* out, int cap
     return i;
 }
 
+// ── Groups ────────────────────────────────────────────────────────────────────
+
+OPXSave* opx_save_group(OPXSave* save, const char* name) {
+    cJSON* there = (cJSON*)get_item(save, name);
+    if (cJSON_IsObject(there)) return (OPXSave*)there;
+    cJSON* fresh = cJSON_CreateObject();
+    return set_item(save, name, fresh) ? (OPXSave*)fresh : NULL;
+}
+
+const OPXSave* opx_save_get_group(const OPXSave* save, const char* name) {
+    const cJSON* item = get_item(save, name);
+    return cJSON_IsObject(item) ? (const OPXSave*)item : NULL;
+}
+
+OPXSave* opx_save_add(OPXSave* save, const char* name) {
+    cJSON* list = (cJSON*)get_item(save, name);
+    if (!cJSON_IsArray(list)) {
+        list = cJSON_CreateArray();
+        if (!set_item(save, name, list)) return NULL;
+    }
+    cJSON* fresh = cJSON_CreateObject();
+    if (fresh && cJSON_AddItemToArray(list, fresh)) return (OPXSave*)fresh;
+    cJSON_Delete(fresh);
+    return NULL;
+}
+
+int opx_save_count(const OPXSave* save, const char* list) {
+    const cJSON* item = get_item(save, list);
+    return cJSON_IsArray(item) ? cJSON_GetArraySize(item) : 0;
+}
+
+const OPXSave* opx_save_at(const OPXSave* save, const char* list, int index) {
+    const cJSON* item = get_item(save, list);
+    const cJSON* at = cJSON_IsArray(item) && index >= 0 ? cJSON_GetArrayItem(item, index) : NULL;
+    return cJSON_IsObject(at) ? (const OPXSave*)at : NULL;
+}
+
+void opx_save_remove(OPXSave* save, const char* name) {
+    if (save && name) cJSON_DeleteItemFromObjectCaseSensitive(as_json(save), name);
+}
+
+// ── Versions ──────────────────────────────────────────────────────────────────
+
+#define VERSION_KEY "_version"
+#define ABOUT_KEY   "_about"
+
+void opx_save_set_version(OPXSave* save, int version) { opx_save_set_number(save, VERSION_KEY, version); }
+int  opx_save_version(const OPXSave* save) { return (int)opx_save_number(save, VERSION_KEY, 0); }
+
+bool opx_save_upgrade(OPXSave* save, int version, OPXSaveStep step, void* data) {
+    if (!save) return false;
+    int now = opx_save_version(save);
+    if (now > version) {
+        fprintf(stderr, "[Opxium Save] This save is of version %d, and the game only knows %d\n", now, version);
+        return false;
+    }
+    for (; now < version; now++) {
+        if (step && !step(save, now, data)) return false;
+        opx_save_set_version(save, now + 1);
+    }
+    return true;
+}
+
+// ── Slots ─────────────────────────────────────────────────────────────────────
+
+bool opx_save_describe(OPXSave* save, const char* place, double secondsPlayed) {
+    OPXSave* about = opx_save_group(save, ABOUT_KEY);
+    return about && opx_save_set_string(about, "place", place ? place : "") && opx_save_set_number(about, "played", secondsPlayed) &&
+           opx_save_set_number(about, "when", (double)time(NULL));
+}
+
+static int newest_first(const void* a, const void* b) {
+    const OPXSaveSlot* x = a;
+    const OPXSaveSlot* y = b;
+    if (x->when != y->when) return x->when > y->when ? -1 : 1;
+    return strcmp(x->slot, y->slot);
+}
+
+int opx_save_slots(const OPXProject* project, OPXSaveSlot* out, int most) {
+    char dir[OPX_PATH_MAX];
+    DIR* folder = save_dir(project, dir, sizeof(dir)) ? opendir(dir) : NULL;
+    OPXSaveSlot* all = NULL;
+    int count = 0;
+    for (struct dirent* e; folder && (e = readdir(folder));) {
+        const size_t length = strlen(e->d_name);
+        if (length < 6 || length - 5 > 64 || strcmp(e->d_name + length - 5, ".json") != 0) continue;
+        OPXSaveSlot one = {0};
+        memcpy(one.slot, e->d_name, length - 5);
+        cJSON* json = opx_save_file_read(project, one.slot);
+        const OPXSave* about = opx_save_get_group((const OPXSave*)json, ABOUT_KEY);
+        if (about) {
+            snprintf(one.place, sizeof(one.place), "%s", opx_save_string(about, "place", ""));
+            one.played = opx_save_number(about, "played", 0);
+            one.when   = (int64_t)opx_save_number(about, "when", 0);
+            OPXSaveSlot* grown = realloc(all, sizeof(OPXSaveSlot) * (size_t)(count + 1));
+            if (grown) { all = grown; all[count++] = one; }
+        }
+        cJSON_Delete(json);
+    }
+    if (folder) closedir(folder);
+    if (count > 1) qsort(all, (size_t)count, sizeof(OPXSaveSlot), newest_first);
+    for (int i = 0; out && i < count && i < most; i++) out[i] = all[i];
+    free(all);
+    return count;
+}
+
 bool opx_save_write(const OPXProject* project, const char* slot, const OPXSave* save) {
-    return save && slot_ok(slot) && opx_save_file_write(project, slot, as_json(save));
+    return save && opx_save_slot_ok(slot) && opx_save_file_write(project, slot, as_json(save));
 }
 
 OPXSave* opx_save_load(const OPXProject* project, const char* slot) {
-    return slot_ok(slot) ? (OPXSave*)opx_save_file_read(project, slot) : NULL;
+    return opx_save_slot_ok(slot) ? (OPXSave*)opx_save_file_read(project, slot) : NULL;
 }
 
 bool opx_save_exists(const OPXProject* project, const char* slot) {
-    return slot_ok(slot) && opx_save_file_exists(project, slot);
+    return opx_save_slot_ok(slot) && opx_save_file_exists(project, slot);
 }
 
 bool opx_save_delete(const OPXProject* project, const char* slot) {
-    return slot_ok(slot) && opx_save_file_delete(project, slot);
+    return opx_save_slot_ok(slot) && opx_save_file_delete(project, slot);
 }

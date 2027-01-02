@@ -15,30 +15,23 @@ const poly = (pts) => pts.map((p) => num(p[0]) + ',' + num(p[1])).join(' ');
 // "Where things stand" and in the docs. prio is the order planned work will be done in.
 const LANES_FULL = [
   { id: 'l-render', name: 'Rendering', tag: 'Gets pictures on screen.', st: [
-    { sym: 'Fx', status: 'planned', prio: 12, title: 'Screen effects', text: 'Shaders for the whole screen (bloom, a CRT look, colour grading), and wipes and other changes between levels beyond the fade there is now.' },
-    { sym: 'Is', status: 'planned', prio: 8, title: 'Isometric worlds', text: 'Isometric tiles and cliffs from ordinary tile art, isometric maps from Tiled, and clicking, sorting and walking checked on them like the top-down camera.' },
-    { sym: 'Lt', status: 'planned', prio: 16, title: 'Lights and shadows', text: 'Lights that glow and flicker, darkness you set per level, shadows cast by solid tiles, and in 2.5D light that falls by height, with cliffs that shade what is below them.' },
-    { sym: 'Lc', status: 'planned', prio: 18, title: 'More languages', text: 'Writing that joins its letters or goes from right to left, such as Arabic and Hebrew, and numbers and plurals written the way each language does.' } ] },
+    { sym: 'Fx', status: 'planned', prio: 8, title: 'Ready-made screen looks', text: 'Bloom, a CRT look and colour grading to switch on, and wipes between levels beyond the fade there is now. Your own shaders for the whole screen work today.' },
+    { sym: 'Lt', status: 'planned', prio: 12, title: 'Light with height', text: 'Light that falls by height, cliffs that shade what is below them, and pictures that say which way each pixel faces.' },
+    { sym: 'Lc', status: 'planned', prio: 13, title: 'More languages', text: 'Writing that joins its letters or goes from right to left, such as Arabic and Hebrew, and numbers and plurals written the way each language does.' } ] },
   { id: 'l-map', name: 'Map', tag: 'Makes the world the game happens in.', st: [
-    { sym: 'Tx', status: 'planned', prio: 13, title: 'More map files', text: 'Tiled XML (<code>.tmx</code>), compressed and infinite maps, flipped and turned tiles, and several tileset pictures in one map.' } ] },
-  { id: 'l-move', name: 'Movement', tag: 'Gets things across the map.', st: [
-    { sym: 'Eb', status: 'planned', prio: 10, title: 'Enemy behaviours', text: 'Patrol, chase, flee, wander and keep distance, ready to use, built on the state machines there are now.' },
-    { sym: 'Ff', status: 'planned', prio: 17, title: 'Flow fields', text: 'Hundreds of units finding their way to one goal at once, for strategy and tower-defence games.' } ] },
-  { id: 'l-sim', name: 'Simulation', tag: 'Keeps the game running the same at any frame rate.', st: [
-    { sym: 'As', status: 'planned', prio: 11, title: 'Animation states', text: 'Say when to go from idle to run to jump, and the art plays the right clip; events on frames for footsteps and hits.' } ] },
+    { sym: 'Tx', status: 'planned', prio: 9, title: 'More map files', text: 'Tiled XML (<code>.tmx</code>), compressed and infinite maps, flipped and turned tiles, and several tileset pictures in one map.' } ] },
   { id: 'l-story', name: 'Story and menus', tag: 'For games told in words, choices and screens of menus.', st: [
     { sym: 'Rt', status: 'next', prio: 1, title: 'Rich text and logs', text: 'Colours, bold and icons inside a line, text that types itself out, and a scrolling log of what happened.' },
-    { sym: 'Iv', status: 'planned', prio: 3, title: 'Items and inventory', text: 'Items described in a file, stacks, carry weight, equipment slots, shops and loot tables with weighted drops.' },
-    { sym: 'Tb', status: 'planned', prio: 5, title: 'Turn-based battles', text: 'Turn order by speed, attacks, skills and items, effects that last some turns, and a battle log, for menus or for sprites.' },
-    { sym: 'Ct', status: 'planned', prio: 7, title: 'Real-time timers', text: 'Energy that refills and jobs that finish by the clock, even while the game is closed, kept in the save.' } ] },
+    { sym: 'Tb', status: 'planned', prio: 4, title: 'Turn-based battles', text: 'Turn order by speed, attacks, skills and items, effects that last some turns, and a battle log, for menus or for sprites.' },
+    { sym: 'Ct', status: 'planned', prio: 6, title: 'Real-time timers', text: 'Energy that refills and jobs that finish by the clock, even while the game is closed, kept in the save.' } ] },
   { id: 'l-scale', name: 'Speed and scale', tag: 'Keeps a large game fast: big worlds, many things, every core.', st: [
     { sym: 'Jb', status: 'planned', prio: 2, title: 'Worker threads', text: 'A job system, so physics, pathfinding, particles and your own work run on every core of the computer.' },
-    { sym: 'Al', status: 'planned', prio: 4, title: 'Loading in the background', text: 'Art, sounds and levels read on another thread while the game runs, with a loading screen or none at all.' },
-    { sym: 'Ec', status: 'planned', prio: 6, title: 'ECS for millions', text: 'Entities stored side by side by what they have, so systems run through millions of them without wasting time.' },
-    { sym: 'Bw', status: 'planned', prio: 14, title: 'Big worlds', text: 'Maps in chunks that load and unload around the camera, so a world can be far larger than memory.' },
-    { sym: 'Mm', status: 'planned', prio: 15, title: 'Memory budgets', text: 'Memory that belongs to a level and goes with it at once, and a report of what each part of the engine uses.' } ] },
+    { sym: 'Al', status: 'planned', prio: 3, title: 'Sounds and levels ahead', text: 'Sounds read and whole levels set up on another thread, as art is today.' },
+    { sym: 'Ec', status: 'planned', prio: 5, title: 'ECS for millions', text: 'Entities stored side by side by what they have, so systems run through millions of them without wasting time.' },
+    { sym: 'Bw', status: 'planned', prio: 10, title: 'Big worlds', text: 'Maps in chunks that load and unload around the camera, so a world can be far larger than memory.' },
+    { sym: 'Mm', status: 'planned', prio: 11, title: 'Memory budgets', text: 'Memory that belongs to a level and goes with it at once, and a report of what each part of the engine uses.' } ] },
   { id: 'l-plumb', name: 'Plumbing', tag: 'Gets a game from files to a running window.', st: [
-    { sym: 'Db', status: 'planned', prio: 9, title: 'Debug view', text: 'One key shows the frame times of <code>engine-&gt;stats</code> as a graph, hit boxes, tile flags, paths and areas over the game, and a list of entities to look inside.' } ] },
+    { sym: 'Db', status: 'planned', prio: 7, title: 'Entity inspector', text: 'A list of entities to look inside and change in the debug view, and a console for commands of your own.' } ] },
 ];
 const NEXT = LANES_FULL.flatMap((l) => l.st).find((s) => s.status === 'next');
 const LANES = LANES_FULL.map((l) => ({ name: l.name, st: l.st.map((s) => [s.sym, s.status]) }));

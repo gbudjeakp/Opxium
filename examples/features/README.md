@@ -15,6 +15,8 @@ One small program that shows the parts of the engine Coin Quest does not use. Ru
 | Toolkit | a level built with the tile tools and autotiled, running with weight, a bounce pad, balls that bounce, camera shake, a new level from a seed | `scripts/toolkit.c` |
 | Widgets | every ready-made control: sliders, choices, ticks, switches, a text box, bars, a tooltip, messages and a dialog | `ui/widgets_page.c` |
 | Story | a choice story from `assets/story/road.story` (edit it while it runs), stats with gear bonuses, levels, checks with their odds, tabs, tables and menu screens | `ui/story_page.c` |
+| Fight | a crowd that sees, hears and takes turns to attack, one flow field for all of them, a buffered swing with a trail, a dash with after-images, a bite that slows for a while, lightning, a spell circle and the five ways to blend | `scripts/fight.c` |
+| Night | an isometric map with heights and animated water, lamps that walls stop, a soft shadow, an outline, walls that fade in front of the hero, picking a tile, words that float up, a shockwave over the finished picture, and sliders in the debug view (F3) | `scripts/night.c` |
 | Menu (F1) | changing controls, typing a name, saving | `ui/hud.c`, `scripts/features.c` |
 
 Tab changes page, R makes a new world or a new pile of crates, F11 goes fullscreen. Saves go to `saves/` in this folder.

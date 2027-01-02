@@ -50,6 +50,42 @@ bool opx_raw_add_clip(OPXRawArt* raw, const char* name, size_t nameLength, int f
     return true;
 }
 
+// Room for one more in a list that grows, or NULL
+static void* one_more(void** list, int* count, int* cap, size_t size) {
+    if (*count == *cap) {
+        int bigger = *cap ? *cap * 2 : 8;
+        void* grown = realloc(*list, size * (size_t)bigger);
+        if (!grown) return NULL;
+        *list = grown;
+        *cap = bigger;
+    }
+    void* item = (char*)*list + (size_t)(*count)++ * size;
+    memset(item, 0, size);
+    return item;
+}
+
+static void copy_name(char* out, const char* name, size_t length) {   // `out` is OPX_ART_NAME_MAX of zeros
+    memcpy(out, name, length < OPX_ART_NAME_MAX ? length : OPX_ART_NAME_MAX - 1);
+}
+
+bool opx_raw_add_event(OPXRawArt* raw, const char* name, size_t nameLength, int frame) {
+    OPXArtEvent* e = one_more((void**)&raw->events, &raw->eventCount, &raw->eventCap, sizeof(*e));
+    if (!e) return false;
+    copy_name(e->name, name, nameLength);
+    e->frame = frame;
+    return true;
+}
+
+bool opx_raw_add_box(OPXRawArt* raw, const char* name, size_t nameLength, int first, int count, OPXRect rect) {
+    OPXArtBox* b = one_more((void**)&raw->boxes, &raw->boxCount, &raw->boxCap, sizeof(*b));
+    if (!b) return false;
+    copy_name(b->name, name, nameLength);
+    b->first = first;
+    b->count = count;
+    b->rect  = rect;
+    return true;
+}
+
 void opx_raw_free(OPXRawArt* raw) {
     for (int i = 0; i < raw->frameCount; i++) {
         free(raw->frames[i].rgba);
@@ -57,9 +93,14 @@ void opx_raw_free(OPXRawArt* raw) {
     }
     free(raw->frames);
     free(raw->clips);
+    free(raw->events);
+    free(raw->boxes);
     raw->frames = NULL;
     raw->clips = NULL;
+    raw->events = NULL;
+    raw->boxes = NULL;
     raw->frameCount = raw->frameCap = raw->clipCount = raw->clipCap = 0;
+    raw->eventCount = raw->eventCap = raw->boxCount = raw->boxCap = 0;
 }
 
 static void art_reset(OPXArt* art, const char* name) {
@@ -287,6 +328,26 @@ bool opx_raw_pack(OPXRawArt* raw, OPXArt* art) {
     art->clipCount = kept;
     raw->clips = NULL;
     raw->clipCount = raw->clipCap = 0;
+
+    kept = 0;
+    for (int i = 0; i < raw->eventCount; i++)
+        if (raw->events[i].frame >= 0 && raw->events[i].frame < art->frameCount) raw->events[kept++] = raw->events[i];
+    art->events = raw->events;
+    art->eventCount = kept;
+    raw->events = NULL;
+    raw->eventCount = raw->eventCap = 0;
+
+    // A box is measured in its own frame, which may be smaller than the largest
+    for (int i = 0; i < raw->boxCount; i++) {
+        OPXArtBox* b = &raw->boxes[i];
+        if (b->first < 0 || b->first >= raw->frameCount) continue;
+        b->rect.x += (float)((art->frameW - raw->frames[b->first].w) / 2);
+        b->rect.y += (float)(art->frameH - raw->frames[b->first].h);
+    }
+    art->boxes = raw->boxes;
+    art->boxCount = raw->boxCount;
+    raw->boxes = NULL;
+    raw->boxCount = raw->boxCap = 0;
     return true;
 }
 
@@ -295,7 +356,12 @@ void opx_art_free(OPXArt* art) {
     free(art->clips);
     free(art->pixels);
     free(art->trimmed);
+    free(art->events);
+    free(art->boxes);
     art->trimmed = NULL;
+    art->events = NULL;
+    art->boxes = NULL;
+    art->eventCount = art->boxCount = 0;
     art->durations = NULL;
     art->clips = NULL;
     art->pixels = NULL;
@@ -392,6 +458,42 @@ bool opx_art_clip(OPXArt* art, const char* name, int first, int count, float fps
     return true;
 }
 
+bool opx_art_add_event(OPXArt* art, const char* name, int frame) {
+    if (!name || !*name || strlen(name) >= OPX_ART_NAME_MAX || frame < 0 || frame >= art->frameCount) {
+        fprintf(stderr, "[Opxium Art] %s: event \"%s\" wants frame %d, but there are %d (0 to %d)\n", art->name,
+                name ? name : "", frame, art->frameCount, art->frameCount - 1);
+        return false;
+    }
+    OPXArtEvent* grown = realloc(art->events, sizeof(*grown) * (size_t)(art->eventCount + 1));
+    if (!grown) return false;
+    art->events = grown;
+    OPXArtEvent* e = &art->events[art->eventCount++];
+    memset(e, 0, sizeof(*e));
+    copy_name(e->name, name, strlen(name));
+    e->frame = frame;
+    e->fromCode = true;
+    return true;
+}
+
+bool opx_art_add_box(OPXArt* art, const char* name, int first, int count, OPXRect rect) {
+    if (!name || !*name || strlen(name) >= OPX_ART_NAME_MAX || first < 0 || count < 1 || first > art->frameCount - count) {
+        fprintf(stderr, "[Opxium Art] %s: box \"%s\" wants frames %d to %d, but there are %d (0 to %d)\n", art->name,
+                name ? name : "", first, first + count - 1, art->frameCount, art->frameCount - 1);
+        return false;
+    }
+    OPXArtBox* grown = realloc(art->boxes, sizeof(*grown) * (size_t)(art->boxCount + 1));
+    if (!grown) return false;
+    art->boxes = grown;
+    OPXArtBox* b = &art->boxes[art->boxCount++];
+    memset(b, 0, sizeof(*b));
+    copy_name(b->name, name, strlen(name));
+    b->first = first;
+    b->count = count;
+    b->rect  = rect;
+    b->fromCode = true;
+    return true;
+}
+
 void opx_art_print(const OPXArt* art) {
     printf("%s: %d frame%s of %dx%d pixels\n", art->name, art->frameCount, art->frameCount == 1 ? "" : "s",
            art->frameW, art->frameH);
@@ -404,6 +506,12 @@ void opx_art_print(const OPXArt* art) {
                DIRECTIONS[c->direction], c->once ? ", once" : "");
     }
     if (art->clipCount == 0 && art->frameCount > 1) printf("  no named clips\n");
+    for (int i = 0; i < art->eventCount; i++) printf("  event %-10s frame %d\n", art->events[i].name, art->events[i].frame);
+    for (int i = 0; i < art->boxCount; i++) {
+        const OPXArtBox* b = &art->boxes[i];
+        printf("  box %-12s frames %d to %d, %gx%g at %g,%g\n", b->name, b->first, b->first + b->count - 1,
+               (double)b->rect.w, (double)b->rect.h, (double)b->rect.x, (double)b->rect.y);
+    }
 }
 
 // ── Playing ───────────────────────────────────────────────────────────────────
@@ -456,22 +564,108 @@ void opx_art_restart(OPXArtPlayer* player) {
     player->step = 0;
     player->time = 0.0f;
     player->finished = false;
+    player->started = false;
+    player->passedCount = 0;
 }
 
-static float frame_seconds(const OPXArtPlayer* p, int step) {
+static float natural_seconds(const OPXArtPlayer* p, int step) {
     if (p->fps > 0.0f) return fmaxf(1.0f / p->fps, SHORTEST_FRAME);
     int frame = frame_at(p, step);
     float s = frame < p->art->frameCount ? p->art->durations[frame] : DEFAULT_FRAME_SECONDS;
     return s > SHORTEST_FRAME ? s : SHORTEST_FRAME;
 }
 
+static float frame_seconds(const OPXArtPlayer* p, int step) {
+    const float own = natural_seconds(p, step);
+    const int at = frame_at(p, step) - p->first;
+    for (int i = 0; i < p->stretchCount; i++) {
+        const int first = p->stretch[i].first, end = first + p->stretch[i].count;
+        if (at < first || at >= end) continue;
+        float all = 0.0f;   // of the frames that are really in the clip, each once
+        for (int s = 0; s < p->count; s++) {
+            const int f = frame_at(p, s) - p->first;
+            if (f >= first && f < end) all += natural_seconds(p, s);
+        }
+        const float seconds = all > 0.0f ? own * p->stretch[i].seconds / all : own;
+        return seconds > SHORTEST_FRAME ? seconds : SHORTEST_FRAME;
+    }
+    return own;
+}
+
+void opx_art_stretch(OPXArtPlayer* p, int first, int count, float seconds) {
+    if (first < 0 || count < 1 || !(seconds >= 0.0f)) return;
+    int i = 0;
+    while (i < p->stretchCount && !(p->stretch[i].first == first && p->stretch[i].count == count)) i++;
+    if (i == OPX_ART_STRETCHES) {
+        fprintf(stderr, "[Opxium Art] No more than %d parts of a clip can be stretched\n", OPX_ART_STRETCHES);
+        return;
+    }
+    if (i == p->stretchCount) p->stretchCount++;
+    p->stretch[i].first   = first;
+    p->stretch[i].count   = count;
+    p->stretch[i].seconds = seconds;
+}
+
+static void pass_events(OPXArtPlayer* p) {
+    const int frame = opx_art_frame(p);
+    for (int i = 0; i < p->art->eventCount; i++)
+        if (p->art->events[i].frame == frame && p->passedCount < OPX_ART_EVENTS_KEPT) p->passed[p->passedCount++] = i;
+}
+
+int opx_art_events(const OPXArtPlayer* p, const char** names, int most) {
+    int count = 0;
+    for (int i = 0; p->art && i < p->passedCount; i++) {
+        if (p->passed[i] >= p->art->eventCount) continue;   // the file was read again
+        if (count < most) names[count] = p->art->events[p->passed[i]].name;
+        count++;
+    }
+    return count;
+}
+
+bool opx_art_event(const OPXArtPlayer* p, const char* name) {
+    for (int i = 0; p->art && name && i < p->passedCount; i++)
+        if (p->passed[i] < p->art->eventCount && same_name(p->art->events[p->passed[i]].name, name)) return true;
+    return false;
+}
+
+bool opx_art_passed(const OPXArtPlayer* p, const char* name) {
+    if (!p->art || !name || !p->started) return false;
+    for (int i = 0; i < p->art->eventCount; i++) {
+        if (!same_name(p->art->events[i].name, name)) continue;
+        for (int s = 0; s <= p->step && s < clip_steps(p); s++)
+            if (frame_at(p, s) == p->art->events[i].frame) return true;
+    }
+    return false;
+}
+
+int opx_art_boxes(const OPXArtPlayer* p, const char* name, bool flipX, OPXRect* out, int most) {
+    if (!p->art) return 0;
+    const int frame = opx_art_frame(p);
+    int count = 0;
+    for (int i = 0; i < p->art->boxCount; i++) {
+        const OPXArtBox* b = &p->art->boxes[i];
+        if (frame < b->first || frame >= b->first + b->count || (name && !same_name(b->name, name))) continue;
+        if (count < most) {
+            OPXRect r = b->rect;
+            r.x -= (float)p->art->frameW * 0.5f;
+            r.y -= (float)p->art->frameH;
+            if (flipX) r.x = -r.x - r.w;
+            out[count] = r;
+        }
+        count++;
+    }
+    return count;
+}
+
 void opx_art_update(OPXArtPlayer* p, float dt) {
+    p->passedCount = 0;
     if (!p->art || p->art->frameCount == 0) return;
     if (p->generation != p->art->generation) look_up_clip(p);
     if (p->finished || !(dt > 0.0f)) return;
 
     const int steps = clip_steps(p);
     if (p->step >= steps) p->step = steps - 1;   // the file was read again and has fewer frames
+    if (!p->started) { p->started = true; pass_events(p); }
     p->time += dt;
     if (!p->once) {
         float round = 0.0f;
@@ -486,6 +680,7 @@ void opx_art_update(OPXArtPlayer* p, float dt) {
         }
         p->time -= frame_seconds(p, p->step);
         p->step = (p->step + 1) % steps;
+        if (p->art->eventCount > 0) pass_events(p);
     }
 }
 

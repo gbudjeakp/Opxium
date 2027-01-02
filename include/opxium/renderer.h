@@ -11,6 +11,10 @@ struct OpxiumRenderer {
     VkCommandPool commandPool;
 };
 
+// A pass that clears one colour image and draws into it. Passes made for the same format are
+// compatible, so a pipeline made for one works in all of them.
+bool opxium_render_pass_make(VkDevice device, VkFormat format, VkImageLayout before, VkImageLayout after, VkRenderPass* renderPass);
+
 OpxiumResult opxium_renderer_create(
     VkDevice device,
     VkPhysicalDevice physicalDevice,

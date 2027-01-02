@@ -38,6 +38,7 @@ typedef struct {
     float fixedTimestep;     // seconds per simulation step (default 1/60)
     bool fullscreen;         // start filling the screen (default false)
     bool hotReload;          // read art, shaders and levels again when their files change (default true)
+    bool debugView;          // F3 shows what is going on inside (see debug.h; default true)
     // Keeping the computer cool: none of this changes how a game plays
     bool vsync;              // at most one frame for each one the screen shows (default true)
     int  maxFps;             // at most this many frames a second; 0: as the screen allows (default 0,

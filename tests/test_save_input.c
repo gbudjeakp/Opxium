@@ -28,6 +28,66 @@ static void write_file(const char* root, const char* rel, const char* text) {
     if (f) { fputs(text, f); fclose(f); }
 }
 
+static int steps;
+static bool step(OPXSave* save, int from, void* data) {
+    CHECK(data == &steps);
+    steps++;
+    if (from == 1) opx_save_set_number(save, "coins", opx_save_number(save, "gold", 0) * 10);
+    return from != 7;
+}
+
+static void test_save_parts(const OPXProject* project) {
+    OPXSave* save = opx_save_new();
+    OPXSave* hero = opx_save_group(save, "hero");
+    CHECK(hero && opx_save_set_number(hero, "x", 4.5) && opx_save_group(save, "hero") == hero);
+    CHECK(opx_save_set_string(opx_save_group(hero, "hat"), "color", "red"));
+    for (int i = 0; i < 3; i++) CHECK(opx_save_set_number(opx_save_add(save, "foes"), "health", i * 10));
+    opx_save_set_number(save, "gold", 7);
+    opx_save_set_version(save, 1);
+    CHECK(opx_save_describe(save, "The Tower", 125.5));
+    CHECK(opx_save_write(project, "parts", save));
+    opx_save_free(save);
+
+    save = opx_save_load(project, "parts");
+    const OPXSave* read = opx_save_get_group(save, "hero");
+    CHECK(read && opx_save_number(read, "x", 0) == 4.5);
+    CHECK(strcmp(opx_save_string(opx_save_get_group(read, "hat"), "color", ""), "red") == 0);
+    CHECK(opx_save_count(save, "foes") == 3 && opx_save_number(opx_save_at(save, "foes", 2), "health", 0) == 20);
+    CHECK(!opx_save_at(save, "foes", 3) && !opx_save_at(save, "foes", -1) && opx_save_count(save, "hero") == 0);
+    CHECK(!opx_save_get_group(save, "gold") && !opx_save_get_group(NULL, "gold") && opx_save_number(NULL, "x", 3) == 3);
+    opx_save_remove(save, "foes");
+    opx_save_remove(save, "nothing");
+    CHECK(opx_save_count(save, "foes") == 0);
+
+    CHECK(opx_save_version(save) == 1 && opx_save_upgrade(save, 3, step, &steps) && steps == 2);
+    CHECK(opx_save_version(save) == 3 && opx_save_number(save, "coins", 0) == 70);
+    CHECK(opx_save_upgrade(save, 3, step, &steps) && steps == 2);
+    CHECK(!opx_save_upgrade(save, 2, step, &steps));             // from a newer game
+    CHECK(!opx_save_upgrade(save, 9, step, &steps) && opx_save_version(save) == 7);
+
+    // The list: only those with a description, and the newest first
+    CHECK(opx_save_describe(save, "The Well", 200));
+    opx_save_set_number(opx_save_group(save, "_about"), "when", 5e9);
+    CHECK(opx_save_write(project, "later", save));
+    opx_save_free(save);
+    save = opx_save_new();
+    CHECK(opx_save_write(project, "settings", save));
+    opx_save_free(save);
+    OPXSaveSlot slots[4];
+    CHECK(opx_save_slots(project, slots, 4) == 2 && strcmp(slots[0].slot, "later") == 0 && strcmp(slots[1].slot, "parts") == 0);
+    CHECK(strcmp(slots[1].place, "The Tower") == 0 && slots[1].played == 125.5 && slots[1].when > 1600000000 && slots[0].when == 5000000000);
+    CHECK(opx_save_slots(project, slots, 1) == 2 && opx_save_slots(project, NULL, 0) == 2);
+    write_file(project->root, "saves/parts.png", "x");
+    CHECK(opx_save_delete(project, "parts") && opx_save_slots(project, slots, 4) == 1);
+    char path[OPX_PATH_MAX + 32];
+    snprintf(path, sizeof(path), "%s/saves/parts.png", project->root);
+    FILE* left = fopen(path, "rb");
+    CHECK(!left);                                                // its picture goes with it
+    if (left) fclose(left);
+    opx_save_delete(project, "later");
+    opx_save_delete(project, "settings");
+}
+
 static void test_saves(const OPXProject* project) {
     CHECK(!opx_save_exists(project, "slot1") && opx_save_load(project, "slot1") == NULL);
 
@@ -248,6 +308,7 @@ int main(void) {
     mkdir(path, 0755);
 
     test_saves(&project);
+    test_save_parts(&project);
     test_axes();
     test_binding_names();
     test_rebinding(&project);

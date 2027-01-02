@@ -16,6 +16,21 @@ static float number_or(const cJSON* item, float fallback) {
     return cJSON_IsNumber(item) ? (float)item->valuedouble : fallback;
 }
 
+// An optional [r, g, b]. False if it is there but wrong.
+static bool read_color(const cJSON* doc, const char* key, const char* scene, bool* has, uint8_t out[3]) {
+    const cJSON* list = cJSON_GetObjectItemCaseSensitive(doc, key);
+    if (!list) return true;
+    bool good = cJSON_IsArray(list) && cJSON_GetArraySize(list) == 3;
+    for (int i = 0; good && i < 3; i++) {
+        const cJSON* c = cJSON_GetArrayItem(list, i);
+        good = cJSON_IsNumber(c) && c->valuedouble >= 0 && c->valuedouble <= 255;
+        if (good) out[i] = (uint8_t)c->valuedouble;
+    }
+    if (!good) fprintf(stderr, "[Opxium Scene] %s: \"%s\" must be [r, g, b] with values 0-255\n", scene, key);
+    *has = good;
+    return good;
+}
+
 // World positions need the map's tile size, which is only known once the map is loaded
 static void place_entities(OPXScene* scene, float tileSize, const OPXTilemap* map) {
     for (int i = 0; i < scene->entityCount; i++) {
@@ -50,8 +65,9 @@ bool opx_scene_parse(OPXScene* scene, const char* name, const char* json) {
     if (mode) {
         if (cJSON_IsString(mode) && strcmp(mode->valuestring, "topdown25d") == 0) scene->mode = OPX_SCENE_TOPDOWN_25D;
         else if (cJSON_IsString(mode) && strcmp(mode->valuestring, "sideview2d") == 0) scene->mode = OPX_SCENE_SIDEVIEW_2D;
+        else if (cJSON_IsString(mode) && strcmp(mode->valuestring, "isometric") == 0) scene->mode = OPX_SCENE_ISOMETRIC;
         else {
-            fprintf(stderr, "[Opxium Scene] %s: mode must be \"topdown25d\" or \"sideview2d\"\n", scene->name);
+            fprintf(stderr, "[Opxium Scene] %s: mode must be \"topdown25d\", \"sideview2d\" or \"isometric\"\n", scene->name);
             goto fail;
         }
     }
@@ -74,6 +90,7 @@ bool opx_scene_parse(OPXScene* scene, const char* name, const char* json) {
         scene->tileW       = (int)number_or(cJSON_GetObjectItemCaseSensitive(tileset, "tileW"), 16);
         scene->tileH       = (int)number_or(cJSON_GetObjectItemCaseSensitive(tileset, "tileH"), 16);
         scene->tileSpacing = (int)number_or(cJSON_GetObjectItemCaseSensitive(tileset, "spacing"), 0);
+        scene->diamondH    = number_or(cJSON_GetObjectItemCaseSensitive(tileset, "diamondH"), 0);
         if (scene->tileW < 1 || scene->tileH < 1 || scene->tileSpacing < 0) {
             fprintf(stderr, "[Opxium Scene] %s: tileset sizes must be positive\n", scene->name);
             goto fail;
@@ -89,20 +106,9 @@ bool opx_scene_parse(OPXScene* scene, const char* name, const char* json) {
 
     copy_string(scene->musicFile, sizeof(scene->musicFile), cJSON_GetObjectItemCaseSensitive(doc, "music"));
 
-    const cJSON* background = cJSON_GetObjectItemCaseSensitive(doc, "background");
-    if (background) {
-        bool good = cJSON_IsArray(background) && cJSON_GetArraySize(background) == 3;
-        for (int i = 0; good && i < 3; i++) {
-            const cJSON* c = cJSON_GetArrayItem(background, i);
-            good = cJSON_IsNumber(c) && c->valuedouble >= 0 && c->valuedouble <= 255;
-            if (good) scene->background[i] = (uint8_t)c->valuedouble;
-        }
-        if (!good) {
-            fprintf(stderr, "[Opxium Scene] %s: \"background\" must be [r, g, b] with values 0-255\n", scene->name);
-            goto fail;
-        }
-        scene->hasBackground = true;
-    }
+    if (!read_color(doc, "background", scene->name, &scene->hasBackground, scene->background) ||
+        !read_color(doc, "ambient", scene->name, &scene->hasAmbient, scene->ambient))
+        goto fail;
 
     const cJSON* entities = cJSON_GetObjectItemCaseSensitive(doc, "entities");
     int count = cJSON_IsArray(entities) ? cJSON_GetArraySize(entities) : 0;
@@ -248,12 +254,22 @@ void opx_scene_restart(OpxiumEngine* engine) {
 void opx_scene_draw(OpxiumEngine* engine) {
     const OPXScene* scene = &engine->scene;
     if (!engine->sceneLoaded || !scene->hasMap || !scene->hasTileset) return;
-    opx_tilemap_draw(&engine->sprites, &scene->map, &scene->tileset, &engine->camera, NULL);
-    OPXTileDrawOptions over = opx_tile_draw_options();
+    OPXTileDrawOptions ground = opx_tile_draw_options();
+    if (scene->mode == OPX_SCENE_ISOMETRIC) {   // walls sort with the characters
+        ground.raisedLayer = OPX_LAYER_OBJECTS;
+        ground.seen = engine->inSight;
+        ground.seenCount = engine->inSightCount;
+    }
+    opx_tilemap_draw(&engine->sprites, &scene->map, &scene->tileset, &engine->camera, &ground);
+    OPXTileDrawOptions over = ground;
     over.topsOnly = true;
     over.heightShade = 0;
     for (int i = 0; i < scene->layerCount; i++)
         opx_tilemap_draw(&engine->sprites, &scene->layers[i], &scene->tileset, &engine->camera, &over);
+}
+
+void opx_scene_keep_in_sight(OpxiumEngine* engine, Vec3 who) {
+    if (engine->inSightCount < (int)(sizeof(engine->inSight) / sizeof(engine->inSight[0]))) engine->inSight[engine->inSightCount++] = who;
 }
 
 static char* read_in_scenes(const char* path, void* userData) {
@@ -342,7 +358,15 @@ static bool load_scene(OpxiumEngine* engine, const char* name) {
     OPXScene* scene = &engine->scene;
 
     OPXCamera* cam = &engine->camera;
-    cam->projection  = scene->mode == OPX_SCENE_TOPDOWN_25D ? OPX_PROJ_TOPDOWN_25D : OPX_PROJ_FLAT;
+    cam->projection  = scene->mode == OPX_SCENE_TOPDOWN_25D ? OPX_PROJ_TOPDOWN_25D
+                     : scene->mode == OPX_SCENE_ISOMETRIC   ? OPX_PROJ_ISO : OPX_PROJ_FLAT;
+    cam->ground      = scene->mode == OPX_SCENE_ISOMETRIC ? &scene->map : NULL;
+    if (scene->mode == OPX_SCENE_ISOMETRIC) {
+        cam->isoTileW = scene->hasTileset ? (float)scene->tileset.sheet.cellW : scene->map.tileSize;
+        cam->isoTileH = scene->diamondH > 0.0f ? scene->diamondH : cam->isoTileW * 0.5f;
+    }
+    opx_ambient(engine, scene->hasAmbient ? (uint32_t)scene->ambient[0] << 16 | (uint32_t)scene->ambient[1] << 8 | scene->ambient[2] : 0xFFFFFF);
+    engine->inSightCount = 0;
     cam->zoom        = scene->zoom;
     cam->heightScale = scene->heightScale;
     cam->tileSize    = scene->map.tileSize;
@@ -364,7 +388,7 @@ static bool load_scene(OpxiumEngine* engine, const char* name) {
 
     int spawned = opx_scene_spawn(scene, &engine->spawnTypes, engine, &engine->ecs);
     printf("[Opxium Scene] Loaded %s (%s, %dx%d tiles, %d entities)\n", scene->name,
-           scene->mode == OPX_SCENE_TOPDOWN_25D ? "topdown25d" : "sideview2d",
+           scene->mode == OPX_SCENE_TOPDOWN_25D ? "topdown25d" : scene->mode == OPX_SCENE_ISOMETRIC ? "isometric" : "sideview2d",
            scene->map.width, scene->map.height, spawned);
     return true;
 }

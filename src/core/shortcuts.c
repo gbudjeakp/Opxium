@@ -1,4 +1,5 @@
 #include "opxium/shortcuts.h"
+#include "opxium/raycast.h"
 #include "opxium/tween.h"
 #include <math.h>
 #include <stdio.h>
@@ -14,7 +15,9 @@ OPXTilemap* opx_scene_map(OpxiumEngine* engine) {
 
 OPXTileCoord opx_mouse_tile(const OpxiumEngine* engine) {
     if (!engine->sceneLoaded || !engine->scene.hasMap) return (OPXTileCoord){-1, -1};
-    return opx_tilemap_world_to_tile(&engine->scene.map, opx_mouse_world(engine));
+    OPXTileCoord tile;
+    if (engine->scene.map.tiles && opx_tilemap_pick(&engine->scene.map, &engine->camera, engine->input.mouse, &tile)) return tile;
+    return opx_tilemap_world_to_tile(&engine->scene.map, opx_mouse_world(engine));   // off the map
 }
 
 OPXTile* opx_mouse_tile_at(const OpxiumEngine* engine, OPXTileCoord* coord) {
@@ -132,7 +135,7 @@ void opx_fade_update(OpxiumEngine* engine, float realDt) {
     float step = engine->fadeSpeed > 0.0f ? engine->fadeSpeed * realDt : 1.0f;
     if (engine->fade < engine->fadeTarget) engine->fade = fminf(engine->fade + step, engine->fadeTarget);
     else if (engine->fade > engine->fadeTarget) engine->fade = fmaxf(engine->fade - step, engine->fadeTarget);
-    if (engine->fadeScene[0] && engine->fade >= 1.0f) {   // covered: change, then come back
+    if (engine->fadeScene[0] && engine->fade >= 1.0f && !opx_loading(engine)) {   // covered and all there: change, then come back
         opx_scene_change(engine, engine->fadeScene);
         engine->fadeScene[0] = '\0';
         engine->fadeTarget = 0.0f;

@@ -451,6 +451,7 @@ static void type_into(OPXInput* input, const OPXRawInput* raw) {
 void opx_input_update_from(OPXInput* input, const OPXRawInput* raw) {
     input->mouse  = raw->mousePosition;
     input->scroll = raw->scroll;
+    input->time   = raw->time;
 
     bool idle = true;   // while typing or rebinding the game sees nothing pressed
     OPXBinding ignored;
@@ -469,6 +470,7 @@ void opx_input_update_from(OPXInput* input, const OPXRawInput* raw) {
         a->down = false;
         for (int b = 0; b < a->bindingCount && !a->down && !idle; b++)
             a->down = binding_active(raw, &a->bindings[b]);
+        if (a->down && !a->wasDown) { a->waiting = true; a->pressedAt = input->time; }
     }
     for (int i = 0; i < input->axisCount; i++)
         input->axes[i].value = idle ? 0.0f : axis_value(input, raw, &input->axes[i]);
@@ -520,6 +522,7 @@ void opx_input_update(OPXInput* input) {
             window->typedCount = 0;
         }
     }
+    raw.time = glfwGetTime();
     opx_input_update_from(input, &raw);
 }
 
@@ -557,6 +560,16 @@ bool opx_action_pressed(const OPXInput* input, const char* action) {
 bool opx_action_released(const OPXInput* input, const char* action) {
     const OPXAction* a = find_action(input, action);
     return a && !a->down && a->wasDown;
+}
+
+bool opx_action_buffered(const OPXInput* input, const char* action, float seconds) {
+    const OPXAction* a = find_action(input, action);
+    return a && a->waiting && input->time - a->pressedAt <= (double)seconds;
+}
+
+void opx_action_use(OPXInput* input, const char* action) {
+    const OPXAction* a = find_action(input, action);
+    if (a) input->actions[a - input->actions].waiting = false;
 }
 
 float opx_axis(const OPXInput* input, const char* axis) {

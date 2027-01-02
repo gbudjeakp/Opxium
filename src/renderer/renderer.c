@@ -3,8 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-static OpxiumResult create_render_pass(VkDevice device, VkFormat imageFormat,
-                                        VkRenderPass* renderPass) {
+bool opxium_render_pass_make(VkDevice device, VkFormat imageFormat, VkImageLayout before, VkImageLayout after, VkRenderPass* renderPass) {
     VkAttachmentDescription colorAttachment = {0};
     colorAttachment.format         = imageFormat;
     colorAttachment.samples        = VK_SAMPLE_COUNT_1_BIT;
@@ -12,8 +11,8 @@ static OpxiumResult create_render_pass(VkDevice device, VkFormat imageFormat,
     colorAttachment.storeOp        = VK_ATTACHMENT_STORE_OP_STORE;
     colorAttachment.stencilLoadOp  = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
     colorAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-    colorAttachment.initialLayout  = VK_IMAGE_LAYOUT_UNDEFINED;
-    colorAttachment.finalLayout    = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+    colorAttachment.initialLayout  = before;
+    colorAttachment.finalLayout    = after;
 
     VkAttachmentReference colorAttachmentRef = {0};
     colorAttachmentRef.attachment = 0;
@@ -44,11 +43,9 @@ static OpxiumResult create_render_pass(VkDevice device, VkFormat imageFormat,
 
     if (vkCreateRenderPass(device, &renderPassInfo, NULL, renderPass) != VK_SUCCESS) {
         fprintf(stderr, "[Opxium] Failed to create render pass\n");
-        return OPXIUM_ERROR_VULKAN_FAILED;
+        return false;
     }
-
-    printf("[Opxium] Render pass created\n");
-    return OPXIUM_SUCCESS;
+    return true;
 }
 
 static OpxiumResult create_framebuffers(VkDevice device, VkRenderPass renderPass,
@@ -101,8 +98,10 @@ OpxiumResult opxium_renderer_create(VkDevice device, VkPhysicalDevice physicalDe
                                      OpxiumRenderer* renderer) {
     OpxiumResult result;
 
-    result = create_render_pass(device, swapchain->imageFormat, &renderer->renderPass);
-    if (result != OPXIUM_SUCCESS) return result;
+    if (!opxium_render_pass_make(device, swapchain->imageFormat, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+                                 &renderer->renderPass))
+        return OPXIUM_ERROR_VULKAN_FAILED;
+    printf("[Opxium] Render pass created\n");
 
     result = create_framebuffers(device, renderer->renderPass, swapchain, &renderer->framebuffers);
     if (result != OPXIUM_SUCCESS) {

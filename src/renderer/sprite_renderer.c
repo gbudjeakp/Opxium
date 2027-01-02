@@ -14,7 +14,7 @@ typedef struct {
     float size[2];
     float origin[2];   // in pixels from its top left corner
     float rotation;
-    float flip;        // 1: mirrored left to right, 2: upside down, 3: both
+    float flip;        // 1: mirrored left to right, 2: upside down, 3: both; and 4: solid
     float rect[4];     // where the frame lies in the texture: left, top, right, bottom
     float color[4];
     float kept[4];     // the part of rect that has pixels; the rest of a trimmed frame is see-through
@@ -88,12 +88,12 @@ static bool create_layout(OPXSpriteRenderer* r) {
     if (vkCreateDescriptorSetLayout(r->device, &layoutInfo, NULL, &r->descriptorLayout) != VK_SUCCESS)
         return false;
 
-    // A set for every texture, one spare to replace with, and one for each atlas page
-    VkDescriptorPoolSize poolSize = {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, OPX_MAX_TEXTURES + 1 + OPX_ATLAS_MAX_PAGES};
+    // A set for every texture, one spare to replace with, three for screen.c, and one for each atlas page
+    VkDescriptorPoolSize poolSize = {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, OPX_MAX_TEXTURES + 4 + OPX_ATLAS_MAX_PAGES};
     VkDescriptorPoolCreateInfo poolInfo = {0};
     poolInfo.sType         = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
     poolInfo.flags         = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT;
-    poolInfo.maxSets       = OPX_MAX_TEXTURES + 1 + OPX_ATLAS_MAX_PAGES;
+    poolInfo.maxSets       = OPX_MAX_TEXTURES + 4 + OPX_ATLAS_MAX_PAGES;
     poolInfo.poolSizeCount = 1;
     poolInfo.pPoolSizes    = &poolSize;
     if (vkCreateDescriptorPool(r->device, &poolInfo, NULL, &r->descriptorPool) != VK_SUCCESS)
@@ -109,7 +109,7 @@ static bool create_layout(OPXSpriteRenderer* r) {
     return vkCreatePipelineLayout(r->device, &plInfo, NULL, &r->pipelineLayout) == VK_SUCCESS;
 }
 
-static bool create_pipeline_from(OPXSpriteRenderer* r, const char* vertPath, const char* fragPath, bool glow, bool tiles,
+static bool create_pipeline_from(OPXSpriteRenderer* r, const char* vertPath, const char* fragPath, OPXBlend mode, bool tiles,
                                  VkPipeline* pipeline) {
     VkShaderModule vert = opx_vk_load_shader(r->device, vertPath);
     VkShaderModule frag = opx_vk_load_shader(r->device, fragPath);
@@ -128,6 +128,11 @@ static bool create_pipeline_from(OPXSpriteRenderer* r, const char* vertPath, con
     stages[1].stage  = VK_SHADER_STAGE_FRAGMENT_BIT;
     stages[1].module = frag;
     stages[1].pName  = "main";
+    // opx_blend in opxium.glsl; a shader that does not have it does not mind
+    const int32_t blendConstant = (int32_t)mode;
+    const VkSpecializationMapEntry constantEntry = {0, 0, sizeof(blendConstant)};
+    const VkSpecializationInfo constants = {1, &constantEntry, sizeof(blendConstant), &blendConstant};
+    stages[1].pSpecializationInfo = &constants;
 
     VkVertexInputBindingDescription bindingDesc = {0, sizeof(SpriteInstance), VK_VERTEX_INPUT_RATE_INSTANCE};
     VkVertexInputAttributeDescription attrs[5] = {
@@ -172,11 +177,22 @@ static bool create_pipeline_from(OPXSpriteRenderer* r, const char* vertPath, con
     VkPipelineColorBlendAttachmentState blendAttachment = {0};
     blendAttachment.blendEnable         = VK_TRUE;
     blendAttachment.srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
-    blendAttachment.dstColorBlendFactor = glow ? VK_BLEND_FACTOR_ONE : VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+    blendAttachment.dstColorBlendFactor = mode == OPX_BLEND_ADD ? VK_BLEND_FACTOR_ONE : VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
     blendAttachment.colorBlendOp        = VK_BLEND_OP_ADD;
     blendAttachment.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
     blendAttachment.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
     blendAttachment.alphaBlendOp        = VK_BLEND_OP_ADD;
+    // For these opx_blended has multiplied the colour by its alpha already
+    if (mode == OPX_BLEND_MULTIPLY) {
+        blendAttachment.srcColorBlendFactor = VK_BLEND_FACTOR_DST_COLOR;
+    } else if (mode == OPX_BLEND_SCREEN) {
+        blendAttachment.srcColorBlendFactor = VK_BLEND_FACTOR_ONE;
+        blendAttachment.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_COLOR;
+    } else if (mode == OPX_BLEND_SUBTRACT) {
+        blendAttachment.srcColorBlendFactor = VK_BLEND_FACTOR_ONE;
+        blendAttachment.dstColorBlendFactor = VK_BLEND_FACTOR_ONE;
+        blendAttachment.colorBlendOp        = VK_BLEND_OP_REVERSE_SUBTRACT;
+    }
     blendAttachment.colorWriteMask      = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
                                           VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
 
@@ -211,17 +227,36 @@ static bool create_pipeline_from(OPXSpriteRenderer* r, const char* vertPath, con
     return res == VK_SUCCESS;
 }
 
-static bool create_pipeline(OPXSpriteRenderer* r, const char* fragPath, bool glow, VkPipeline* pipeline) {
-    return create_pipeline_from(r, r->vertPath, fragPath, glow, false, pipeline);
+static bool create_pipeline(OPXSpriteRenderer* r, const char* fragPath, OPXBlend mode, VkPipeline* pipeline) {
+    return create_pipeline_from(r, r->vertPath, fragPath, mode, false, pipeline);
 }
 
 // The shader twice: for sprites that cover what is behind them and for sprites that glow
 static bool create_pipelines(OPXSpriteRenderer* r, const char* fragPath, VkPipeline* plain, VkPipeline* glow) {
     *plain = *glow = VK_NULL_HANDLE;
-    if (create_pipeline(r, fragPath, false, plain) && create_pipeline(r, fragPath, true, glow)) return true;
+    if (create_pipeline(r, fragPath, OPX_BLEND_ALPHA, plain) && create_pipeline(r, fragPath, OPX_BLEND_ADD, glow)) return true;
     if (*plain) vkDestroyPipeline(r->device, *plain, NULL);
     *plain = *glow = VK_NULL_HANDLE;
     return false;
+}
+
+static void drop_blends(OPXSpriteRenderer* r, uint32_t shader) {
+    for (int m = 0; m < OPX_BLEND_COUNT; m++) {
+        if (r->blendPipelines[shader][m]) vkDestroyPipeline(r->device, r->blendPipelines[shader][m], NULL);
+        r->blendPipelines[shader][m] = VK_NULL_HANDLE;
+    }
+}
+
+// The pipeline a sprite is drawn with. Most games never use the rarer ways, so those are made when asked for.
+static VkPipeline sprite_pipeline(OPXSpriteRenderer* r, uint32_t shader, const OPXSpriteDraw* s) {
+    if (s->glow || s->blend == OPX_BLEND_ADD) return r->glowPipelines[shader];
+    if (s->blend <= OPX_BLEND_ALPHA || s->blend >= OPX_BLEND_COUNT) return r->pipelines[shader];
+    VkPipeline* p = &r->blendPipelines[shader][s->blend];
+    if (!*p && (!r->shaderPaths[shader] || !create_pipeline(r, r->shaderPaths[shader], s->blend, p))) {
+        *p = VK_NULL_HANDLE;
+        return r->pipelines[shader];
+    }
+    return *p;
 }
 
 // ── Lifecycle ─────────────────────────────────────────────────────────────────
@@ -237,7 +272,7 @@ static bool make_vertex_buffer(OPXSpriteRenderer* r, int frame, uint32_t sprites
     r->vertexMemory[frame] = VK_NULL_HANDLE;
     r->vertexCapacity[frame] = 0;
 
-    const VkDeviceSize size = sizeof(SpriteInstance) * (VkDeviceSize)sprites;
+    const VkDeviceSize size = sizeof(SpriteInstance) * ((VkDeviceSize)sprites + 1);   // and one for the whole screen
     if (!opx_vk_create_buffer(r->device, r->physicalDevice, size, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
                               VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
                               &r->vertexBuffers[frame], &r->vertexMemory[frame]) ||
@@ -344,6 +379,7 @@ void opx_sprites_destroy(OPXSpriteRenderer* r) {
     for (int i = 0; i < OPX_MAX_SHADERS; i++) {
         if (r->pipelines[i]) vkDestroyPipeline(r->device, r->pipelines[i], NULL);
         if (r->glowPipelines[i]) vkDestroyPipeline(r->device, r->glowPipelines[i], NULL);
+        drop_blends(r, i);
     }
     if (r->pipelineLayout) vkDestroyPipelineLayout(r->device, r->pipelineLayout, NULL);
     if (r->descriptorPool) vkDestroyDescriptorPool(r->device, r->descriptorPool, NULL);
@@ -356,14 +392,14 @@ void opx_sprites_destroy(OPXSpriteRenderer* r) {
 
 // ── Textures ──────────────────────────────────────────────────────────────────
 
-static bool make_set(OPXSpriteRenderer* r, VkImageView view, VkDescriptorSet* set) {
+bool opx_sprites_make_set(OPXSpriteRenderer* r, VkImageView view, VkSampler sampler, VkDescriptorSet* set) {
     VkDescriptorSetAllocateInfo setInfo = {0};
     setInfo.sType              = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
     setInfo.descriptorPool     = r->descriptorPool;
     setInfo.descriptorSetCount = 1;
     setInfo.pSetLayouts        = &r->descriptorLayout;
-    if (vkAllocateDescriptorSets(r->device, &setInfo, set) != VK_SUCCESS) return false;
-    VkDescriptorImageInfo imageInfo = {r->sampler, view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+    if (!*set && vkAllocateDescriptorSets(r->device, &setInfo, set) != VK_SUCCESS) { *set = VK_NULL_HANDLE; return false; }
+    VkDescriptorImageInfo imageInfo = {sampler, view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
     VkWriteDescriptorSet write = {0};
     write.sType           = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
     write.dstSet          = *set;
@@ -372,6 +408,20 @@ static bool make_set(OPXSpriteRenderer* r, VkImageView view, VkDescriptorSet* se
     write.pImageInfo      = &imageInfo;
     vkUpdateDescriptorSets(r->device, 1, &write, 0, NULL);
     return true;
+}
+
+static bool make_set(OPXSpriteRenderer* r, VkImageView view, VkDescriptorSet* set) {
+    *set = VK_NULL_HANDLE;
+    return opx_sprites_make_set(r, view, r->sampler, set);
+}
+
+OPXTextureHandle opx_texture_adopt(OPXSpriteRenderer* r, VkDescriptorSet set, int width, int height) {
+    for (uint32_t i = 0; i < OPX_MAX_TEXTURES; i++) {
+        if (r->textures[i].used) continue;
+        r->textures[i] = (OPXTexture){.used = true, .width = width, .height = height, .set = set};
+        return (OPXTextureHandle){i};
+    }
+    return OPX_INVALID_TEXTURE;
 }
 
 // A texture with an image of its own
@@ -498,7 +548,8 @@ OPXTextureHandle opx_texture_create(OPXSpriteRenderer* r, int width, int height,
         if (!r->textures[i].used) { slot = i; break; }
     }
     if (slot == OPX_MAX_TEXTURES) {
-        fprintf(stderr, "[Opxium Sprites] Out of texture slots (max %d)\n", OPX_MAX_TEXTURES);
+        fprintf(stderr, "[Opxium Sprites] No room for %s: there are %d textures already\n", r->loading ? r->loading : "a picture",
+                OPX_MAX_TEXTURES);
         return OPX_INVALID_TEXTURE;
     }
     return upload_texture(r, &r->textures[slot], width, height, rgba) ? (OPXTextureHandle){slot} : OPX_INVALID_TEXTURE;
@@ -633,7 +684,7 @@ OPXShaderHandle opx_shader_load(OPXSpriteRenderer* r, const char* fragSpvPath) {
         r->shaderPaths[i] = copy_string(fragSpvPath);
         return (OPXShaderHandle){i};
     }
-    fprintf(stderr, "[Opxium Sprites] Out of shader slots (max %d)\n", OPX_MAX_SHADERS);
+    fprintf(stderr, "[Opxium Sprites] %s is not used: there is room for %d shaders, one of them the engine's own\n", fragSpvPath, OPX_MAX_SHADERS);
     return OPX_DEFAULT_SHADER;
 }
 
@@ -645,6 +696,7 @@ bool opx_shader_reload(OPXSpriteRenderer* r, OPXShaderHandle shader, const char*
     if (r->glowPipelines[shader.id]) vkDestroyPipeline(r->device, r->glowPipelines[shader.id], NULL);
     r->pipelines[shader.id]     = fresh;
     r->glowPipelines[shader.id] = freshGlow;
+    drop_blends(r, shader.id);   // made again when next used
     if (r->tilePipelines[shader.id]) vkDestroyPipeline(r->device, r->tilePipelines[shader.id], NULL);
     r->tilePipelines[shader.id] = VK_NULL_HANDLE;   // made again when tiles next use it
     free(r->shaderPaths[shader.id]);
@@ -882,7 +934,7 @@ void opx_tile_chunk_draw(OPXSpriteRenderer* r, int chunk, const OPXTileLook* loo
 static VkPipeline tile_pipeline(OPXSpriteRenderer* r, uint32_t shader) {
     if (shader >= OPX_MAX_SHADERS || !r->pipelines[shader] || !r->shaderPaths[shader]) shader = 0;
     if (!r->tilePipelines[shader] &&
-        !create_pipeline_from(r, r->tileVertPath, r->shaderPaths[shader], false, true, &r->tilePipelines[shader])) {
+        !create_pipeline_from(r, r->tileVertPath, r->shaderPaths[shader], OPX_BLEND_ALPHA, true, &r->tilePipelines[shader])) {
         fprintf(stderr, "[Opxium Sprites] Cannot make the tile shader; tiles are drawn as sprites from now on\n");
         r->tilesOff = true;
         return VK_NULL_HANDLE;
@@ -948,7 +1000,7 @@ static void emit_sprite(const OPXSpriteRenderer* r, const OPXSpriteDraw* s, cons
     out->origin[0] = s->origin.x * size.x;
     out->origin[1] = s->origin.y * size.y;
     out->rotation = s->rotation;
-    out->flip = (float)((s->flipX ? 1 : 0) | (s->flipY ? 2 : 0));
+    out->flip = (float)((s->flipX ? 1 : 0) | (s->flipY ? 2 : 0) | (s->solid ? 4 : 0));
     OPXRect from, kept;
     texture_part(tex, src, &from, &kept);
     out->rect[0] = (ox + from.x) / pageW;
@@ -962,6 +1014,43 @@ static void emit_sprite(const OPXSpriteRenderer* r, const OPXSpriteDraw* s, cons
     for (int i = 0; i < 3; i++)
         out->color[i] = r->srgbTarget ? r->srgbTable[s->color[i]] : (float)s->color[i] / 255.0f;
     out->color[3] = (float)s->color[3] / 255.0f;
+}
+
+void opx_sprites_record_picture(OPXSpriteRenderer* r, VkCommandBuffer cmd, VkExtent2D extent, VkDescriptorSet set,
+                                OPXShaderHandle shader, const float params[4]) {
+    if (!r->mapped[r->frame] || r->vertexCapacity[r->frame] == 0) return;
+    const uint32_t spare = r->vertexCapacity[r->frame];   // the one place no sprite uses
+    ((SpriteInstance*)r->mapped[r->frame])[spare] = (SpriteInstance){
+        .size = {r->screenWidth, r->screenHeight}, .rect = {0, 0, 1, 1}, .color = {1, 1, 1, 1}, .kept = {0, 0, 1, 1}};
+    const uint32_t id = shader.id < OPX_MAX_SHADERS && r->pipelines[shader.id] ? shader.id : 0;
+    const VkViewport viewport = {0.0f, 0.0f, (float)extent.width, (float)extent.height, 0.0f, 1.0f};
+    const VkRect2D scissor = {{0, 0}, extent};
+    const VkDeviceSize offset = 0;
+    SpritePush push = {{r->screenWidth, r->screenHeight}, r->time, 0.0f, {params[0], params[1], params[2], params[3]}};
+    vkCmdSetViewport(cmd, 0, 1, &viewport);
+    vkCmdSetScissor(cmd, 0, 1, &scissor);
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->pipelines[id]);
+    vkCmdBindVertexBuffers(cmd, 0, 1, &r->vertexBuffers[r->frame], &offset);
+    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->pipelineLayout, 0, 1, &set, 0, NULL);
+    vkCmdPushConstants(cmd, r->pipelineLayout, PUSH_STAGES, 0, sizeof(push), &push);
+    vkCmdDraw(cmd, 6, 1, 0, spare);
+    r->drawCalls++;
+}
+
+void opx_sprite_outline(OPXSpriteRenderer* r, const OPXSpriteDraw* sprite, uint32_t color, float thickness) {
+    static const float AROUND[8][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {0.7f, 0.7f}, {-0.7f, 0.7f}, {0.7f, -0.7f}, {-0.7f, -0.7f}};
+    OPXSpriteDraw s = *sprite;
+    s.solid = true;
+    s.glow = false;
+    s.blend = OPX_BLEND_ALPHA;
+    s.shader = OPX_DEFAULT_SHADER;
+    s.color[0] = (uint8_t)(color >> 16);
+    s.color[1] = (uint8_t)(color >> 8);
+    s.color[2] = (uint8_t)color;
+    for (int i = 0; i < 8; i++) {
+        s.pos = vec2(sprite->pos.x + AROUND[i][0] * thickness, sprite->pos.y + AROUND[i][1] * thickness);
+        opx_sprite_draw(r, &s);
+    }
 }
 
 void opx_sprites_record(OPXSpriteRenderer* r, VkCommandBuffer cmd, VkExtent2D extent) {
@@ -1043,7 +1132,7 @@ void opx_sprites_record(OPXSpriteRenderer* r, VkCommandBuffer cmd, VkExtent2D ex
         const uint32_t shader = s->shader.id < OPX_MAX_SHADERS && r->pipelines[s->shader.id] ? s->shader.id : 0;
 
         // Sprites in a row that look the same to the GPU go in one draw call
-        const VkPipeline pipeline = s->glow ? r->glowPipelines[shader] : r->pipelines[shader];
+        const VkPipeline pipeline = sprite_pipeline(r, shader, s);
         const bool newShader = pipeline != runPipeline;
         const bool newParams = newShader || memcmp(push.params, s->params, sizeof(push.params)) != 0;
         if (tex->set != runSet || newParams) {

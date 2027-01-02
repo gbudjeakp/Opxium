@@ -32,7 +32,7 @@ typedef struct {
     uint8_t  flags;
 } OPXTile;
 
-typedef struct {
+typedef struct OPXTilemap {
     int      width;
     int      height;
     float    tileSize;   // world units per tile edge

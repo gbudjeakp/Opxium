@@ -6,7 +6,8 @@
 
 bool features_init(Features* f, OpxiumEngine* engine) {
     if (!movement_init(&f->movement) || !worlds_init(&f->worlds) || !heights_init(&f->heights, engine) ||
-        !sparks_init(&f->sparks) || !toolkit_init(&f->toolkit, engine)) return false;
+        !sparks_init(&f->sparks) || !toolkit_init(&f->toolkit, engine) || !fight_init(&f->fight, engine) ||
+        !night_init(&f->night, engine)) return false;
     widgets_page_reset(&f->widgets);
     story_page_init(&f->story, engine);
     crates_init(&f->crates, engine);
@@ -32,6 +33,8 @@ void features_shutdown(Features* f) {
     worlds_shutdown(&f->worlds);
     opx_particles_destroy(&f->sparks.particles);
     story_page_shutdown(&f->story);
+    fight_shutdown(&f->fight);
+    night_shutdown(&f->night);
 }
 
 void features_save(Features* f, OpxiumEngine* engine) {
@@ -84,6 +87,8 @@ void features_update(OpxiumEngine* engine, float dt, void* userData) {
         case PAGE_TOOLKIT: toolkit_update(&f->toolkit, engine); break;
         case PAGE_WIDGETS: widgets_page_update(&f->widgets, dt); break;
         case PAGE_STORY:   story_page_update(&f->story, engine); break;
+        case PAGE_FIGHT:   fight_update(&f->fight, engine, dt); break;
+        case PAGE_NIGHT:   night_update(&f->night, engine, dt); break;
         default:           movement_update(&f->movement, engine); break;
     }
 }
@@ -98,7 +103,9 @@ void features_fixed_update(OpxiumEngine* engine, float dt, void* userData) {
         case PAGE_SPARKS:
         case PAGE_INTERFACE:
         case PAGE_WIDGETS:
-        case PAGE_STORY: break;
+        case PAGE_STORY:
+        case PAGE_FIGHT:
+        case PAGE_NIGHT: break;
         case PAGE_TOOLKIT:
             engine->cameraShake.strength = f->widgets.shake ? 12.0f : 0.0f;   // the switch on the next page
             toolkit_fixed_update(&f->toolkit, engine, dt);
@@ -120,6 +127,8 @@ void features_draw(OpxiumEngine* engine, float dt, void* userData) {
         case PAGE_WIDGETS:
         case PAGE_STORY: break;
         case PAGE_TOOLKIT: toolkit_draw(&f->toolkit, engine); break;
+        case PAGE_FIGHT:   fight_draw(&f->fight, engine); break;
+        case PAGE_NIGHT:   night_draw(&f->night, engine); break;
         default:           movement_draw(&f->movement, engine); break;
     }
 }

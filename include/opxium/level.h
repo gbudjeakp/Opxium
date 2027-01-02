@@ -72,8 +72,10 @@ typedef struct OPXLevel {
     void (*build)(OPXScene* scene, void* userData);
 
     float       zoom;            // 0 = 1
-    float       heightScale;     // pixels per height level; 0 = half a tile
+    float       heightScale;     // pixels per height level; 0 = half a tile (a quarter for ISOMETRIC)
     uint8_t     background[3];   // RGB
+    uint8_t     ambient[3];      // RGB, the light everywhere (see opx_ambient); left out: daylight
+    float       diamondH;        // ISOMETRIC: height of a tile's diamond in pixels; 0 = half its width
     const char* music;           // under audio/
 } OPXLevel;
 

@@ -184,6 +184,56 @@ static void test_keys(void) {
     opx_ui_keys(false);
 }
 
+// A grid beside a long list: the keys go where things are, and the list follows them
+static int   picked;
+static float listY;
+static bool  show;
+static void list_frame(OPXUIInput input) {
+    uint32_t list = 0;
+    opx_uirender_begin(&renderer, 0, 800, 600, 1);
+    opx_clay_ui_begin(&clay, &input, 800, 600, 1.0f / 60);
+    CLAY(CLAY_ID("All"), {.layout = {.childGap = 20, .padding = CLAY_PADDING_ALL(10)}}) {
+        CLAY(CLAY_ID("Left"), {.layout = {.sizing = {CLAY_SIZING_FIXED(200), CLAY_SIZING_FIT(0)}, .layoutDirection = CLAY_TOP_TO_BOTTOM}}) {
+            OPX_UI_SCROLL(120) {
+                list = Clay_GetOpenElementId();
+                for (int i = 0; i < 30; i++) {
+                    if (opx_ui_button(opx_ui_string("Row %d", i).chars)) picked = i;
+                    if (i == 20 && show) opx_ui_scroll_here();
+                }
+            }
+        }
+        if (opx_ui_button("Beside")) picked = 100;
+    }
+    opx_clay_ui_end(&clay, 1.0f / 60);
+    const Clay_ScrollContainerData at = Clay_GetScrollContainerData((Clay_ElementId){.id = list});
+    listY = at.found ? at.scrollPosition->y : 1;
+}
+
+static void test_lists(void) {
+    const OPXUIInput still = {.mouseX = 700, .mouseY = 500};
+    OPXUIInput down = still, up = still, right = still, left = still, accept = still;
+    down.navDown = up.navUp = right.navRight = left.navLeft = accept.navAccept = true;
+    opx_ui_keys(true);
+    list_frame(still); list_frame(still);
+    list_frame(down);                                            // shows the highlight
+    for (int i = 0; i < 10; i++) { list_frame(down); list_frame(still); }
+    list_frame(accept);
+    CHECK(picked == 10 && listY < -200);                         // and it was scrolled to
+    const float there = listY;
+    for (int i = 0; i < 10; i++) { list_frame(up); list_frame(still); }
+    list_frame(accept);
+    CHECK(picked == 0 && listY > there && listY > -10);
+    list_frame(right); list_frame(still); list_frame(accept);
+    CHECK(picked == 100);
+    list_frame(left); list_frame(still); list_frame(accept);
+    CHECK(picked == 0);
+    opx_ui_keys(false);
+
+    show = true;  list_frame(still);                             // straight to a row, without keys
+    show = false; list_frame(still);
+    CHECK(listY < there);
+}
+
 static void test_slider_drag(void) {
     Menu m = {.volume = 0.5f, .lives = 3};
     OPXUIInput still = {.mouseX = 700, .mouseY = 10};
@@ -367,6 +417,7 @@ int main(void) {
     test_clicks();
     test_keys();
     test_slider_drag();
+    test_lists();
     test_dialog();
     test_theme_and_text();
     test_menus();

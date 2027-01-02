@@ -39,10 +39,20 @@
 #include "spatial.h"
 #include "translate.h"
 #include "run.h"
+#include "strokes.h"
+#include "brain.h"
+#include "flow.h"
+#include "items.h"
+#include "clock.h"
+#include "attack.h"
+#include "screen.h"
+#include "loading.h"
+#include "popup.h"
+#include "debug.h"
 
 // Version info
 #define OPXIUM_VERSION_MAJOR 0
-#define OPXIUM_VERSION_MINOR 6
+#define OPXIUM_VERSION_MINOR 7
 #define OPXIUM_VERSION_PATCH 0
 
 #define OPXIUM_MAKE_VERSION(major, minor, patch) \
