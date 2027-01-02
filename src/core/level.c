@@ -86,11 +86,17 @@ bool opx_level_build(OPXScene* scene, const char* name, const OPXLevel* level, c
     snprintf(scene->name, sizeof(scene->name), "%s", name);
     scene->mode        = level->mode;
     scene->zoom        = level->zoom > 0.0f ? level->zoom : 1.0f;
-    scene->heightScale = level->heightScale > 0.0f ? level->heightScale : tileSize * 0.5f;
+    scene->heightScale = level->heightScale > 0.0f ? level->heightScale
+                       : level->mode == OPX_SCENE_ISOMETRIC ? tileSize * 0.25f : tileSize * 0.5f;
+    scene->diamondH    = level->diamondH;
     scene->music       = OPX_INVALID_SOUND;
     if (level->background[0] || level->background[1] || level->background[2]) {
         scene->hasBackground = true;
         memcpy(scene->background, level->background, sizeof(scene->background));
+    }
+    if (level->ambient[0] || level->ambient[1] || level->ambient[2]) {
+        scene->hasAmbient = true;
+        memcpy(scene->ambient, level->ambient, sizeof(scene->ambient));
     }
     if (level->music) snprintf(scene->musicFile, sizeof(scene->musicFile), "%s", level->music);
 

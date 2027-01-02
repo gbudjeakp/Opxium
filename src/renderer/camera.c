@@ -1,4 +1,5 @@
 #include "opxium/camera.h"
+#include "opxium/tilemap.h"
 #include <math.h>
 
 OPXCamera opx_camera_default(void) {
@@ -43,7 +44,30 @@ Vec2 opx_camera_screen_to_world(const OPXCamera* cam, Vec2 screen, float z) {
     return vec2((a + b) * 0.5f * cam->tileSize, (b - a) * 0.5f * cam->tileSize);
 }
 
+Vec2 opx_camera_turn(const OPXCamera* cam, Vec2 direction) {
+    if (cam->projection != OPX_PROJ_ISO) return direction;
+    const float a = direction.x / cam->isoTileW, b = direction.y / cam->isoTileH;
+    return vec2_scale(vec2_norm(vec2(a + b, b - a)), vec2_len(direction));
+}
+
+static float ground_height(const OPXTilemap* map, int x, int y) {
+    const OPXTile* t = opx_tilemap_at(map, x, y);
+    return t ? (float)t->height : 0.0f;
+}
+
+// Raised tiles are drawn at the depth x + y of their corner (see tilemap_draw.c). Something that
+// stands on a tile goes after that tile, and after the two in front of it if they are no higher than
+// its feet, so that its feet are not cut off; but before them if they are, since they hide it.
+static float iso_depth_on(const OPXCamera* cam, Vec3 world) {
+    const float x = world.x / cam->tileSize, y = world.y / cam->tileSize;
+    const float tx = floorf(x), ty = floorf(y);
+    const bool hidden = ground_height(cam->ground, (int)tx + 1, (int)ty) > world.z + 0.5f ||
+                        ground_height(cam->ground, (int)tx, (int)ty + 1) > world.z + 0.5f;
+    return tx + ty + (hidden ? 0.5f : 1.1f) + 0.15f * (x - tx + y - ty) + world.z * 0.001f;
+}
+
 float opx_camera_depth(const OPXCamera* cam, Vec3 world) {
+    if (cam->projection == OPX_PROJ_ISO && cam->ground && cam->ground->tiles) return iso_depth_on(cam, world);
     if (cam->projection == OPX_PROJ_ISO) return (world.x + world.y) / cam->tileSize + world.z * 0.001f;
     return world.y + world.z * 0.001f;
 }
@@ -55,6 +79,11 @@ void opx_camera_follow(OPXCamera* cam, Vec2 target, float dt, float speed) {
 }
 
 void opx_camera_clamp(OPXCamera* cam, Vec2 worldMin, Vec2 worldMax) {
+    if (cam->projection == OPX_PROJ_ISO) {
+        cam->position.x = fminf(fmaxf(cam->position.x, worldMin.x), worldMax.x);
+        cam->position.y = fminf(fmaxf(cam->position.y, worldMin.y), worldMax.y);
+        return;
+    }
     float halfW = cam->viewW * 0.5f / cam->zoom;
     float halfH = cam->viewH * 0.5f / cam->zoom;
     float minX = worldMin.x + halfW, maxX = worldMax.x - halfW;

@@ -163,8 +163,60 @@ void story_page_shutdown(StoryPage* s);
 void story_page_update(StoryPage* s, OpxiumEngine* engine);
 void story_page_ui(StoryPage* s, OpxiumEngine* engine);   // ui/story_page.c
 
+// ── Page 11: a crowd after one hero ───────────────────────────────────────────
+
+#define FIGHT_FOES 14
+
+typedef struct {
+    Vec2      at, facing;
+    int       health, heard;
+    float     hurt;
+    OPXMemory memory;
+    OPXAttack bite;
+} Foe;
+
+typedef struct {
+    OPXTilemap     map;
+    OPXFlow        flow;
+    OPXTileCoord   goal;
+    OPXWorldSenses noises;
+    OPXTokens      turns;
+    Foe            foes[FIGHT_FOES];
+    Vec2           hero, look;
+    OPXStats       stats;
+    OPXArtPlayer   player;
+    OPXArtMachine  states;
+    OPXAttack      swing;
+    OPXTrail       trail;
+    OPXGhosts      ghosts;
+    float          dash, time;
+    int            felled;
+} Fight;
+
+bool fight_init(Fight* f, OpxiumEngine* engine);
+void fight_shutdown(Fight* f);
+void fight_update(Fight* f, OpxiumEngine* engine, float dt);
+void fight_draw(Fight* f, OpxiumEngine* engine);
+
+// ── Page 12: an isometric courtyard at night ──────────────────────────────────
+
+typedef struct {
+    OPXTilemap      map;
+    OPXTileset      tiles;
+    OPXArt*         heroArt;
+    OPXShaderHandle shockwave;
+    Vec2            hero, burst;
+    OPXTileCoord    picked;
+    float           time, age, reach, night;
+} Night;
+
+bool night_init(Night* n, OpxiumEngine* engine);
+void night_shutdown(Night* n);
+void night_update(Night* n, OpxiumEngine* engine, float dt);
+void night_draw(Night* n, OpxiumEngine* engine);
+
 typedef enum { PAGE_MOVEMENT, PAGE_WORLDS, PAGE_HEIGHTS, PAGE_CRATES, PAGE_MACHINES, PAGE_SPARKS, PAGE_INTERFACE,
-               PAGE_TOOLKIT, PAGE_WIDGETS, PAGE_STORY, PAGE_COUNT } Page;
+               PAGE_TOOLKIT, PAGE_WIDGETS, PAGE_STORY, PAGE_FIGHT, PAGE_NIGHT, PAGE_COUNT } Page;
 
 typedef struct {
     Page         page;
@@ -177,6 +229,8 @@ typedef struct {
     Toolkit      toolkit;
     WidgetsPage  widgets;
     StoryPage    story;
+    Fight        fight;
+    Night        night;
     bool         menuOpen;
     char         rebinding[OPX_ACTION_NAME_MAX];   // the action waiting for a key, or ""
     char         message[96];  // last thing the menu did

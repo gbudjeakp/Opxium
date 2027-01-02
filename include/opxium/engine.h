@@ -15,12 +15,16 @@
 #include "widgets.h"
 #include "sprite_renderer.h"
 #include "camera.h"
+#include "screen.h"
 #include "assets.h"
+#include "loading.h"
 #include "scene.h"
 #include "level.h"
 #include "project.h"
 #include "input.h"
 #include "tween.h"
+#include "popup.h"
+#include "debug.h"
 
 #define MAX_FRAMES_IN_FLIGHT 2
 
@@ -94,6 +98,7 @@ struct OpxiumEngine {
     OPXCamera         camera;
     OPXShake          cameraShake;     // see opx_camera_shake
     bool              spritesReady;
+    OPXScreen         screen;          // light and effects over the whole picture, see screen.h
 
     // Loaded files (see assets.h) and the current scene (see scene.h)
     OPXAssetMap       textureCache;
@@ -104,8 +109,11 @@ struct OpxiumEngine {
     OPXScene          scene;
     bool              sceneLoaded;
     char              pendingScene[OPX_SCENE_NAME_MAX];
+    Vec3              inSight[16];              // see opx_scene_keep_in_sight
+    int               inSightCount;
     OPXLevelEntry     levels[OPX_MAX_LEVELS];   // written in C; see level.h
     int               levelCount;
+    struct OPXLoader* loader;                   // reads files ahead, see loading.h
     OPXArt**          arts;
     int               artCount;
     OPXAssetWatch*    watches;                  // files to read again when they change
@@ -136,8 +144,13 @@ struct OpxiumEngine {
     uint32_t         fadeColor;                     // 0xRRGGBB
     char             fadeScene[OPX_SCENE_NAME_MAX]; // changed to once the screen is covered
     OPXSoundHandle   music;                         // see opx_music_play
+    OPXPopup         popups[OPX_MAX_POPUPS];        // see popup.h
+    int              popupCount;
+    int              popupsMade;
+    OPXDebug         debug;                         // what F3 shows, see debug.h
     OPXEvents        events;                        // the game's events, see events.h
     bool             softwareGpu;     // no GPU: the picture is drawn by the processor (slower)
+    char             savePicture[65]; // the slot to take a picture for, see opx_save_take_picture
     double           redrawUntil;     // lowPower: draw at the full rate until then (opx_redraw)
 
     // Game hooks

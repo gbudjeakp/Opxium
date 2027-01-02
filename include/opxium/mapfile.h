@@ -24,12 +24,12 @@
 //   LDtk   IntGrid values named like the bools above ("wall", "ladder", ...), or enum tags with those
 //          names on tiles of the tileset. An IntGrid layer called "collision" makes every value solid.
 //
-// Custom properties of the map (Tiled) or level fields (LDtk) set the rest: mode ("sideview2d" or
+// Custom properties of the map (Tiled) or level fields (LDtk) set the rest: mode ("isometric", "sideview2d" or
 // "topdown25d"), zoom, heightScale and music.
 //
 // Not supported: Tiled's XML files (.tmx; save as JSON instead), infinite Tiled maps, compressed
 // tile layers (use CSV or uncompressed Base64), tiles from more than one tileset picture in one map,
-// flipped and turned tiles (drawn unturned), and isometric or hexagonal maps.
+// flipped and turned tiles (drawn unturned), and hexagonal maps.
 
 // Reads a file next to the map (an external tileset, a level saved in its own file): `path` is
 // relative to the map's folder. Returns text from malloc, or NULL.

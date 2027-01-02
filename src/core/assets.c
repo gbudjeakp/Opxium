@@ -5,6 +5,7 @@
 #include "opxium/assets.h"
 #include "opxium/engine.h"
 #include "platform.h"
+#include "loader.h"
 #include <dirent.h>
 #include <math.h>
 #include <stdio.h>
@@ -136,6 +137,10 @@ static bool asset_path(const OpxiumEngine* engine, const char* relative, char* p
     return false;
 }
 
+bool opx_assets_path(const OpxiumEngine* engine, const char* relative, char* path, size_t capacity) {
+    return relative && *relative && opx_project_resolve(&engine->project, OPX_DIR_ASSETS, relative, path, capacity);
+}
+
 static bool exists(const char* path) { struct stat st; return stat(path, &st) == 0; }
 
 // ── Art ───────────────────────────────────────────────────────────────────────
@@ -152,7 +157,9 @@ static void set_trimmed(OpxiumEngine* engine, const OPXArt* art, OPXTextureHandl
 // Gives the picture to the GPU; the copy in memory is not needed after that
 static void upload_art(OpxiumEngine* engine, OPXArt* art) {
     if (engine->spritesReady) {
+        engine->sprites.loading = art->name;
         art->texture = opx_texture_create(&engine->sprites, art->imageW, art->imageH, art->pixels);
+        engine->sprites.loading = NULL;
         set_trimmed(engine, art, art->texture);
     }
     free(art->pixels);
@@ -187,8 +194,20 @@ static OPXArt* new_art(OpxiumEngine* engine) {
     return art;
 }
 
+bool opx_assets_has_art(const OpxiumEngine* engine, const char* relative, OPXArtCut cut) { return find_art(engine, relative, cut) != NULL; }
+
+void opx_assets_take_art(OpxiumEngine* engine, const char* relative, const char* path, OPXArtCut cut, OPXArt* read) {
+    OPXArt* art = new_art(engine);
+    *art = *read;
+    snprintf(art->name, sizeof(art->name), "%s", relative);
+    art->cut = cut;
+    upload_art(engine, art);
+    watch(engine, OPX_WATCH_ART, relative, path, 0, art);
+}
+
 static OPXArt* load_art(OpxiumEngine* engine, const char* relative, OPXArtCut cut) {
     OPXArt* art = find_art(engine, relative ? relative : "", cut);
+    if (!art && opx_loader_claim_art(engine, relative, cut)) art = find_art(engine, relative, cut);
     if (art) return art;
     art = new_art(engine);
 
@@ -237,6 +256,12 @@ static bool reload_art(OpxiumEngine* engine, OPXArt* art, const char* path) {
     for (int i = 0; i < art->clipCount; i++) {
         const OPXArtClip* c = &art->clips[i];
         if (c->fromCode) opx_art_clip(&fresh, c->name, c->first, c->count, c->fps);
+    }
+    for (int i = 0; i < art->eventCount; i++)
+        if (art->events[i].fromCode) opx_art_add_event(&fresh, art->events[i].name, art->events[i].frame);
+    for (int i = 0; i < art->boxCount; i++) {
+        const OPXArtBox* b = &art->boxes[i];
+        if (b->fromCode) opx_art_add_box(&fresh, b->name, b->first, b->count, b->rect);
     }
     if (engine->spritesReady) {
         if (art->texture.id == OPX_INVALID_TEXTURE.id)
@@ -377,6 +402,7 @@ void opx_assets_reload_changed(OpxiumEngine* engine) {
 }
 
 void opx_assets_free(OpxiumEngine* engine) {
+    opx_loader_free(engine);
     opx_art_forget_packed();
     for (int i = 0; i < engine->artCount; i++) {
         opx_art_free(engine->arts[i]);
@@ -418,6 +444,15 @@ uint16_t opx_assets_font(OpxiumEngine* engine, const char* name) {
     return font > 0 ? (uint16_t)font : 0;
 }
 
+void opx_assets_take_texture(OpxiumEngine* engine, const char* relative, const char* path, int width, int height, const unsigned char* rgba) {
+    engine->sprites.loading = relative;
+    const OPXTextureHandle tex = opx_texture_create(&engine->sprites, width, height, rgba);
+    engine->sprites.loading = NULL;
+    if (tex.id == OPX_INVALID_TEXTURE.id) return;
+    opx_assetmap_add(&engine->textureCache, relative, tex.id);
+    watch(engine, OPX_WATCH_TEXTURE, relative, path, tex.id, NULL);
+}
+
 OPXTextureHandle opx_assets_texture(OpxiumEngine* engine, const char* relative) {
     if (!engine->spritesReady) {
         fprintf(stderr, "[Opxium Assets] Cannot load %s: the sprite renderer is not running\n", relative);
@@ -426,6 +461,7 @@ OPXTextureHandle opx_assets_texture(OpxiumEngine* engine, const char* relative) 
 
     uint32_t id;
     if (opx_assetmap_find(&engine->textureCache, relative, &id)) return (OPXTextureHandle){id};
+    if (opx_loader_claim_texture(engine, relative) && opx_assetmap_find(&engine->textureCache, relative, &id)) return (OPXTextureHandle){id};
 
     char path[OPX_PATH_MAX];
     if (!asset_path(engine, relative, path, sizeof(path))) return OPX_INVALID_TEXTURE;
@@ -436,8 +472,10 @@ OPXTextureHandle opx_assets_texture(OpxiumEngine* engine, const char* relative) 
     OPXTextureHandle tex = OPX_INVALID_TEXTURE;
     int w, h;
     unsigned char* packed = exists(path) ? NULL : opx_art_read_png(path, &w, &h);   // `opxium share` packed it
+    engine->sprites.loading = relative;
     if (packed) tex = opx_texture_create(&engine->sprites, w, h, packed);
     else tex = opx_texture_load(&engine->sprites, path);
+    engine->sprites.loading = NULL;
     free(packed);
     if (tex.id != OPX_INVALID_TEXTURE.id) {
         opx_assetmap_add(&engine->textureCache, relative, tex.id);

@@ -234,6 +234,129 @@ static void test_aseprite(void) {
     CHECK(accepted == 0);
 }
 
+static void note(Bytes* b, const char* words) {
+    size_t c = chunk(b, 0x2020);
+    b32(b, 1);
+    text(b, words);
+    end_chunk(b, c);
+}
+
+// Six frames with two tags; words on a tag and on a cel, and a slice that moves
+static void build_noted(Bytes* b) {
+    b->size = 0;
+    b32(b, 0); b16(b, 0xA5E0); b16(b, 6); b16(b, 8); b16(b, 8); b16(b, 32); b32(b, 1); b16(b, 100);
+    zeros(b, 128 - (int)b->size);
+    for (int i = 0; i < 6; i++) {
+        size_t f = frame(b, i == 0 ? 6 : i == 3 ? 2 : 1, 100);
+        if (i == 0) {
+            layer(b, 1, 0, 0, 255);
+            size_t t = chunk(b, 0x2018);
+            b16(b, 2); zeros(b, 8);
+            b16(b, 0); b16(b, 1); b8(b, 0); b16(b, 0); zeros(b, 10); text(b, "idle");
+            b16(b, 2); b16(b, 5); b8(b, 0); b16(b, 1); zeros(b, 10); text(b, "attack");
+            end_chunk(b, t);
+            note(b, "");
+            note(b, "swing hit:2,3 cancel:4 wrong:9 odd:x");
+            size_t c = chunk(b, 0x2022);
+            b32(b, 2); b32(b, 2); b32(b, 0); text(b, "reach");        // with a pivot
+            b32(b, 3); b32(b, 5); b32(b, 2); b32(b, 3); b32(b, 4); zeros(b, 8);
+            b32(b, 5); b32(b, 0); b32(b, 0); b32(b, 0); b32(b, 0); zeros(b, 8);   // gone again
+            end_chunk(b, c);
+        }
+        cel(b, 0, 0, 0, 8, 8, 10 * (i + 1), 255, false);
+        if (i == 3) note(b, "spark");
+        set32(b, f, b->size - f);
+    }
+    set32(b, 0, b->size);
+}
+
+static void test_events_and_boxes(void) {
+    static Bytes b;
+    build_noted(&b);
+    write_bytes(DIR "/noted.aseprite", b.data, b.size);
+    OPXArt art;
+    CHECK(opx_art_load(&art, DIR "/noted.aseprite", AUTO));
+    CHECK(art.eventCount == 5 && art.boxCount == 1);      // the wrong numbers are left out
+
+    OPXArtPlayer p = {0};
+    const char* names[4];
+    opx_art_play_once(&p, &art, "attack");
+    CHECK(!opx_art_event(&p, "swing"));
+    opx_art_update(&p, 0.0f);                             // paused: nothing has happened yet
+    CHECK(!opx_art_event(&p, "swing") && !opx_art_passed(&p, "swing"));
+    opx_art_update(&p, 0.01f);
+    CHECK(opx_art_event(&p, "swing") && opx_art_events(&p, names, 4) == 1);
+    opx_art_update(&p, 0.01f);
+    CHECK(opx_art_events(&p, names, 4) == 0);             // given once
+    opx_art_update(&p, 0.2f);                             // over two frames at once
+    CHECK(opx_art_events(&p, names, 4) == 3 && strcmp(names[0], "hit") == 0);
+    CHECK(opx_art_event(&p, "SPARK") && opx_art_passed(&p, "hit") && !opx_art_passed(&p, "cancel"));
+    opx_art_update(&p, 0.1f);
+    CHECK(opx_art_passed(&p, "cancel"));
+
+    OPXRect box[2];
+    opx_art_restart(&p);
+    CHECK(!opx_art_passed(&p, "swing") && opx_art_boxes(&p, "reach", false, box, 2) == 0);
+    opx_art_update(&p, 0.11f);
+    CHECK(opx_art_boxes(&p, "reach", false, box, 2) == 1);
+    CHECK(near(box[0].x, 1) && near(box[0].y, -6) && near(box[0].w, 3) && near(box[0].h, 4));
+    CHECK(opx_art_boxes(&p, NULL, true, box, 2) == 1 && near(box[0].x, -4));
+    opx_art_update(&p, 0.2f);
+    CHECK(opx_art_boxes(&p, "reach", false, box, 2) == 0);
+
+    CHECK(opx_art_add_event(&art, "step", 1) && !opx_art_add_event(&art, "step", 6));
+    CHECK(opx_art_add_box(&art, "hurt", 0, 6, opx_rect(0, 0, 8, 8)) && !opx_art_add_box(&art, "hurt", 5, 2, opx_rect(0, 0, 1, 1)));
+    opx_art_free(&art);
+
+    int accepted = 0;
+    for (size_t n = 0; n < b.size; n += 41) {
+        write_bytes(DIR "/broken2.ase", b.data, n);
+        if (opx_art_load(&art, DIR "/broken2.ase", AUTO)) { accepted++; opx_art_free(&art); }
+    }
+    CHECK(accepted == 0);
+}
+
+static void test_stretch_and_states(void) {
+    OPXArt art;
+    CHECK(opx_art_load(&art, DIR "/noted.aseprite", AUTO));
+    OPXArtPlayer p = {0};
+    opx_art_play_once(&p, &art, "attack");
+    opx_art_stretch(&p, 0, 2, 1.0f);                      // two frames of 0.1 s now take a second
+    opx_art_stretch(&p, 0, 2, 0.6f);                      // said again: replaced
+    CHECK(p.stretchCount == 1);
+    opx_art_update(&p, 0.29f);
+    CHECK(opx_art_frame(&p) == 2);
+    opx_art_update(&p, 0.02f);
+    CHECK(opx_art_frame(&p) == 3);
+    opx_art_update(&p, 0.3f);
+    CHECK(opx_art_frame(&p) == 4);
+    opx_art_update(&p, 0.1f);                             // these keep their own time
+    CHECK(opx_art_frame(&p) == 5);
+
+    static const OPXArtState STATES[] = {{.name = "idle"}, {.name = "attack", .once = true, .next = "idle"},
+                                         {.name = "pose", .clip = "attack"}, {.name = "hurt", .clip = "idle"}};
+    static const OPXArtChange CHANGES[] = {{.from = "idle", .to = "attack"}, {.from = "attack", .to = "pose", .after = "cancel"},
+                                           {.to = "hurt"}, {.from = "idle", .to = "pose", .inStep = true}};
+    OPXArtMachine m = opx_art_machine(STATES, 4, CHANGES, 4);
+    memset(&p, 0, sizeof(p));
+    p.art = &art;
+    opx_art_machine_update(&m, &p, 0.01f);
+    CHECK(strcmp(opx_art_state(&m), "idle") == 0 && strcmp(p.clip, "idle") == 0);
+    CHECK(opx_art_ask(&m, &p, "idle") && opx_art_ask(&m, &p, "attack") && p.once);
+    CHECK(!opx_art_ask(&m, &p, "pose") && !opx_art_may(&m, &p, "pose") && !opx_art_ask(&m, &p, "idle"));
+    opx_art_machine_update(&m, &p, 0.31f);
+    CHECK(opx_art_may(&m, &p, "pose"));
+    opx_art_machine_update(&m, &p, 0.1f);
+    CHECK(p.finished && strcmp(opx_art_state(&m), "attack") == 0);
+    opx_art_machine_update(&m, &p, 0.11f);                // went on by itself
+    CHECK(strcmp(opx_art_state(&m), "idle") == 0 && opx_art_frame(&p) == 1);
+    CHECK(opx_art_ask(&m, &p, "pose") && p.step == 1);    // in step
+    CHECK(opx_art_ask(&m, &p, "hurt") && p.step == 0 && strcmp(p.clip, "idle") == 0);
+    opx_art_force(&m, &p, "attack");
+    CHECK(strcmp(opx_art_state(&m), "attack") == 0);
+    opx_art_free(&art);
+}
+
 static void test_gif(void) {
     // 2x1 pixels, two frames: red for 0.2 s, then blue for 0.5 s
     static const unsigned char GIF[] = {
@@ -463,6 +586,8 @@ int main(void) {
     test_trimmed();
     test_outfit();
     test_aseprite();
+    test_events_and_boxes();
+    test_stretch_and_states();
     if (failures) { printf("%d check(s) failed\n", failures); return 1; }
     printf("All tests passed\n");
     return 0;

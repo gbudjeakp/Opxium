@@ -12,4 +12,10 @@ bool   opx_save_file_write(const OPXProject* project, const char* name, const cJ
 bool   opx_save_file_exists(const OPXProject* project, const char* name);
 bool   opx_save_file_delete(const OPXProject* project, const char* name);
 
+bool   opx_save_file_make_dir(const OPXProject* project);   // the saves folder; says so if it cannot
+bool   opx_save_slot_ok(const char* slot);                  // a name a slot may have; says so if not
+
+// saves/<name><suffix>
+bool opx_save_file_path(const OPXProject* project, const char* name, const char* suffix, char* out, size_t capacity);
+
 #endif // OPXIUM_SAVE_FILE_H

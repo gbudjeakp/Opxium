@@ -6,6 +6,7 @@
 OPXTileDrawOptions opx_tile_draw_options(void) {
     OPXTileDrawOptions o = {0};
     o.skipId    = -1;
+    o.raisedLayer = -1;
     o.sideShade = 150;
     o.heightShade = 14;
     o.layer     = OPX_LAYER_GROUND;
@@ -116,9 +117,10 @@ static uint8_t top_shade(const OPXTileDrawOptions* opt, int highest, int h) {
 // For isometric maps, and for tiles that sort together with characters
 
 // One tile image at the given height level. `shade` darkens it for cliff faces.
+// `half`: 0 the whole image, -1 or 1 its left or right half (the two sides of an isometric block)
 static void draw_one(OPXSpriteRenderer* r, const OPXTilemap* map, const OPXTileset* ts,
                      const OPXCamera* cam, int x, int y, float level, int frame, uint8_t shade,
-                     int layer) {
+                     int layer, int half, uint8_t alpha) {
     OPXSpriteDraw s = opx_sprite(ts->texture, 0, 0);
     const OPXTileEffect* e = effect_of(ts, frame);
     if (e) {
@@ -132,7 +134,9 @@ static void draw_one(OPXSpriteRenderer* r, const OPXTilemap* map, const OPXTiles
     s.layer = layer;
     // Same depth scale as objects (see opx_camera_depth) so both can share a layer
     s.depth = opx_camera_depth(cam, vec3(x * map->tileSize, y * map->tileSize, level));
+    if (cam->projection == OPX_PROJ_ISO) s.depth = (float)(x + y) + level * 0.001f;   // see iso_depth_on in camera.c
     s.color[0] = s.color[1] = s.color[2] = shade;
+    s.color[3] = alpha;
 
     if (cam->projection == OPX_PROJ_ISO) {
         // Anchor the bottom middle of the image on the bottom point of the tile's diamond
@@ -142,6 +146,12 @@ static void draw_one(OPXSpriteRenderer* r, const OPXTilemap* map, const OPXTiles
         s.pos    = vec2(roundf(centre.x), roundf(centre.y + cam->isoTileH * 0.5f * cam->zoom));
         s.size   = vec2(w, ts->sheet.cellH * (cam->isoTileW / (float)ts->sheet.cellW) * cam->zoom);
         s.origin = vec2(0.5f, 1.0f);
+        if (half) {
+            s.src.w  *= 0.5f;
+            s.size.x  = ceilf(s.size.x * 0.5f);   // whole pixels, so that no line shows between two blocks
+            if (half > 0) s.src.x += s.src.w;
+            s.origin.x = half > 0 ? 0.0f : 1.0f;
+        }
     } else {
         // Snap both edges to whole pixels so neighbouring tiles never leave hairline gaps
         Vec2 a = opx_camera_world_to_screen(cam, vec3(x * map->tileSize, y * map->tileSize, level));
@@ -152,6 +162,40 @@ static void draw_one(OPXSpriteRenderer* r, const OPXTilemap* map, const OPXTiles
         s.origin = vec2(0, 0);
     }
     opx_sprite_draw(r, &s);
+}
+
+// Whether this raised tile is in front of someone who should stay in sight
+static bool in_the_way(const OPXTilemap* map, const OPXCamera* cam, const OPXTileDrawOptions* opt, int x, int y, int h) {
+    for (int i = 0; i < opt->seenCount; i++) {
+        const Vec3 who = opt->seen[i];
+        const float wx = who.x / map->tileSize, wy = who.y / map->tileSize;
+        if ((float)h <= who.z + 0.5f || (float)(x + y) < floorf(wx) + floorf(wy) + 0.5f) continue;
+        const Vec2 feet = opx_camera_world_to_screen(cam, who);
+        const Vec2 top = opx_camera_world_to_screen(cam, vec3(((float)x + 0.5f) * map->tileSize, ((float)y + 0.5f) * map->tileSize, (float)h));
+        const float w = cam->isoTileW * cam->zoom, d = cam->isoTileH * cam->zoom;
+        const float bottom = top.y + (float)h * cam->heightScale * cam->zoom;
+        // About as tall as a tile is wide
+        if (fabsf(top.x - feet.x) < w * 0.75f && top.y - d < feet.y && bottom + d * 0.5f > feet.y - w) return true;
+    }
+    return false;
+}
+
+static void draw_iso_sides(OPXSpriteRenderer* r, const OPXTilemap* map, const OPXTileset* ts, const OPXCamera* cam,
+                           const OPXTileDrawOptions* opt, int x, int y, int h, int frame, int layer) {
+    const int left = height_at(map, x, y + 1), right = height_at(map, x + 1, y);
+    const uint8_t dark = (uint8_t)(opt->sideShade * 3 / 4);
+    // A side is the picture again and again, a little higher each time. A plain diamond is only two of its
+    // pixels high at the corners, so a step a little smaller leaves no gaps; a picture of a whole block
+    // covers as much as it has of a side. Never more than 8 to a level.
+    const float pixel = cam->isoTileW / (float)ts->sheet.cellW;
+    const float side  = (float)ts->sheet.cellH * pixel - cam->isoTileH;
+    const int parts = (int)opx_clamp(ceilf(cam->heightScale / fmaxf(1.6f * pixel, side) - 0.01f), 1, 8);
+    for (int lvl = left < right ? left : right; lvl < h; lvl++)
+        for (int part = 0; part < parts; part++) {
+            const float at = (float)lvl + (float)part / (float)parts;
+            if (lvl >= left) draw_one(r, map, ts, cam, x, y, at, frame, opt->sideShade, layer, -1, 255);
+            if (lvl >= right) draw_one(r, map, ts, cam, x, y, at, frame, dark, layer, 1, 255);
+        }
 }
 
 static void draw_tile_sprites(OPXSpriteRenderer* r, const OPXTilemap* map, const OPXTileset* tileset,
@@ -167,15 +211,21 @@ static void draw_tile_sprites(OPXSpriteRenderer* r, const OPXTilemap* map, const
             if (frame >= frames) continue;
 
             int h = raised ? tile->height : 0;
-            if (h > 0 && !opt->topsOnly) {
-                // Cliff faces: from the lowest neighbour on the visible sides up to the top tile
-                int south = height_at(map, x, y + 1);
-                int east  = cam->projection == OPX_PROJ_ISO ? height_at(map, x + 1, y) : south;
-                int low   = south < east ? south : east;
-                for (int lvl = low; lvl < h; lvl++)
-                    draw_one(r, map, tileset, cam, x, y, (float)lvl, frame, opt->sideShade, opt->layer);
+            const bool iso = cam->projection == OPX_PROJ_ISO;
+            const int layer = h > 0 && opt->raisedLayer >= 0 ? opt->raisedLayer : opt->layer;
+            uint8_t alpha = 255;
+            if (h > 0 && iso && opt->seenCount > 0 && in_the_way(map, cam, opt, x, y, h)) {
+                // Only its footprint and a hint of its top are left
+                alpha = 70;
+                if (!opt->topsOnly) draw_one(r, map, tileset, cam, x, y, 0, frame, opt->sideShade, opt->layer, 0, 255);
+            } else if (h > 0 && !opt->topsOnly && iso) {
+                draw_iso_sides(r, map, tileset, cam, opt, x, y, h, frame, layer);
+            } else if (h > 0 && !opt->topsOnly) {
+                // Cliff faces: from the neighbour in front up to the top tile
+                for (int lvl = height_at(map, x, y + 1); lvl < h; lvl++)
+                    draw_one(r, map, tileset, cam, x, y, (float)lvl, frame, opt->sideShade, layer, 0, 255);
             }
-            draw_one(r, map, tileset, cam, x, y, (float)h, frame, top_shade(opt, highest, h), opt->layer);
+            draw_one(r, map, tileset, cam, x, y, (float)h, frame, top_shade(opt, highest, h), layer, 0, alpha);
         }
     }
 }
@@ -348,7 +398,7 @@ void opx_tilemap_draw(OPXSpriteRenderer* r, const OPXTilemap* map, const OPXTile
     // or the tiles are a trimmed texture, which the tile shader cannot read (levels never use one)
     const uint32_t id = tileset->texture.id;
     bool trimmed = id < OPX_MAX_TEXTURES && r && r->textures[id].trimmed;
-    bool kept = opx_tiles_on_gpu(r) && !trimmed && cam->projection != OPX_PROJ_ISO && opt.layer < OPX_LAYER_OBJECTS;
+    bool kept = opx_tiles_on_gpu(r) && !trimmed && (!raised || opt.raisedLayer < 0) && cam->projection != OPX_PROJ_ISO && opt.layer < OPX_LAYER_OBJECTS;
     if (kept) draw_kept(r, map, tileset, cam, &opt, highest, minX, minY, maxX, maxY);
     else draw_tile_sprites(r, map, tileset, cam, &opt, highest, minX, minY, maxX, maxY);
 }

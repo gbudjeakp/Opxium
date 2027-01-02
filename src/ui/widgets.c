@@ -10,6 +10,7 @@
 // does, and it is a frame nobody can see.
 
 #define ARENA_SIZE   (64 * 1024)   // the frame's text
+#define MAX_SLOTS 256   // controls a frame whose place the keys know
 #define MAX_DEPTH    64
 #define MAX_PANELS   64
 #define MAX_TOASTS   6
@@ -21,6 +22,7 @@ typedef struct {
     int     close;
     bool    dialog;
     bool    row;     // side by side: controls keep their own width instead of filling the column
+    uint32_t scroll;  // the scrolling list it is in, 0 for none
     int16_t z;       // of the floating box it is in, so things floated inside it are drawn over it
 } Block;
 
@@ -43,6 +45,8 @@ static struct {
     float      nextWidth;
 
     int        focus, slots, slotsBefore;   // which control the keys have chosen, of how many
+    struct { uint32_t id; bool sides; } slot[MAX_SLOTS];   // `sides`: left and right change its value
+    bool       reveal;                       // the keys have moved: scroll to what they chose
     bool       keysInUse;                    // the keys were used more recently than the mouse
     bool       keysEverywhere;               // see opx_ui_keys
     bool       accept, left, right;
@@ -104,6 +108,42 @@ OPXUITheme* opx_ui_theme(void) {
 
 // ── Frame ─────────────────────────────────────────────────────────────────────
 
+// The control the keys go to from the one they are on: the nearest that way on the screen, as it was laid
+// out last frame. Past the last one up or down it starts again at the other end.
+static int next_slot(int dx, int dy) {
+    const int count = W.slotsBefore < MAX_SLOTS ? W.slotsBefore : MAX_SLOTS;
+    const int round = dy ? (W.focus + dy + W.slotsBefore) % W.slotsBefore : W.focus;
+    if (W.focus >= count) return round;
+    const Clay_ElementData here = Clay_GetElementData((Clay_ElementId){.id = W.slot[W.focus].id});
+    if (!here.found) return round;
+    const Clay_BoundingBox a = here.boundingBox;
+    int best = -1, last = -1;
+    float bestScore = 0, lastAt = 0;
+    for (int i = 0; i < count; i++) {
+        const Clay_ElementData there = Clay_GetElementData((Clay_ElementId){.id = W.slot[i].id});
+        if (i == W.focus || !there.found) continue;
+        const Clay_BoundingBox b = there.boundingBox;
+        // Along: how far it is that way. Across: how far to the side, 0 if they overlap.
+        float along, across, off;
+        if (dy) {
+            along  = dy > 0 ? b.y - (a.y + a.height) : a.y - (b.y + b.height);
+            across = fmaxf(fmaxf(b.x - (a.x + a.width), a.x - (b.x + b.width)), 0);
+            off    = fabsf(b.x + b.width * 0.5f - a.x - a.width * 0.5f);
+            if (last < 0 || (float)dy * b.y < lastAt) { last = i; lastAt = (float)dy * b.y; }
+        } else {
+            along  = dx > 0 ? b.x - (a.x + a.width) : a.x - (b.x + b.width);
+            across = fmaxf(fmaxf(b.y - (a.y + a.height), a.y - (b.y + b.height)), 0);
+            off    = fabsf(b.y + b.height * 0.5f - a.y - a.height * 0.5f);
+            if (across > 0) continue;   // beside means in the same row
+        }
+        if (along < -1.0f) continue;
+        const float score = along + across * 2.0f + off * 0.01f;
+        if (best < 0 || score < bestScore) { best = i; bestScore = score; }
+    }
+    if (best >= 0) return best;
+    return dy && last >= 0 && (float)dy * a.y > lastAt ? last : W.focus;
+}
+
 void opx_widgets_begin(const OPXUIInput* input, OPXInput* keyboard, OPXClayUI* ui, float width, float height, float dt) {
     opx_ui_theme();
     W.used = 0;
@@ -142,13 +182,19 @@ void opx_widgets_begin(const OPXUIInput* input, OPXInput* keyboard, OPXClayUI* u
         return;
     }
     if (input->navUp || input->navDown) {
-        if (W.keysInUse && W.slotsBefore > 0) W.focus = (W.focus + (input->navDown ? 1 : -1) + W.slotsBefore) % W.slotsBefore;
-        W.keysInUse = true;
+        if (W.keysInUse && W.slotsBefore > 0) W.focus = next_slot(0, input->navDown ? 1 : -1);
+        W.keysInUse = W.reveal = true;
     }
     if (W.slotsBefore > 0 && W.focus >= W.slotsBefore) W.focus = W.slotsBefore - 1;
+    // Left and right change a slider; from anything else they go to what is beside it
+    const bool aside = W.keysInUse && (input->navLeft || input->navRight) && W.focus < MAX_SLOTS && W.slotsBefore > 0 && !W.slot[W.focus].sides;
+    if (aside) {
+        W.focus = next_slot(input->navRight ? 1 : -1, 0);
+        W.reveal = true;
+    }
     W.accept = W.keysInUse && input->navAccept;
-    W.left   = W.keysInUse && input->navLeft;
-    W.right  = W.keysInUse && input->navRight;
+    W.left   = W.keysInUse && input->navLeft && !aside;
+    W.right  = W.keysInUse && input->navRight && !aside;
     if (input->navLeft || input->navRight || input->navAccept) W.keysInUse = W.keysInUse || W.slotsBefore > 0;
 }
 
@@ -239,7 +285,8 @@ static int16_t current_z(void) {
 }
 
 static void push_block(int close, bool dialog, bool row, int16_t z) {
-    if (W.depth < MAX_DEPTH) W.blocks[W.depth] = (Block){close, dialog, row, z};
+    const Block* in = top_block();
+    if (W.depth < MAX_DEPTH) W.blocks[W.depth] = (Block){.close = close, .dialog = dialog, .row = row, .scroll = in && !dialog ? in->scroll : 0, .z = z};
     W.depth++;
 }
 
@@ -357,6 +404,24 @@ void opx_ui_scroll_begin(float height) {
     d.clip = (Clay_ClipElementConfig){.vertical = true, .childOffset = Clay_GetScrollOffset()};
     Clay__ConfigureOpenElement(d);
     push_block(1, false, false, current_z());
+    if (W.depth <= MAX_DEPTH) W.blocks[W.depth - 1].scroll = Clay_GetOpenElementId();
+}
+
+void opx_ui_scroll_to(Clay_ElementId list, Clay_ElementId item) {
+    Clay_ScrollContainerData scroll = Clay_GetScrollContainerData(list);
+    const Clay_ElementData box = Clay_GetElementData(list), it = Clay_GetElementData(item);
+    if (!scroll.found || !scroll.scrollPosition || !box.found || !it.found) return;
+    const Clay_BoundingBox a = box.boundingBox, b = it.boundingBox;
+    const float gap = 4.0f;
+    if (b.y < a.y + gap) scroll.scrollPosition->y += a.y + gap - b.y;
+    else if (b.y + b.height > a.y + a.height - gap) scroll.scrollPosition->y -= b.y + b.height - (a.y + a.height - gap);
+    if (b.x < a.x) scroll.scrollPosition->x += a.x - b.x;
+    else if (b.x + b.width > a.x + a.width) scroll.scrollPosition->x -= b.x + b.width - (a.x + a.width);
+}
+
+void opx_ui_scroll_here(void) {
+    const Block* b = top_block();
+    if (b && b->scroll && W.lastId) opx_ui_scroll_to((Clay_ElementId){.id = b->scroll}, (Clay_ElementId){.id = W.lastId});
 }
 
 // ── What controls share ───────────────────────────────────────────────────────
@@ -366,22 +431,29 @@ static Clay_ElementId id_of(Clay_String label, uint32_t part) {
 }
 
 // The keys can choose this control. True if they have.
-static bool slot(void) {
+static bool slot(uint32_t id, bool sides) {
     if (W.dialogBefore && W.inDialog == 0) return false;   // behind a dialog
     int mine = W.slots++;
-    return W.keysInUse && mine == W.focus;
+    if (mine < MAX_SLOTS) { W.slot[mine].id = id; W.slot[mine].sides = sides; }
+    const bool chosen = W.keysInUse && mine == W.focus;
+    const Block* b = top_block();
+    if (chosen && W.reveal) {
+        if (b && b->scroll) opx_ui_scroll_to((Clay_ElementId){.id = b->scroll}, (Clay_ElementId){.id = id});
+        W.reveal = false;
+    }
+    return chosen;
 }
 
 typedef struct { bool hovered, held, clicked, focused; } Press;
 
-static Press press(Clay_ElementId id) {
+static Press press_as(Clay_ElementId id, bool sides) {
     if (W.disabled) {   // seen, but not used
         W.lastId = id.id;
         W.lastHovered = Clay_PointerOver(id);
         if (W.lastHovered) W.overControl = true;
         return (Press){0};
     }
-    Press p = {.focused = slot()};
+    Press p = {.focused = slot(id.id, sides)};
     p.hovered = Clay_PointerOver(id);
     if (p.hovered && W.in.mouseClicked) W.pressed = id.id;
     p.clicked = (p.hovered && W.in.mouseReleased && W.pressed == id.id) || (p.focused && W.accept);
@@ -391,6 +463,8 @@ static Press press(Clay_ElementId id) {
     if (p.hovered) W.overControl = true;
     return p;
 }
+
+static Press press(Clay_ElementId id) { return press_as(id, false); }
 
 // In a column the controls are as wide as the widest of them, so their edges line up; in a row,
 // or outside any block, each keeps its own width
@@ -410,7 +484,10 @@ static Clay_BorderElementConfig focus_ring(bool focused, Clay_BorderElementConfi
 
 void opx_ui_width(float width) { W.nextWidth = width; }
 
-void opx_ui_keys(bool on) { W.keysEverywhere = on; }
+void opx_ui_keys(bool on) {
+    if (on && !W.keysEverywhere) W.focus = 0;   // a new screen starts at its first control
+    W.keysEverywhere = on;
+}
 
 bool opx_ui_hovered(void) { return W.lastHovered; }
 
@@ -487,9 +564,9 @@ bool opx_ui_icon_button(const char* idText, OPXUIPicture picture, float size) {
 // ── Ticks and switches ────────────────────────────────────────────────────────
 
 // A row that is clicked as a whole: the mark, then the words
-static Press open_row(Clay_String full) {
+static Press open_row_as(Clay_String full, bool sides) {
     Clay_ElementId id = id_of(full, 0);
-    Press p = press(id);
+    Press p = press_as(id, sides);
     open_with(id, (Clay_ElementDeclaration){
         .layout = {.sizing = {take_width(0), CLAY_SIZING_FIXED(theme.controlHeight)}, .childGap = theme.gap,
                    .padding = {4, 8, 0, 0}, .childAlignment = {.y = CLAY_ALIGN_Y_CENTER}},
@@ -499,6 +576,8 @@ static Press open_row(Clay_String full) {
     });
     return p;
 }
+
+static Press open_row(Clay_String full) { return open_row_as(full, false); }
 
 static void close_row(Clay_String full) {
     text_element(shown(full), theme.textSize, theme.text, theme.font);
@@ -528,7 +607,7 @@ bool opx_ui_checkbox(const char* label, bool* value) {
 
 bool opx_ui_toggle(const char* label, bool* value) {
     Clay_String full = store(label, (int)strlen(label));
-    Press p = open_row(full);
+    Press p = open_row_as(full, true);
     if (p.clicked || (p.focused && (W.left || W.right))) {
         bool was = *value;
         *value = p.clicked ? !*value : W.right;
@@ -589,7 +668,7 @@ typedef enum { SHOW_PERCENT, SHOW_TENTHS, SHOW_WHOLE } Shown;
 // A slider of any numbers; `step` is how far one key press moves it
 static bool slide(Clay_String full, float* value, float min, float max, float step, Shown how) {
     Clay_ElementId id = id_of(full, 0);
-    Press p = press(id);
+    Press p = press_as(id, true);
     float before = *value;
     float range = max - min;
 
@@ -662,7 +741,7 @@ bool opx_ui_choice(const char* label, int* index, const char* const* options, in
     if (count <= 0) return false;
     Clay_String full = store(label, (int)strlen(label));
     Clay_ElementId id = id_of(full, 0), back = id_of(full, 1), next = id_of(full, 2);
-    bool focused = slot();
+    bool focused = slot(id.id, true);
     bool overBack = Clay_PointerOver(back), overNext = Clay_PointerOver(next);
     int before = *index;
     if (W.in.mouseClicked && overBack) *index -= 1;
@@ -885,10 +964,11 @@ bool opx_ui_list(int* selected, const char* const* items, int count) {
 bool opx_ui_tabs(int* index, const char* const* names, int count) {
     int before = *index;
     // The strip is one stop for the keys: left and right open the tab beside
-    bool focused = !W.disabled && slot();
+    const Clay_ElementId strip = id_of(store(count > 0 && names[0] ? names[0] : "", count > 0 && names[0] ? (int)strlen(names[0]) : 0), 90);
+    bool focused = !W.disabled && slot(strip.id, true);
     if (focused && W.left && *index > 0) *index -= 1;
     if (focused && W.right && *index + 1 < count) *index += 1;
-    open_auto((Clay_ElementDeclaration){
+    open_with(strip, (Clay_ElementDeclaration){
         .layout = {.sizing = {CLAY_SIZING_GROW(0), CLAY_SIZING_FIT(0)}, .childGap = 4},
         .border = focus_ring(focused, (Clay_BorderElementConfig){.color = theme.panelBorder, .width = {0, 0, 0, 1, 0}}),
         .cornerRadius = corners(focused ? theme.radius : 0),

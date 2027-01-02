@@ -181,10 +181,12 @@ bool opx_tilemap_pick(const OPXTilemap* map, const OPXCamera* cam, Vec2 screen, 
 
     // Higher surfaces are drawn over lower ones, so look from the top level down. A tile taller
     // than the level we are looking at shows its cliff face there.
-    for (int level = top; level >= 0; level--) {
-        OPXTileCoord c = opx_tilemap_world_to_tile(map, opx_camera_screen_to_world(cam, screen, (float)level));
+    // Quarters of a level, so that the side of a block counts all the way down.
+    for (int quarter = top * 4; quarter >= 0; quarter--) {
+        const float level = (float)quarter * 0.25f;
+        OPXTileCoord c = opx_tilemap_world_to_tile(map, opx_camera_screen_to_world(cam, screen, level));
         const OPXTile* t = opx_tilemap_at(map, c.x, c.y);
-        if (t && (cam->projection == OPX_PROJ_FLAT || t->height >= level)) {
+        if (t && (cam->projection == OPX_PROJ_FLAT || (float)t->height >= level)) {
             if (tile) *tile = c;
             return true;
         }

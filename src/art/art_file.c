@@ -9,6 +9,7 @@
 
 #include "art_internal.h"
 #include "cJSON.h"
+#include "../core/platform.h"
 #include <ctype.h>
 #include <dirent.h>
 #include <stdio.h>
@@ -30,12 +31,25 @@ static bool read_art(OPXRawArt* raw, const char* path, OPXArtCut cut, int depth)
 static cJSON* open_sheet_json(const char* path);
 static int int_of(const cJSON* object, const char* name, int fallback);
 
-static struct {
+typedef struct {
     char           path[PATH_CAP];   // of the JSON; "" when nothing is kept
     cJSON*         doc;
     unsigned char* pixels;           // read when first needed
     int            w, h;
-} packed;   // the last one used: a game often loads a folder's files one after the other
+} Packed;   // the last one used: a game often loads a folder's files one after the other
+
+// The thread that reads ahead (src/core/loader.c) has one of its own. `_Thread_local` would need an
+// extra library on Windows.
+static Packed packedOf[2];
+static uintptr_t gameThread;      // set before the other one starts, so both can read it
+static bool      readingAhead;
+static bool is_reader(void) { return readingAhead && opx_platform_thread_id() != gameThread; }
+#define packed (packedOf[is_reader() ? 1 : 0])
+
+void opx_art_reading_ahead(bool on) {
+    gameThread = opx_platform_thread_id();
+    readingAhead = on;
+}
 
 void opx_art_forget_packed(void) {
     cJSON_Delete(packed.doc);
@@ -582,6 +596,7 @@ static bool read_art(OPXRawArt* raw, const char* path, OPXArtCut cut, int depth)
     if (there && S_ISDIR(st.st_mode)) return depth == 0 && read_folder(raw, path, depth);
 
     const int firstClip = raw->clipCount, firstFrame = raw->frameCount;
+    const int firstEvent = raw->eventCount, firstBox = raw->boxCount;
     bool ok = false;
     if (has_extension(path, ".png")) {
         char beside[PATH_CAP];
@@ -605,9 +620,10 @@ static bool read_art(OPXRawArt* raw, const char* path, OPXArtCut cut, int depth)
         else fprintf(stderr, "[Opxium Art] %s: not a kind of picture Opxium reads (png, gif, aseprite, piskel, json)\n", raw->name);
         free(data);
     }
-    // A file's clips count from its own first frame
-    if (ok)
-        for (int i = firstClip; i < raw->clipCount; i++) raw->clips[i].first += firstFrame;
+    // A file's clips, events and boxes count from its own first frame
+    for (int i = firstClip; ok && i < raw->clipCount; i++) raw->clips[i].first += firstFrame;
+    for (int i = firstEvent; ok && i < raw->eventCount; i++) raw->events[i].frame += firstFrame;
+    for (int i = firstBox; ok && i < raw->boxCount; i++) raw->boxes[i].first += firstFrame;
     return ok;
 }
 

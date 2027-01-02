@@ -185,6 +185,8 @@ static void read_config(OPXProject* project, OpxiumConfig* config) {
     if (cJSON_IsBool(fullscreen)) config->fullscreen = cJSON_IsTrue(fullscreen);
     const cJSON* hotReload = cJSON_GetObjectItemCaseSensitive(json, "hotReload");
     if (cJSON_IsBool(hotReload)) config->hotReload = cJSON_IsTrue(hotReload);
+    const cJSON* debugView = cJSON_GetObjectItemCaseSensitive(json, "debugView");
+    if (cJSON_IsBool(debugView)) config->debugView = cJSON_IsTrue(debugView);
     if (cJSON_IsBool(validation)) config->enableValidation = cJSON_IsTrue(validation);
     const cJSON* vsync = cJSON_GetObjectItemCaseSensitive(json, "vsync");
     if (cJSON_IsBool(vsync)) config->vsync = cJSON_IsTrue(vsync);
@@ -200,7 +202,7 @@ static void read_config(OPXProject* project, OpxiumConfig* config) {
 
 void opx_project_load_config(OPXProject* project, OpxiumConfig* config) {
     read_config(project, config);
-    if (project->shared) config->hotReload = config->enableValidation = false;   // tools for whoever makes the game
+    if (project->shared) config->hotReload = config->debugView = config->enableValidation = false;   // tools for whoever makes the game
 }
 
 bool opx_engine_resource_path(const char* relative, char* out, size_t capacity) {

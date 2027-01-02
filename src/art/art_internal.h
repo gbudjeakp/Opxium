@@ -22,6 +22,10 @@ typedef struct {
     int          frameCount, frameCap;
     OPXArtClip*  clips;
     int          clipCount, clipCap;
+    OPXArtEvent* events;
+    int          eventCount, eventCap;
+    OPXArtBox*   boxes;
+    int          boxCount, boxCap;
     bool         grid;       // do not trim: cut as it was told to, or for tiles
 } OPXRawArt;
 
@@ -35,11 +39,16 @@ bool opx_raw_read(OPXRawArt* raw, const char* path, OPXArtCut cut);
 bool opx_raw_add_frame(OPXRawArt* raw, int w, int h, float seconds, unsigned char* rgba);
 bool opx_raw_add_clip(OPXRawArt* raw, const char* name, size_t nameLength, int first, int count,
                       OPXArtDirection direction, bool once);
+bool opx_raw_add_event(OPXRawArt* raw, const char* name, size_t nameLength, int frame);
+bool opx_raw_add_box(OPXRawArt* raw, const char* name, size_t nameLength, int first, int count, OPXRect rect);
 void opx_raw_free(OPXRawArt* raw);
 
 // Puts every frame into one picture, trimmed unless raw->grid or it would save little. Frames smaller than the largest stand on the bottom edge, in
 // the middle, so a character's feet stay in one place.
 bool opx_raw_pack(OPXRawArt* raw, OPXArt* art);
+
+// Called by the game's thread before another one starts reading art, and after it has ended
+void opx_art_reading_ahead(bool on);
 
 bool opx_aseprite_read(OPXRawArt* raw, const unsigned char* data, size_t size);
 

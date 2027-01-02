@@ -19,7 +19,8 @@ Vec2 opx_world_to_screen(const OpxiumEngine* engine, Vec3 world);
 Vec2 opx_screen_to_world(const OpxiumEngine* engine, Vec2 screen);   // on the ground, at height 0
 Vec2 opx_mouse_screen(const OpxiumEngine* engine);
 Vec2 opx_mouse_world(const OpxiumEngine* engine);
-// The tile of the current scene under the mouse. It may be outside the map: check with
+// The tile of the current scene under the mouse, the one you see: the top and sides of raised tiles
+// count. It may be outside the map: check with
 // opx_tilemap_in_bounds, or use opx_mouse_tile_at, which says.
 OPXTileCoord opx_mouse_tile(const OpxiumEngine* engine);
 // The same, and the tile itself; NULL if the mouse is not over the map
@@ -64,7 +65,8 @@ double opx_game_time(const OpxiumEngine* engine);           // seconds the game'
 
 void  opx_fade_out(OpxiumEngine* engine, float seconds, uint32_t color);   // 0x000000 for black
 void  opx_fade_in(OpxiumEngine* engine, float seconds);
-// Fades out, changes to the scene while the screen is covered, and fades in again
+// Fades out, changes to the scene while the screen is covered, and fades in again. While something is
+// being read ahead (see loading.h) it stays covered.
 void  opx_fade_to_scene(OpxiumEngine* engine, const char* scene, float seconds);
 bool  opx_fading(const OpxiumEngine* engine);
 float opx_fade_amount(const OpxiumEngine* engine);   // 0 clear to 1 covered

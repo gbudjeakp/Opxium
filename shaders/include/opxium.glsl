@@ -39,6 +39,13 @@ vec4 opx_pixel(vec2 at) {
 // This pixel's place in the sprite: (0, 0) is its top left corner and (1, 1) its bottom right
 vec2 opx_place() { return (uv - opx_rect.xy) / (opx_rect.zw - opx_rect.xy); }
 
+// How the sprite goes over what is behind it: sprite.blend in your C code
+layout(constant_id = 0) const int opx_blend = 0;
+
+// Put this last if sprites use your shader with OPX_BLEND_MULTIPLY, SCREEN or SUBTRACT:
+// color = opx_blended(color). See-through parts come out right then. It changes nothing for the others.
+vec4 opx_blended(vec4 c) { return opx_blend >= 2 ? vec4(c.rgb * c.a, c.a) : c; }
+
 // How far it is to the next pixel of the picture. opx_pixel(uv + opx_step() * vec2(1, 0)) is the
 // pixel to the right.
 vec2 opx_step() { return 1.0 / vec2(textureSize(opx_texture, 0)); }

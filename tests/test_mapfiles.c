@@ -147,6 +147,21 @@ static void test_tiled(void) {
         &OPTIONS));                                                                // the picture is not under assets/
 }
 
+// Isometric: objects are measured in tile heights along both sides of the diamond
+static void test_tiled_isometric(void) {
+    OPXScene s;
+    CHECK(opx_tiled_parse(&s, "court",
+        "{\"orientation\": \"isometric\", \"width\": 3, \"height\": 2, \"tilewidth\": 64, \"tileheight\": 32, \"tilesets\": ["
+        "{\"firstgid\": 1, \"image\": \"../assets/iso.png\", \"imagewidth\": 128, \"imageheight\": 48, \"tilecount\": 2, \"columns\": 2, \"tilewidth\": 64, \"tileheight\": 48}],"
+        "\"layers\": [{\"type\": \"tilelayer\", \"width\": 3, \"height\": 2, \"data\": [1,1,2,1,1,1]},"
+        "{\"type\": \"objectgroup\", \"objects\": [{\"name\": \"lamp\", \"type\": \"lamp\", \"x\": 80, \"y\": 48, \"point\": true}]}]}", &OPTIONS));
+    CHECK(s.mode == OPX_SCENE_ISOMETRIC && s.map.width == 3 && at(&s, 2, 0)->id == 1);
+    const OPXSceneEntity* lamp = entity(&s, "lamp");              // 80 / 32 = two and a half tiles along
+    CHECK(lamp && lamp->tileX == 2 && lamp->tileY == 1);
+    CHECK(lamp && fabsf(lamp->position.x / s.map.tileSize - 2.5f) < 1e-4f && fabsf(lamp->position.y / s.map.tileSize - 1.5f) < 1e-4f);
+    opx_scene_free(&s, NULL);
+}
+
 static const char* LDTK =
     "{\"jsonVersion\": \"1.5.3\", \"defaultGridSize\": 16, \"bgColor\": \"#101010\", \"externalLevels\": false,"
     " \"defs\": {"
@@ -214,6 +229,7 @@ static void test_ldtk(void) {
 int main(void) {
     test_paths_and_names();
     test_tiled();
+    test_tiled_isometric();
     test_ldtk();
 
     if (failures) { fprintf(stderr, "%d check(s) failed\n", failures); return 1; }

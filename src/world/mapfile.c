@@ -244,7 +244,8 @@ static void apply_setting(Build* b, const char* name, const cJSON* value) {
     if (strcmp(name, "mode") == 0 && cJSON_IsString(value)) {
         if (strcmp(value->valuestring, "topdown25d") == 0) scene->mode = OPX_SCENE_TOPDOWN_25D;
         else if (strcmp(value->valuestring, "sideview2d") == 0) scene->mode = OPX_SCENE_SIDEVIEW_2D;
-        else complain(b, "mode must be \"topdown25d\" or \"sideview2d\"");
+        else if (strcmp(value->valuestring, "isometric") == 0) scene->mode = OPX_SCENE_ISOMETRIC;
+        else complain(b, "mode must be \"topdown25d\", \"sideview2d\" or \"isometric\"");
     } else if (strcmp(name, "zoom") == 0 && cJSON_IsNumber(value) && value->valuedouble > 0) {
         scene->zoom = (float)value->valuedouble;
     } else if (strcmp(name, "heightScale") == 0 && cJSON_IsNumber(value)) {
@@ -300,6 +301,7 @@ typedef struct {
     int         setCount;
     cJSON*      docs[16];     // external tilesets, kept until the end
     int         docCount;
+    float       objectScale;  // isometric maps measure objects in tile heights, the world in widths
 } Tiled;
 
 static const char* tiled_class(const cJSON* item) {
@@ -570,9 +572,15 @@ static void tiled_object(Tiled* t, const cJSON* object, Vec2 offset) {
     const cJSON* wi = cJSON_GetObjectItemCaseSensitive(object, "width");
     const cJSON* hi = cJSON_GetObjectItemCaseSensitive(object, "height");
     float w = cJSON_IsNumber(wi) ? (float)wi->valuedouble : 0.0f, h = cJSON_IsNumber(hi) ? (float)hi->valuedouble : 0.0f;
+    x *= t->objectScale; y *= t->objectScale;
+    if (!gid) { w *= t->objectScale; h *= t->objectScale; }
     // A tile object hangs from its bottom left corner; everything else from its top left
     Vec2 centre = gid ? vec2(x + w * 0.5f, y - h * 0.5f) : vec2(x + w * 0.5f, y + h * 0.5f);
 
+    if (gid && b->scene->mode == OPX_SCENE_ISOMETRIC) {   // ...or from the bottom point of a diamond
+        const float half = b->scene->map.tileSize * 0.5f;
+        centre = vec2(x - half, y - half);
+    }
     cJSON* props = tiled_props(object);
     if (name && !cJSON_HasObjectItem(props, "name")) cJSON_AddStringToObject(props, "name", name);
     if (w > 0 && !cJSON_HasObjectItem(props, "width")) cJSON_AddNumberToObject(props, "width", w);
@@ -629,10 +637,17 @@ bool opx_tiled_parse(OPXScene* scene, const char* name, const char* json, const 
         complain(b, "infinite maps cannot be read. Untick Infinite in the map's properties");
         goto done;
     }
-    if (cJSON_IsString(orientation) && strcmp(orientation->valuestring, "orthogonal") != 0)
-        complain(b, "only orthogonal maps are supported; this %s one is read as if it were", orientation->valuestring);
+    const bool iso = cJSON_IsString(orientation) && strcmp(orientation->valuestring, "isometric") == 0;
+    if (iso) scene->mode = OPX_SCENE_ISOMETRIC;
+    else if (cJSON_IsString(orientation) && strcmp(orientation->valuestring, "orthogonal") != 0)
+        complain(b, "only orthogonal and isometric maps are supported; this %s one is read as if it were", orientation->valuestring);
     if (!cJSON_IsNumber(w) || !cJSON_IsNumber(h) || !cJSON_IsNumber(tw)) { complain(b, "not a Tiled map"); goto done; }
-    if (cJSON_IsNumber(th) && th->valueint != tw->valueint)
+    t.objectScale = 1.0f;
+    if (iso && cJSON_IsNumber(th) && th->valueint > 0) {
+        scene->diamondH = (float)th->valuedouble;
+        scene->heightScale = scene->diamondH * 0.5f;
+        t.objectScale = (float)(tw->valuedouble / th->valuedouble);
+    } else if (cJSON_IsNumber(th) && th->valueint != tw->valueint)
         complain(b, "tiles are %dx%d; Opxium uses square tiles, %d wide", tw->valueint, th->valueint, tw->valueint);
     if (!begin_map(b, w->valueint, h->valueint, (float)tw->valuedouble)) goto done;
 

@@ -25,6 +25,17 @@ enum {
     OPX_LAYER_OVERLAY = 2,  // effects drawn over everything in the world
 };
 
+// How a sprite goes over what is behind it. Shaders of your own used with MULTIPLY, SCREEN or
+// SUBTRACT should end with `color = opx_blended(color);`, or their soft edges come out wrong.
+typedef enum {
+    OPX_BLEND_ALPHA,      // covers it
+    OPX_BLEND_ADD,        // adds its light: fire, sparks (the same as .glow = true)
+    OPX_BLEND_MULTIPLY,   // darkens it, white changes nothing: shadows, smoke, ink
+    OPX_BLEND_SCREEN,     // lightens it softly, never past white: mist, a pale light
+    OPX_BLEND_SUBTRACT,   // takes its light away: black lightning, a hole of darkness
+    OPX_BLEND_COUNT
+} OPXBlend;
+
 // One sprite to draw this frame. Build it with opx_sprite() and change what you need.
 typedef struct {
     OPXTextureHandle texture;
@@ -36,6 +47,9 @@ typedef struct {
     uint8_t  color[4];     // tint, RGBA 0..255 (255 = unchanged)
     bool     flipX, flipY;
     bool     glow;         // adds its light to what is behind it instead of covering it
+    bool     solid;        // all of it in the colour `color`, only its shape is left: a flash when hit,
+                           // someone seen through a wall (plain shader only)
+    OPXBlend blend;        // other ways to do that
     int      layer;
     float    depth;
     OPXShaderHandle shader;     // see opx_assets_shader in assets.h; {0} = the plain one
@@ -129,6 +143,7 @@ typedef struct OPXSpriteRenderer {
     VkPipelineLayout      pipelineLayout;
     VkPipeline            pipelines[OPX_MAX_SHADERS];   // by shader handle; 0 is the plain one
     VkPipeline            glowPipelines[OPX_MAX_SHADERS];   // the same shaders, for sprites that glow
+    VkPipeline            blendPipelines[OPX_MAX_SHADERS][OPX_BLEND_COUNT];   // and the other ways, made when first used
     VkRenderPass          renderPass;
     char                  vertPath[1024];
 
@@ -167,6 +182,7 @@ typedef struct OPXSpriteRenderer {
     float          time;            // seconds since the start, for shaders and animated tiles
     float          screenWidth, screenHeight;
     bool           srgbTarget;
+    const char*    loading;         // the file being read, for messages
 } OPXSpriteRenderer;
 
 OpxiumResult opx_sprites_create(OPXSpriteRenderer* r, VkDevice device, VkPhysicalDevice physicalDevice,
@@ -235,12 +251,26 @@ OPXSpriteDraw opx_sprite_frame(OPXTextureHandle texture, const OPXSpriteSheet* s
 // dropped at once, so drawing everything and letting the engine leave out the rest is fine.
 void opx_sprite_draw(OPXSpriteRenderer* r, const OPXSpriteDraw* sprite);
 
+// Queues an outline of a sprite, `thickness` screen pixels wide, in 0xRRGGBB: what the mouse is on,
+// what is chosen. It goes under the sprite, so draw that after it.
+void opx_sprite_outline(OPXSpriteRenderer* r, const OPXSpriteDraw* sprite, uint32_t color, float thickness);
+
 // Queues a solid colour rectangle (RGBA 0..255), top-left at (x, y)
 void opx_sprites_rect(OPXSpriteRenderer* r, float x, float y, float w, float h,
                       uint8_t cr, uint8_t cg, uint8_t cb, uint8_t ca, int layer, float depth);
 
 // Sorts and records everything queued this frame; the engine calls this inside the render pass
 void opx_sprites_record(OPXSpriteRenderer* r, VkCommandBuffer cmd, VkExtent2D extent);
+
+// ── For screen.c ──────────────────────────────────────────────────────────────
+
+// Makes *set point at a view, allocating it the first time
+bool opx_sprites_make_set(OPXSpriteRenderer* r, VkImageView view, VkSampler sampler, VkDescriptorSet* set);
+// A texture whose image is someone else's. It lasts as long as the renderer.
+OPXTextureHandle opx_texture_adopt(OPXSpriteRenderer* r, VkDescriptorSet set, int width, int height);
+// A picture over the whole screen, drawn with a shader
+void opx_sprites_record_picture(OPXSpriteRenderer* r, VkCommandBuffer cmd, VkExtent2D extent, VkDescriptorSet set,
+                                OPXShaderHandle shader, const float params[4]);
 
 // ── Tiles kept on the GPU (used by tilemap_draw.c) ────────────────────────────
 

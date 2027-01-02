@@ -33,6 +33,8 @@ typedef struct {
     int        bindingCount;
     bool       down;
     bool       wasDown;
+    bool       waiting;     // pressed, and not answered with opx_action_use yet
+    double     pressedAt;   // input->time of that press
 } OPXAction;
 
 // One source for an axis: either a stick or trigger, or a pair of buttons
@@ -63,6 +65,7 @@ typedef struct {
     float    scroll;
     uint32_t typed[OPX_TYPED_MAX];                 // Unicode; 8, 13 and 27 are Backspace, Enter, Escape
     int      typedCount;
+    double   time;                                 // seconds, for opx_action_buffered; any start will do
 } OPXRawInput;
 
 // ── Text entry ────────────────────────────────────────────────────────────────
@@ -103,6 +106,7 @@ typedef struct {
 
     Vec2           mouse;          // pointer position in logical window pixels, (0,0) at the top left
     float          scroll;         // mouse wheel movement this frame; up is positive
+    double         time;           // when the devices were last read, in seconds
 
     OPXTextField*  textField;      // being typed into, or NULL
     OPXRebindState rebind;
@@ -137,6 +141,12 @@ void opx_input_update_from(OPXInput* input, const OPXRawInput* raw);
 bool opx_action_down(const OPXInput* input, const char* action);     // held
 bool opx_action_pressed(const OPXInput* input, const char* action);  // went down this frame
 bool opx_action_released(const OPXInput* input, const char* action); // went up this frame
+
+// Went down within the last `seconds`, and nobody has used it: a press just before the last blow
+// ends still counts. Say opx_action_use when you act on it, or it would count again. This is real
+// time, so a hit stop does not stretch it.
+bool opx_action_buffered(const OPXInput* input, const char* action, float seconds);
+void opx_action_use(OPXInput* input, const char* action);
 
 // An axis from -1 to 1 (0 to 1 for triggers). Keys give the full -1 or 1.
 float opx_axis(const OPXInput* input, const char* axis);

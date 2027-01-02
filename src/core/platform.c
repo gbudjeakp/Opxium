@@ -63,8 +63,24 @@ bool opx_platform_pad_in_x_mode(void) { return false; }
 
 void opx_platform_alert(const char* title, const char* text) { MessageBoxA(NULL, text, title, MB_OK | MB_ICONERROR); }
 
+// Windows' own threads, so that a packed game needs no extra library
+struct OPXPlatformThread { HANDLE handle; void (*work)(void*); void* data; };
+struct OPXPlatformLock   { CRITICAL_SECTION section; CONDITION_VARIABLE woken; };
+
+static DWORD WINAPI run_thread(LPVOID p) { OPXPlatformThread* t = p; t->work(t->data); return 0; }
+static bool begin_thread(OPXPlatformThread* t) { return (t->handle = CreateThread(NULL, 0, run_thread, t, 0, NULL)) != NULL; }
+static void end_thread(OPXPlatformThread* t) { WaitForSingleObject(t->handle, INFINITE); CloseHandle(t->handle); }
+uintptr_t opx_platform_thread_id(void) { return (uintptr_t)GetCurrentThreadId(); }
+static bool begin_lock(OPXPlatformLock* l) { InitializeCriticalSection(&l->section); InitializeConditionVariable(&l->woken); return true; }
+static void end_lock(OPXPlatformLock* l) { DeleteCriticalSection(&l->section); }
+void opx_platform_lock(OPXPlatformLock* l) { EnterCriticalSection(&l->section); }
+void opx_platform_unlock(OPXPlatformLock* l) { LeaveCriticalSection(&l->section); }
+void opx_platform_wait(OPXPlatformLock* l) { SleepConditionVariableCS(&l->woken, &l->section, INFINITE); }
+void opx_platform_wake(OPXPlatformLock* l) { WakeAllConditionVariable(&l->woken); }
+
 #else
 
+#include <pthread.h>
 #include <unistd.h>
 #ifdef __APPLE__
 #include <CoreFoundation/CoreFoundation.h>
@@ -140,4 +156,46 @@ uint64_t opx_platform_changed(const char* path) {
 
 void opx_platform_alert(const char* title, const char* text) { (void)title; (void)text; }
 
+struct OPXPlatformThread { pthread_t handle; void (*work)(void*); void* data; };
+struct OPXPlatformLock   { pthread_mutex_t mutex; pthread_cond_t woken; };
+
+static void* run_thread(void* p) { OPXPlatformThread* t = p; t->work(t->data); return NULL; }
+static bool begin_thread(OPXPlatformThread* t) { return pthread_create(&t->handle, NULL, run_thread, t) == 0; }
+static void end_thread(OPXPlatformThread* t) { pthread_join(t->handle, NULL); }
+uintptr_t opx_platform_thread_id(void) { return (uintptr_t)pthread_self(); }
+static bool begin_lock(OPXPlatformLock* l) { return pthread_mutex_init(&l->mutex, NULL) == 0 && pthread_cond_init(&l->woken, NULL) == 0; }
+static void end_lock(OPXPlatformLock* l) { pthread_cond_destroy(&l->woken); pthread_mutex_destroy(&l->mutex); }
+void opx_platform_lock(OPXPlatformLock* l) { pthread_mutex_lock(&l->mutex); }
+void opx_platform_unlock(OPXPlatformLock* l) { pthread_mutex_unlock(&l->mutex); }
+void opx_platform_wait(OPXPlatformLock* l) { pthread_cond_wait(&l->woken, &l->mutex); }
+void opx_platform_wake(OPXPlatformLock* l) { pthread_cond_broadcast(&l->woken); }
+
 #endif
+
+OPXPlatformThread* opx_platform_thread_start(void (*work)(void* data), void* data) {
+    OPXPlatformThread* t = calloc(1, sizeof(*t));
+    if (!t) return NULL;
+    t->work = work;
+    t->data = data;
+    if (begin_thread(t)) return t;
+    free(t);
+    return NULL;
+}
+
+void opx_platform_thread_join(OPXPlatformThread* t) {
+    if (!t) return;
+    end_thread(t);
+    free(t);
+}
+
+OPXPlatformLock* opx_platform_lock_make(void) {
+    OPXPlatformLock* l = calloc(1, sizeof(*l));
+    if (l && !begin_lock(l)) { free(l); return NULL; }
+    return l;
+}
+
+void opx_platform_lock_free(OPXPlatformLock* l) {
+    if (!l) return;
+    end_lock(l);
+    free(l);
+}

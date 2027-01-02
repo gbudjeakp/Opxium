@@ -5,6 +5,15 @@
 #include <stdlib.h>
 #include <string.h>
 
+// An effect with its own copies of the names
+struct OPXRunningEffect_ {
+    OPXEffect e;
+    char      source[48], stat[32];
+    double    left;       // seconds
+    double    nextTick;   // seconds until
+    bool      ended;      // goes at the end of the update
+};
+
 static void copy_name(char* out, size_t capacity, const char* name) {
     snprintf(out, capacity, "%s", name ? name : "");
 }
@@ -36,6 +45,7 @@ void opx_stats_free(OPXStats* s) {
     if (!s) return;
     free(s->stats);
     free(s->modifiers);
+    free(s->effects);
     memset(s, 0, sizeof(*s));
 }
 
@@ -47,6 +57,13 @@ static void sum_modifiers(const OPXStats* s, const char* name, double* add, doub
             *add += s->modifiers[i].add;
             *pct += s->modifiers[i].percent;
         }
+    for (int i = 0; i < s->effectCount; i++) {
+        const struct OPXRunningEffect_* r = &s->effects[i];
+        if (r->ended || strcmp(r->stat, name) != 0) continue;
+        const double part = r->e.fades && r->e.seconds > 0 ? r->left / r->e.seconds : 1.0;
+        *add += r->e.add * part;
+        *pct += r->e.percent * part;
+    }
 }
 
 static double value_of(const OPXStats* s, const OPXStat* st, int depth) {
@@ -146,6 +163,205 @@ bool opx_stat_modified_by(const OPXStats* s, const char* source) {
     for (int i = 0; i < s->modifierCount; i++)
         if (strcmp(s->modifiers[i].source, source) == 0) return true;
     return false;
+}
+
+void opx_stats_settle(OPXStats* s) {
+    for (int i = 0; i < s->count; i++)
+        if (s->stats[i].limited) opx_stat_change(s, s->stats[i].name, 0.0);
+}
+
+// ── Effects that run out ──────────────────────────────────────────────────────
+
+static void sweep_effects(OPXStats* s) {
+    int kept = 0;
+    for (int i = 0; i < s->effectCount; i++)
+        if (!s->effects[i].ended) s->effects[kept++] = s->effects[i];
+    s->effectCount = kept;
+}
+
+// What a callback is given: names that stay good if the list moves
+static OPXEffect shown(struct OPXRunningEffect_* copy) {
+    OPXEffect e = copy->e;
+    e.source = copy->source;
+    e.stat   = copy->stat[0] ? copy->stat : NULL;
+    return e;
+}
+
+static struct OPXRunningEffect_* new_effect(OPXStats* s) {
+    if (s->effectCount == s->effectCapacity) {
+        int bigger = s->effectCapacity ? s->effectCapacity * 2 : 8;
+        struct OPXRunningEffect_* grown = realloc(s->effects, sizeof(*grown) * (size_t)bigger);
+        if (!grown) return NULL;
+        s->effects = grown;
+        s->effectCapacity = bigger;
+    }
+    struct OPXRunningEffect_* r = &s->effects[s->effectCount++];
+    memset(r, 0, sizeof(*r));
+    return r;
+}
+
+static void begin_effect(struct OPXRunningEffect_* r, const OPXEffect* e) {
+    r->e = *e;
+    copy_name(r->source, sizeof(r->source), e->source);
+    copy_name(r->stat, sizeof(r->stat), e->stat);
+    r->e.source = r->e.stat = NULL;   // the copies are used; these would point into the game
+    r->left = e->seconds;
+    r->nextTick = e->tick;
+}
+
+void opx_effect_add(OPXStats* s, const OPXEffect* e) {
+    if (!s || !e || !e->source) return;
+    if (e->stat) find_or_make(s, e->stat);
+    char source[sizeof(((struct OPXRunningEffect_*)0)->source)], stat[sizeof(((struct OPXRunningEffect_*)0)->stat)];
+    copy_name(source, sizeof(source), e->source);   // cut short the same way
+    copy_name(stat, sizeof(stat), e->stat);
+    struct OPXRunningEffect_* same = NULL;   // of several, the one that ends first
+    int count = 0;
+    for (int i = 0; i < s->effectCount; i++) {
+        struct OPXRunningEffect_* r = &s->effects[i];
+        if (r->ended || strcmp(r->source, source) != 0 || strcmp(r->stat, stat) != 0) continue;
+        count++;
+        if (!same || r->left < same->left) same = r;
+    }
+    const bool another = !same || (e->stacking == OPX_STACK_ADD && (e->most <= 0 || count < e->most));
+    if (another) {
+        struct OPXRunningEffect_* r = new_effect(s);
+        if (!r) return;
+        begin_effect(r, e);
+    } else if (e->stacking == OPX_STACK_KEEP) {
+        return;
+    } else {
+        const double left = same->left, tick = same->nextTick;
+        begin_effect(same, e);
+        if (e->stacking == OPX_STACK_EXTEND && e->seconds > 0) same->left = same->e.seconds = left + e->seconds;
+        if (e->tick > 0 && tick > 0 && tick < e->tick) same->nextTick = tick;   // poisoning again does not put off the next tick
+    }
+    opx_stats_settle(s);
+}
+
+void opx_effects_update(OPXStats* s, int clock, double dt) {
+    if (!s || !(dt > 0) || s->updatingEffects) return;
+    s->updatingEffects = true;   // the list may grow now, but nothing leaves its place
+    const int count = s->effectCount;   // those added meanwhile begin with the next update
+    bool changed = false;
+    for (int i = 0; i < count; i++) {
+        if (s->effects[i].ended || s->effects[i].e.clock != clock) continue;
+        const bool endless = !(s->effects[i].e.seconds > 0);
+        double time = endless ? dt : fmin(dt, s->effects[i].left);
+        while (!s->effects[i].ended && s->effects[i].e.tick > 0 && s->effects[i].nextTick <= time + 1e-9) {
+            struct OPXRunningEffect_* r = &s->effects[i];
+            time -= r->nextTick;
+            if (!endless) r->left -= r->nextTick;
+            r->nextTick = r->e.tick;
+            struct OPXRunningEffect_ copy = *r;
+            const OPXEffect e = shown(&copy);
+            if (e.onTick) e.onTick(s, &e, e.user);
+        }
+        struct OPXRunningEffect_* r = &s->effects[i];
+        if (r->ended) continue;
+        r->nextTick -= time;
+        if (endless) continue;
+        r->left -= time;
+        changed = changed || r->e.fades;
+        if (r->left > 1e-9) continue;
+        r->ended = changed = true;
+        struct OPXRunningEffect_ copy = *r;
+        const OPXEffect e = shown(&copy);
+        if (e.onEnd) e.onEnd(s, &e, e.user);
+    }
+    s->updatingEffects = false;
+    sweep_effects(s);
+    if (changed) opx_stats_settle(s);
+}
+
+double opx_effect_left(const OPXStats* s, const char* source) {
+    double most = 0;
+    for (int i = 0; source && i < s->effectCount; i++) {
+        const struct OPXRunningEffect_* r = &s->effects[i];
+        if (r->ended || strcmp(r->source, source) != 0) continue;
+        most = fmax(most, r->e.seconds > 0 ? r->left : INFINITY);
+    }
+    return most;
+}
+
+int opx_effect_count(const OPXStats* s, const char* source) {
+    int count = 0;
+    for (int i = 0; i < s->effectCount; i++)
+        if (!s->effects[i].ended && (!source || strcmp(s->effects[i].source, source) == 0)) count++;
+    return count;
+}
+
+int opx_effect_end(OPXStats* s, const char* source) {
+    if (!s || !source) return 0;
+    char name[sizeof(s->effects->source)];
+    copy_name(name, sizeof(name), source);   // it may point into the list
+    const bool updating = s->updatingEffects;
+    s->updatingEffects = true;
+    const int count = s->effectCount;
+    int ended = 0;
+    for (int i = 0; i < count; i++) {
+        struct OPXRunningEffect_* r = &s->effects[i];
+        if (r->ended || strcmp(r->source, name) != 0) continue;
+        r->ended = true;
+        ended++;
+        struct OPXRunningEffect_ copy = *r;
+        const OPXEffect e = shown(&copy);
+        if (e.onEnd) e.onEnd(s, &e, e.user);
+    }
+    s->updatingEffects = updating;
+    if (!updating) sweep_effects(s);
+    if (ended) opx_stats_settle(s);
+    return ended;
+}
+
+enum { SAVED_NUMBERS = 10 };
+
+void opx_effects_save(const OPXStats* s, OPXSave* save, const char* prefix) {
+    if (!s || !save) return;
+    char key[128];
+    int count = 0;
+    for (int i = 0; i < s->effectCount; i++) {
+        const struct OPXRunningEffect_* r = &s->effects[i];
+        if (r->ended) continue;
+        const double numbers[SAVED_NUMBERS] = {r->e.add, r->e.percent, r->e.seconds, r->e.fades, r->e.stacking,
+                                               r->e.most, r->e.tick, r->e.clock, r->left, r->nextTick};
+        snprintf(key, sizeof(key), "%seffect%d.source", prefix ? prefix : "", count);
+        opx_save_set_string(save, key, r->source);
+        snprintf(key, sizeof(key), "%seffect%d.stat", prefix ? prefix : "", count);
+        opx_save_set_string(save, key, r->stat);
+        snprintf(key, sizeof(key), "%seffect%d.numbers", prefix ? prefix : "", count);
+        opx_save_set_numbers(save, key, numbers, SAVED_NUMBERS);
+        count++;
+    }
+    snprintf(key, sizeof(key), "%seffects", prefix ? prefix : "");
+    opx_save_set_number(save, key, count);
+}
+
+void opx_effects_load(OPXStats* s, const OPXSave* save, const char* prefix, OPXEffectFind find_functions, void* data) {
+    if (!s || !save || s->updatingEffects) return;
+    char key[128];
+    snprintf(key, sizeof(key), "%seffects", prefix ? prefix : "");
+    const int count = (int)opx_save_number(save, key, 0);
+    s->effectCount = 0;
+    for (int i = 0; i < count; i++) {
+        double n[SAVED_NUMBERS];
+        snprintf(key, sizeof(key), "%seffect%d.numbers", prefix ? prefix : "", i);
+        if (opx_save_numbers(save, key, n, SAVED_NUMBERS) != SAVED_NUMBERS) continue;
+        OPXEffect e = {.add = n[0], .percent = n[1], .seconds = n[2], .fades = n[3] != 0, .stacking = (OPXStacking)(int)n[4],
+                       .most = (int)n[5], .tick = n[6], .clock = (int)n[7]};
+        snprintf(key, sizeof(key), "%seffect%d.source", prefix ? prefix : "", i);
+        e.source = opx_save_string(save, key, "");
+        snprintf(key, sizeof(key), "%seffect%d.stat", prefix ? prefix : "", i);
+        e.stat = opx_save_string(save, key, "");
+        if (!*e.source) continue;
+        if (*e.stat) find_or_make(s, e.stat);
+        if (find_functions) find_functions(&e, data);
+        struct OPXRunningEffect_* r = new_effect(s);
+        if (!r) return;
+        begin_effect(r, &e);
+        r->left = n[8];
+        r->nextTick = n[9];
+    }
 }
 
 int opx_stats_count(const OPXStats* s) { return s ? s->count : 0; }
