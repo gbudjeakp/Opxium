@@ -6,6 +6,11 @@
 
 typedef struct { const char* text; int length; } Row;
 
+static char* copy_of(const char* text) {
+    char* copy = malloc(strlen(text) + 1);
+    return copy ? strcpy(copy, text) : NULL;
+}
+
 static const OPXLegend* look_up(const OPXLevel* level, char symbol) {
     for (int i = 0; i < OPX_LEVEL_MAX_LEGEND && level->legend[i].symbol; i++)
         if (level->legend[i].symbol == symbol) return &level->legend[i];
@@ -55,8 +60,11 @@ static void place_tile(const OPXLevel* level, const Row* rows, int rowCount, int
     tile->flags  = e->flags;
 }
 
+static int mistakes;   // found while building, for opx_levels_check
+
 static bool check_legend(const OPXLevel* level, const char* name, int tileCount) {
     bool good = true;
+    mistakes = 0;
     for (int i = 0; i < OPX_LEVEL_MAX_LEGEND && level->legend[i].symbol; i++) {
         const OPXLegend* e = &level->legend[i];
         int last = e->frames > 1 ? e->tile + e->frames - 1 : e->tile;
@@ -74,8 +82,10 @@ static bool check_legend(const OPXLevel* level, const char* name, int tileCount)
             fprintf(stderr, "[Opxium Level] %s: '%c' has height %d; it must be 0 to 255\n", name, e->symbol, e->height);
             good = false;
         }
-        if (look_up(level, e->symbol) != e)
+        if (look_up(level, e->symbol) != e) {
             fprintf(stderr, "[Opxium Level] %s: '%c' is in the legend twice; the first one counts\n", name, e->symbol);
+            mistakes++;
+        }
     }
     return good;
 }
@@ -137,6 +147,7 @@ bool opx_level_build(OPXScene* scene, const char* name, const OPXLevel* level, c
     }
     if (unknown > 5) fprintf(stderr, "[Opxium Level] %s: ...and %d more\n", name, unknown - 5);
 
+    mistakes += unknown;
     if (level->build) level->build(scene, userData);
     return true;
 }
@@ -202,7 +213,9 @@ bool opx_level_load(OpxiumEngine* engine, OPXScene* scene, const OPXLevelEntry* 
     float tileSize = art ? (float)art->frameW : level->tileW > 0 ? (float)level->tileW : 16.0f;
 
     char* text = NULL;
-    if (level->file) {
+    if (entry->edited) {
+        text = copy_of(entry->edited);
+    } else if (level->file) {
         text = opx_project_read_file(&engine->project, OPX_DIR_SCENES, level->file, NULL);
         if (!text) {
             fprintf(stderr, "[Opxium Level] %s: scenes/%s not found\n", entry->name, level->file);
@@ -219,4 +232,68 @@ bool opx_level_load(OpxiumEngine* engine, OPXScene* scene, const OPXLevelEntry* 
         add_effects(engine, level, entry->name, &scene->tileset);
     }
     return ok;
+}
+
+// ── For the editor and the check ──────────────────────────────────────────────
+
+const OPXLegend* opx_level_symbol(const OPXLevel* level, char symbol) { return look_up(level, symbol); }
+
+void opx_level_place(const OPXLevel* level, const char* symbols, int w, int h, OPXTilemap* map, int x, int y) {
+    OPXTile* tile = opx_tilemap_at(map, x, y);
+    if (!tile || x >= w || y >= h) return;
+    static Row rows[OPX_LEVEL_MAX_ROWS];
+    for (int i = 0; i < h; i++) rows[i] = (Row){symbols + (size_t)i * (size_t)w, w};
+    *tile = (OPXTile){.id = OPX_TILE_NONE};
+    const OPXLegend* e = look_up(level, rows[y].text[x]);
+    if (!e) return;
+    if (e->on && look_up(level, e->on)) place_tile(level, rows, h, x, y, look_up(level, e->on), tile);
+    if (!only_spawns(e)) place_tile(level, rows, h, x, y, e, tile);
+}
+
+char* opx_level_rows(OpxiumEngine* engine, const OPXLevelEntry* entry, int* w, int* h) {
+    char* text = entry->edited ? copy_of(entry->edited) : entry->level->file ? opx_project_read_file(&engine->project, OPX_DIR_SCENES, entry->level->file, NULL) : NULL;
+    static Row rows[OPX_LEVEL_MAX_ROWS];
+    int width, height = split_rows(entry->level, text, rows, &width);
+    if (!text && entry->level->file) height = 0;
+    char* out = width > 0 && height > 0 ? malloc((size_t)width * (size_t)height) : NULL;
+    for (int y = 0; out && y < height; y++)
+        for (int x = 0; x < width; x++) out[y * width + x] = symbol_at(rows, height, x, y);
+    free(text);
+    *w = width;
+    *h = height;
+    return out;
+}
+
+static bool can_spawn(const OpxiumEngine* engine, const char* type) {
+    for (int i = 0; i < engine->spawnTypes.count; i++) if (strcmp(engine->spawnTypes.entries[i].type, type) == 0) return true;
+    return false;
+}
+
+int opx_levels_check(OpxiumEngine* engine) {
+    int all = 0;
+    for (int i = 0; i < engine->levelCount; i++) {
+        OPXScene* scene = calloc(1, sizeof(OPXScene));
+        OPXLevel* level = malloc(sizeof(OPXLevel));
+        if (scene && level) {
+            *level = *engine->levels[i].level;
+            level->build = NULL;   // it may change the game
+            OPXLevelEntry entry = engine->levels[i];
+            entry.level = level;
+            mistakes = 0;
+            const bool empty = !level->rows[0] && !level->file && level->width < 1;
+            if (!empty && !opx_level_load(engine, scene, &entry)) mistakes++;
+            for (int k = 0; k < OPX_LEVEL_MAX_LEGEND && level->legend[k].symbol; k++) {
+                const char* spawn = level->legend[k].spawn;
+                if (!spawn || can_spawn(engine, spawn)) continue;
+                fprintf(stderr, "[Opxium Level] %s: '%c' makes a \"%s\", which has no opx_scene_register\n", entry.name, level->legend[k].symbol, spawn);
+                mistakes++;
+            }
+            all += mistakes;
+            opx_scene_free(scene, NULL);
+        }
+        free(scene);
+        free(level);
+    }
+    printf("[Opxium Level] %d levels checked, %d mistakes\n", engine->levelCount, all);
+    return all;
 }

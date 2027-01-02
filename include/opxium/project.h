@@ -17,11 +17,15 @@ typedef enum {
 } OPXProjectDir;
 
 #define OPX_PATH_MAX 1024
+#define OPX_MAX_MODS 32
+#define OPX_MOD_NAME 48
 
 typedef struct {
     char root[OPX_PATH_MAX];
     char title[128]; // window title, from config/game.json
     char saves[OPX_PATH_MAX];   // where saves go; empty = <root>/saves
+    char mods[OPX_MAX_MODS][OPX_MOD_NAME];   // those that are on, see mods.h
+    int  modCount;
     bool shared;                // packed by `opxium share`: nothing in `root` may be written
 } OPXProject;
 
@@ -42,6 +46,7 @@ const char* opx_project_dir_name(OPXProjectDir dir);
 OpxiumResult opx_project_open(OPXProject* project, const char* root);
 
 // Builds "<root>/<dir>/<relative>". Rejects absolute paths, backslashes and ".." segments.
+// If a mod that is on has the file, it is that one's (see mods.h).
 // Returns false if the path is rejected or does not fit in `out`.
 bool opx_project_resolve(const OPXProject* project, OPXProjectDir dir, const char* relative,
                          char* out, size_t capacity);

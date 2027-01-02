@@ -49,10 +49,30 @@
 #include "loading.h"
 #include "popup.h"
 #include "debug.h"
+#include "quest.h"
+#include "turns.h"
+#include "cutscene.h"
+#include "achieve.h"
+#include "jobs.h"
+#include "net.h"
+#include "richtext.h"
+#include "access.h"
+#include "replay.h"
+#include "beat.h"
+#include "weather.h"
+#include "mods.h"
+#include "chunks.h"
+#include "cloud.h"
+#include "lobby.h"
+#include "memory.h"
+#include "console.h"
+#include "editor.h"
+#include "bag_ui.h"
+#include "touch.h"
 
 // Version info
 #define OPXIUM_VERSION_MAJOR 0
-#define OPXIUM_VERSION_MINOR 7
+#define OPXIUM_VERSION_MINOR 8
 #define OPXIUM_VERSION_PATCH 0
 
 #define OPXIUM_MAKE_VERSION(major, minor, patch) \

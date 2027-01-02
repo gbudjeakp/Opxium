@@ -29,7 +29,7 @@ OPTIMIZE ?= $(OPX_DEFAULT_OPTIMIZE)
 CFLAGS += -Wall -Wextra -std=c11 $(OPTIMIZE) -MMD -MP
 CFLAGS += -I. -I$(OPXIUM_DIR)/include -isystem $(OPXIUM_DIR)/vendor $(OPX_PKG_CFLAGS)
 
-.PHONY: all run live art share shaders clean engine
+.PHONY: all run live art share shaders clean engine check
 
 # The work is done by a second make that runs one compiler per core
 ifdef OPX_GAME_INNER
@@ -96,6 +96,10 @@ $(BUILD_DIR)/shaders/%.spv: assets/shaders/%
 
 run: all
 	@./$(TARGET)
+
+# Look for mistakes in the game's levels, without playing. Fails if there are any.
+check: all
+	@OPXIUM_CHECK=1 ./$(TARGET)
 
 # Run it and keep watching: save a C file and the game builds and starts again, save a shader and it
 # changes while you play. (Art and level files are picked up by the game itself.)

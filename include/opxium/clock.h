@@ -64,4 +64,13 @@ double opx_real_time(void);   // seconds since 1970
 // Seconds since then, at most `most`. 0 if the computer's clock was turned back.
 double opx_real_away(double savedAt, double most);
 
+// Something that takes an hour or a day, whether the game is open or not. They are kept in the save by name:
+//   opx_wait_start(save, "sword", 3600);
+//   opx_ui_text("%.0f minutes", opx_wait_left(save, "sword") / 60);
+//   if (opx_wait_done(save, "sword")) give(sword);       // true once
+struct OPXSave;
+void   opx_wait_start(struct OPXSave* save, const char* name, double seconds);
+double opx_wait_left(const struct OPXSave* save, const char* name);    // seconds; 0 if it is over or was never started
+bool   opx_wait_done(struct OPXSave* save, const char* name);          // it was started and is over; then it is gone
+
 #endif // OPXIUM_CLOCK_H

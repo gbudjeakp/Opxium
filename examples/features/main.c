@@ -24,6 +24,7 @@ int main(void) {
 
     opxium_engine_run(&engine);
     features_shutdown(&features);
+    const int code = engine.exitCode;   // not 0 if a check failed (opxium check, or a golden picture)
     opxium_engine_shutdown(&engine);
-    return EXIT_SUCCESS;
+    return code;
 }

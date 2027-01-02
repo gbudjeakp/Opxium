@@ -25,6 +25,8 @@
 #include "tween.h"
 #include "popup.h"
 #include "debug.h"
+#include "console.h"
+#include "editor.h"
 
 #define MAX_FRAMES_IN_FLIGHT 2
 
@@ -54,6 +56,12 @@ typedef void (*OpxiumUpdateFn)(OpxiumEngine* engine, float dt, void* userData);
 // callbacks, with engine->camera already sized to the window.
 typedef void (*OpxiumDrawFn)(OpxiumEngine* engine, float dt, void* userData);
 typedef void (*OpxiumUIFn)(OpxiumEngine* engine, const OPXUIInput* input, float dt, void* userData);
+
+// A part of the window with a camera of its own
+typedef struct {
+    OPXCamera camera;   // move it like engine->camera; its viewW and viewH are set for you
+    OPXRect   part;     // of the window: 0 to 1
+} OPXView;
 
 // Main engine structure
 struct OpxiumEngine {
@@ -92,11 +100,16 @@ struct OpxiumEngine {
     // Project layout and named input actions (input/controls.json)
     OPXProject       project;
     OPXInput         input;
+    OPXRawInput      rawInput;        // what the devices said this frame, or a recording of them
+    struct OPXReplay* replay;         // see replay.h
 
     // Sprites and the camera that maps world positions to the screen
     OPXSpriteRenderer sprites;
     OPXCamera         camera;
     OPXShake          cameraShake;     // see opx_camera_shake
+    OPXView           views[OPX_MAX_VIEWS];   // see opx_split_screen; used when there are two or more
+    int               viewCount;
+    int               viewNow;         // which of them is being drawn
     bool              spritesReady;
     OPXScreen         screen;          // light and effects over the whole picture, see screen.h
 
@@ -105,6 +118,9 @@ struct OpxiumEngine {
     OPXAssetMap       fontCache;
     OPXAssetMap       soundCache;
     OPXAssetMap       shaderCache;
+    OPXTextureHandle  joinedTiles;              // of a map with flipped tiles or several tilesets
+    OPXStyleEntry*    styles;                   // see opx_assets_particles
+    int               styleCount;
     OPXSpawnRegistry  spawnTypes;
     OPXScene          scene;
     bool              sceneLoaded;
@@ -142,13 +158,19 @@ struct OpxiumEngine {
     // The screen going dark and coming back (see opx_fade_out in shortcuts.h)
     float            fade, fadeTarget, fadeSpeed;   // 0 clear, 1 covered
     uint32_t         fadeColor;                     // 0xRRGGBB
+    int              wipe;                          // OPXWipe
+    Vec2             wipeCentre;                    // 0, 0: the middle
     char             fadeScene[OPX_SCENE_NAME_MAX]; // changed to once the screen is covered
     OPXSoundHandle   music;                         // see opx_music_play
     OPXPopup         popups[OPX_MAX_POPUPS];        // see popup.h
     int              popupCount;
     int              popupsMade;
+    OPXConsole       console;                       // F4, see console.h
+    OPXEditor        editor;                        // F2, see editor.h
     OPXDebug         debug;                         // what F3 shows, see debug.h
     OPXEvents        events;                        // the game's events, see events.h
+    bool             memoryTold;                    // see opx_memory_check
+    int              exitCode;                      // not 0 if a check failed. opx_game_run gives it back; do so in a main of your own
     bool             softwareGpu;     // no GPU: the picture is drawn by the processor (slower)
     char             savePicture[65]; // the slot to take a picture for, see opx_save_take_picture
     double           redrawUntil;     // lowPower: draw at the full rate until then (opx_redraw)

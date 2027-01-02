@@ -34,6 +34,18 @@ void opx_light_through(OpxiumEngine* engine, Vec3 at, float radius, uint32_t col
 // scene's map again. Stays until it is changed, so the map has to stay around too.
 void opx_light_walls(OpxiumEngine* engine, const OPXTilemap* map, uint8_t flags);
 
+// Ground that is more than a level above a lamp stops its light too, as a wall does: a fire at the foot of
+// a cliff does not light what is on top. Stays on until it is turned off.
+void opx_light_heights(OpxiumEngine* engine, bool on);
+// For pictures with bumps: fills the sprite's params with where the light at `at` comes from, all lamps of the
+// last frame together, for opx_bumps() in a shader of yours. shaders/include/opxium.glsl says how the
+// picture is made.
+void opx_light_on(const OpxiumEngine* engine, OPXSpriteDraw* sprite, Vec3 at);
+
+// Makes a tree or a house see-through while it covers someone. Name who is to be seen with
+// opx_scene_keep_in_sight, before drawing, and call this for the sprite. `feet`: where it stands.
+void opx_see_through(const OpxiumEngine* engine, OPXSpriteDraw* sprite, Vec3 feet);
+
 // The outline of what a lamp at `at` reaches, as points round it. Needs no engine, so a game can ask
 // it too (who stands in the light?). Returns how many points there are, at most `most`; 512 is always
 // enough room. map NULL: a circle.
@@ -60,7 +72,10 @@ typedef struct {
     float    radius, strength;
     uint32_t color;
     bool     through;
+    int      view;                            // see opx_split_screen
 } OPXLight;
+
+#define OPX_MAX_LAMPS_KEPT 64
 
 typedef struct {
     VkImage         image;
@@ -84,6 +99,7 @@ typedef struct OPXScreen {
     OPXScreenTarget   light, scene[2];
     OPXTextureHandle  lightTexture;
     VkImage           picture;                  // drawn this frame without the UI, if savePicture asked for it
+    bool              lightsBuilt;
     bool              lit;                      // there is light to draw this frame
     bool              failed;                   // could not be set up; said once
     VkRenderPass      lightPass, scenePass;
@@ -92,11 +108,16 @@ typedef struct OPXScreen {
     VkPipeline        pipeline;
     struct { VkBuffer buffer; VkDeviceMemory memory; void* mapped; uint32_t capacity; } vertices[OPX_SPRITE_FRAMES];
     uint32_t          vertexCount;
+    OPXLight          before[OPX_MAX_LAMPS_KEPT];   // the last frame's, for opx_light_on
+    int               beforeCount;
+    uint32_t          viewEnds[OPX_MAX_VIEWS];  // how many of the vertices each view's lamps end at
+    bool              heights;
 } OPXScreen;
 
 void opx_screen_init(OpxiumEngine* engine);
 void opx_screen_destroy(OpxiumEngine* engine);
 void opx_screen_resized(OpxiumEngine* engine);                 // the GPU must be idle
+void opx_screen_view_end(OpxiumEngine* engine, int view);     // one view has been drawn
 void opx_screen_prepare(OpxiumEngine* engine, uint32_t frame);   // after the game has drawn
 void opx_screen_record(OpxiumEngine* engine, VkCommandBuffer cmd, uint32_t imageIndex);   // the frame's passes
 void opx_screen_clear(OpxiumEngine* engine);                   // the frame is over

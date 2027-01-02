@@ -84,6 +84,11 @@ static void render_commands(OPXUIRenderer* r, Clay_RenderCommandArray cmds) {
                               d->stringContents.length, blend(d->textColor, over).c);
         } break;
 
+        case CLAY_RENDER_COMMAND_TYPE_CUSTOM: {
+            const struct { OPXUIDrawFn draw; const void* data; } *custom = c->renderData.custom.customData;
+            if (custom && custom->draw) custom->draw(r, box, custom->data);
+        } break;
+
         case CLAY_RENDER_COMMAND_TYPE_SCISSOR_START: opx_uirender_clip_push(r, box); break;
         case CLAY_RENDER_COMMAND_TYPE_SCISSOR_END:   opx_uirender_clip_pop(r); break;
 
@@ -113,7 +118,7 @@ static void stay_inside(void) {
 }
 
 void opx_clay_ui_begin(OPXClayUI* ui, const OPXUIInput* input, float width, float height, float deltaTime) {
-    ui->pictureCount = 0;
+    ui->pictureCount = ui->customCount = 0;
     Clay_SetLayoutDimensions((Clay_Dimensions){width, height});
     Clay_SetPointerState((Clay_Vector2){input->mouseX, input->mouseY}, input->mouseDown);
     Clay_UpdateScrollContainers(false, (Clay_Vector2){0, input->scroll * SCROLL_SPEED}, deltaTime);
@@ -133,6 +138,13 @@ void* opx_ui_picture(OPXClayUI* ui, OPXUIPicture picture) {
     if (ui->pictureCount == OPX_UI_MAX_PICTURES) return &nothing;
     ui->pictures[ui->pictureCount] = picture;
     return &ui->pictures[ui->pictureCount++];
+}
+
+void* opx_ui_custom(OPXClayUI* ui, OPXUIDrawFn draw, const void* data) {
+    if (ui->customCount == OPX_UI_MAX_CUSTOM) return NULL;
+    ui->custom[ui->customCount].draw = draw;
+    ui->custom[ui->customCount].data = data;
+    return &ui->custom[ui->customCount++];
 }
 
 OPXUIPicture opx_ui_art(const OPXArtPlayer* player) {

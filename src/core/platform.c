@@ -3,6 +3,7 @@
 #else
 #define _DEFAULT_SOURCE
 #endif
+#define _CRT_RAND_S   // Windows: rand_s
 #include "platform.h"
 #include <errno.h>
 #include <limits.h>
@@ -13,6 +14,8 @@
 #ifdef _WIN32
 
 #define WIN32_LEAN_AND_MEAN
+#include <winsock2.h>
+#include <ws2tcpip.h>
 #include <windows.h>
 #include <direct.h>
 #include <io.h>
@@ -63,6 +66,26 @@ bool opx_platform_pad_in_x_mode(void) { return false; }
 
 void opx_platform_alert(const char* title, const char* text) { MessageBoxA(NULL, text, title, MB_OK | MB_ICONERROR); }
 
+void opx_platform_say(const char* text) {
+    static PROCESS_INFORMATION saying;
+    if (saying.hProcess) {
+        TerminateProcess(saying.hProcess, 0);
+        CloseHandle(saying.hProcess);
+        CloseHandle(saying.hThread);
+        memset(&saying, 0, sizeof(saying));
+    }
+    // The words go over as a variable, never as a part of the command
+    WCHAR wide[1024];
+    if (MultiByteToWideChar(CP_UTF8, 0, text, -1, wide, 1024) == 0) return;
+    SetEnvironmentVariableW(L"OPXIUM_SAY", wide);
+    WCHAR command[] = L"powershell.exe -NoProfile -NonInteractive -Command \"Add-Type -AssemblyName System.Speech; "
+                      L"(New-Object System.Speech.Synthesis.SpeechSynthesizer).Speak($env:OPXIUM_SAY)\"";
+    STARTUPINFOW start;
+    memset(&start, 0, sizeof(start));
+    start.cb = sizeof(start);
+    if (!CreateProcessW(NULL, command, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &start, &saying)) memset(&saying, 0, sizeof(saying));
+}
+
 // Windows' own threads, so that a packed game needs no extra library
 struct OPXPlatformThread { HANDLE handle; void (*work)(void*); void* data; };
 struct OPXPlatformLock   { CRITICAL_SECTION section; CONDITION_VARIABLE woken; };
@@ -70,6 +93,7 @@ struct OPXPlatformLock   { CRITICAL_SECTION section; CONDITION_VARIABLE woken; }
 static DWORD WINAPI run_thread(LPVOID p) { OPXPlatformThread* t = p; t->work(t->data); return 0; }
 static bool begin_thread(OPXPlatformThread* t) { return (t->handle = CreateThread(NULL, 0, run_thread, t, 0, NULL)) != NULL; }
 static void end_thread(OPXPlatformThread* t) { WaitForSingleObject(t->handle, INFINITE); CloseHandle(t->handle); }
+int opx_platform_cores(void) { SYSTEM_INFO info; GetSystemInfo(&info); return info.dwNumberOfProcessors > 0 ? (int)info.dwNumberOfProcessors : 1; }
 uintptr_t opx_platform_thread_id(void) { return (uintptr_t)GetCurrentThreadId(); }
 static bool begin_lock(OPXPlatformLock* l) { InitializeCriticalSection(&l->section); InitializeConditionVariable(&l->woken); return true; }
 static void end_lock(OPXPlatformLock* l) { DeleteCriticalSection(&l->section); }
@@ -78,9 +102,39 @@ void opx_platform_unlock(OPXPlatformLock* l) { LeaveCriticalSection(&l->section)
 void opx_platform_wait(OPXPlatformLock* l) { SleepConditionVariableCS(&l->woken, &l->section, INFINITE); }
 void opx_platform_wake(OPXPlatformLock* l) { WakeAllConditionVariable(&l->woken); }
 
+double opx_platform_time(void) {
+    LARGE_INTEGER now, each;
+    QueryPerformanceCounter(&now);
+    QueryPerformanceFrequency(&each);
+    return (double)now.QuadPart / (double)each.QuadPart;
+}
+
+uint32_t opx_platform_random(void) {
+    unsigned int n = 0;
+    return rand_s(&n) == 0 ? n : (uint32_t)GetTickCount64();
+}
+
+typedef SOCKET Socket;
+typedef int    Length;
+#define NO_SOCKET INVALID_SOCKET
+static bool net_begin(void) { WSADATA data; return WSAStartup(MAKEWORD(2, 2), &data) == 0; }
+static void net_end(void) { WSACleanup(); }
+static void close_socket(Socket s) { closesocket(s); }
+static bool never_wait(Socket s) { u_long on = 1; return ioctlsocket(s, FIONBIO, &on) == 0; }
+static bool nothing_more(void) { return WSAGetLastError() == WSAEWOULDBLOCK; }
+
 #else
 
+#include <arpa/inet.h>
+#include <fcntl.h>
+#include <netdb.h>
+#include <netinet/in.h>
 #include <pthread.h>
+#include <signal.h>
+#include <spawn.h>
+#include <sys/socket.h>
+#include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 #ifdef __APPLE__
 #include <CoreFoundation/CoreFoundation.h>
@@ -156,12 +210,32 @@ uint64_t opx_platform_changed(const char* path) {
 
 void opx_platform_alert(const char* title, const char* text) { (void)title; (void)text; }
 
+extern char** environ;
+
+void opx_platform_say(const char* text) {
+    static pid_t saying;
+    if (saying > 0) {
+        if (waitpid(saying, NULL, WNOHANG) == 0) {
+            kill(saying, SIGTERM);
+            waitpid(saying, NULL, 0);
+        }
+        saying = 0;
+    }
+#ifdef __APPLE__
+    char* const command[] = {"say", "--", (char*)text, NULL};
+#else
+    char* const command[] = {"spd-say", "--wait", "--", (char*)text, NULL};
+#endif
+    if (posix_spawnp(&saying, command[0], NULL, NULL, command, environ) != 0) saying = 0;
+}
+
 struct OPXPlatformThread { pthread_t handle; void (*work)(void*); void* data; };
 struct OPXPlatformLock   { pthread_mutex_t mutex; pthread_cond_t woken; };
 
 static void* run_thread(void* p) { OPXPlatformThread* t = p; t->work(t->data); return NULL; }
 static bool begin_thread(OPXPlatformThread* t) { return pthread_create(&t->handle, NULL, run_thread, t) == 0; }
 static void end_thread(OPXPlatformThread* t) { pthread_join(t->handle, NULL); }
+int opx_platform_cores(void) { const long n = sysconf(_SC_NPROCESSORS_ONLN); return n > 0 ? (int)n : 1; }
 uintptr_t opx_platform_thread_id(void) { return (uintptr_t)pthread_self(); }
 static bool begin_lock(OPXPlatformLock* l) { return pthread_mutex_init(&l->mutex, NULL) == 0 && pthread_cond_init(&l->woken, NULL) == 0; }
 static void end_lock(OPXPlatformLock* l) { pthread_cond_destroy(&l->woken); pthread_mutex_destroy(&l->mutex); }
@@ -169,6 +243,30 @@ void opx_platform_lock(OPXPlatformLock* l) { pthread_mutex_lock(&l->mutex); }
 void opx_platform_unlock(OPXPlatformLock* l) { pthread_mutex_unlock(&l->mutex); }
 void opx_platform_wait(OPXPlatformLock* l) { pthread_cond_wait(&l->woken, &l->mutex); }
 void opx_platform_wake(OPXPlatformLock* l) { pthread_cond_broadcast(&l->woken); }
+
+double opx_platform_time(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (double)t.tv_sec + (double)t.tv_nsec * 1e-9;
+}
+
+uint32_t opx_platform_random(void) {
+#ifdef __APPLE__
+    return arc4random();
+#else
+    uint32_t n = 0;
+    return getentropy(&n, sizeof(n)) == 0 ? n : (uint32_t)time(NULL);
+#endif
+}
+
+typedef int       Socket;
+typedef socklen_t Length;
+#define NO_SOCKET (-1)
+static bool net_begin(void) { return true; }
+static void net_end(void) {}
+static void close_socket(Socket s) { close(s); }
+static bool never_wait(Socket s) { return fcntl(s, F_SETFL, fcntl(s, F_GETFL, 0) | O_NONBLOCK) == 0; }
+static bool nothing_more(void) { return errno == EAGAIN || errno == EWOULDBLOCK; }
 
 #endif
 
@@ -198,4 +296,71 @@ void opx_platform_lock_free(OPXPlatformLock* l) {
     if (!l) return;
     end_lock(l);
     free(l);
+}
+
+// ── The network: the same on all of them from here ────────────────────────────
+
+struct OPXPlatformSocket { Socket handle; };
+
+static struct sockaddr_in wire_address(const OPXPlatformAddress* a) {
+    struct sockaddr_in in;
+    memset(&in, 0, sizeof(in));
+    in.sin_family      = AF_INET;
+    in.sin_addr.s_addr = a->ip;
+    in.sin_port        = a->port;
+    return in;
+}
+
+OPXPlatformSocket* opx_platform_socket_open(uint16_t port) {
+    OPXPlatformSocket* s = calloc(1, sizeof(*s));
+    if (!s) return NULL;
+    if (!net_begin()) { free(s); return NULL; }
+    s->handle = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    const OPXPlatformAddress any = {htonl(INADDR_ANY), htons(port)};
+    const struct sockaddr_in in = wire_address(&any);
+    if (s->handle != NO_SOCKET && bind(s->handle, (const struct sockaddr*)&in, sizeof(in)) == 0 && never_wait(s->handle)) return s;
+    opx_platform_socket_close(s);
+    return NULL;
+}
+
+void opx_platform_socket_close(OPXPlatformSocket* s) {
+    if (!s) return;
+    if (s->handle != NO_SOCKET) close_socket(s->handle);
+    net_end();
+    free(s);
+}
+
+uint16_t opx_platform_socket_port(const OPXPlatformSocket* s) {
+    struct sockaddr_in in;
+    Length length = sizeof(in);
+    return getsockname(s->handle, (struct sockaddr*)&in, &length) == 0 ? ntohs(in.sin_port) : 0;
+}
+
+bool opx_platform_address(const char* name, uint16_t port, OPXPlatformAddress* out) {
+    struct addrinfo want, *found = NULL;
+    memset(&want, 0, sizeof(want));
+    want.ai_family   = AF_INET;
+    want.ai_socktype = SOCK_DGRAM;
+    if (!name || getaddrinfo(name, NULL, &want, &found) != 0 || !found) return false;
+    struct sockaddr_in in;
+    memcpy(&in, found->ai_addr, sizeof(in));
+    freeaddrinfo(found);
+    *out = (OPXPlatformAddress){in.sin_addr.s_addr, htons(port)};
+    return true;
+}
+
+bool opx_platform_same_address(const OPXPlatformAddress* a, const OPXPlatformAddress* b) { return a->ip == b->ip && a->port == b->port; }
+
+void opx_platform_socket_send(OPXPlatformSocket* s, const OPXPlatformAddress* to, const void* data, size_t size) {
+    const struct sockaddr_in in = wire_address(to);
+    (void)!sendto(s->handle, data, (int)size, 0, (const struct sockaddr*)&in, sizeof(in));   // may be lost, like all UDP
+}
+
+int opx_platform_socket_receive(OPXPlatformSocket* s, OPXPlatformAddress* from, void* data, size_t capacity) {
+    struct sockaddr_in in;
+    Length length = sizeof(in);
+    const int size = (int)recvfrom(s->handle, data, (int)capacity, 0, (struct sockaddr*)&in, &length);
+    if (size < 0) return nothing_more() ? -1 : 0;   // such as: what was sent before found nobody there
+    *from = (OPXPlatformAddress){in.sin_addr.s_addr, in.sin_port};
+    return size;
 }

@@ -1,5 +1,6 @@
 #include "opxium/debug.h"
 #include "opxium/engine.h"
+#include "opxium/memory.h"
 #include "opxium/shortcuts.h"
 #include "opxium/widgets.h"
 #include "../physics/physics_internal.h"
@@ -84,6 +85,7 @@ void opx_debug_update(OpxiumEngine* engine) {
 
 float opx_debug_time(OpxiumEngine* engine, float dt) {
     OPXDebug* d = &engine->debug;
+    if (engine->editor.open) return 0;
     if (!d->open) return dt;
     if (!d->stopped) return dt * d->speed;
     if (!d->step) return 0;
@@ -183,6 +185,48 @@ static void graph(const OPXDebug* d) {
     }
 }
 
+void opx_debug_component(OpxiumEngine* engine, uint8_t component, const char* name, OPXShowFn show) {
+    if (component >= 64) return;
+    snprintf(engine->debug.components[component].name, sizeof(engine->debug.components[0].name), "%s", name);
+    engine->debug.components[component].show = show;
+}
+
+static void what_it_has(const OPXDebug* d, uint64_t mask, char* out, size_t size) {
+    size_t used = 0;
+    out[0] = '\0';
+    for (int i = 0; i < 64 && used < size; i++) {
+        if (!(mask >> i & 1)) continue;
+        if (d->components[i].name[0]) used += (size_t)snprintf(out + used, size - used, "%s%s", used ? ", " : "", d->components[i].name);
+        else used += (size_t)snprintf(out + used, size - used, "%scomponent %d", used ? ", " : "", i);
+    }
+}
+
+static void entities(OpxiumEngine* engine) {
+    OPXDebug* d = &engine->debug;
+    OPXWorld* w = &engine->ecs;
+    enum { MOST = 200 };
+    OPX_UI_SCREEN_PANEL(OPX_UI_BOTTOM_RIGHT) {
+        opx_ui_text("%u entities%s", w->entityCount, w->entityCount > MOST ? ", the first 200" : "");
+        OPX_UI_SCROLL(200) for (uint32_t i = 0, shown = 0; i < w->entities.count && shown < MOST; i++) {
+            const OPXEntity e = w->entities.items[i];
+            if (e == OPX_INVALID_ENTITY) continue;
+            char has[160], label[200];
+            shown++;
+            what_it_has(d, w->componentMask[e], has, sizeof(has));
+            snprintf(label, sizeof(label), "%u  %s##entity%u", e, has, e);
+            if (opx_ui_list_item(label, d->chosen == e + 1)) d->chosen = d->chosen == e + 1 ? 0 : e + 1;
+        }
+        if (d->chosen && opx_entity_alive(w, d->chosen - 1))
+            for (int i = 0; i < 64; i++) {
+                const void* data = w->componentMask[d->chosen - 1] >> i & 1 ? opx_component_get(w, d->chosen - 1, (OPXComponentID)i) : NULL;
+                if (!data) continue;
+                char text[200] = "(no function shows it: opx_debug_component)";
+                if (d->components[i].show) d->components[i].show(data, text, sizeof(text));
+                opx_ui_small("%s: %s", d->components[i].name[0] ? d->components[i].name : "component", text);
+            }
+    }
+}
+
 static void sliders(OPXDebug* d) {
     char heading[48] = "";
     for (int i = 0; i < d->tuneCount; i++) {
@@ -221,12 +265,19 @@ void opx_debug_ui(OpxiumEngine* engine) {
                      (double)s->draw, (double)s->ui, (double)s->record);
         opx_ui_small("%u sprites (%u off screen), %u tiles, %u draw calls", s->sprites, s->spritesCulled, s->tiles, s->drawCalls);
         opx_ui_small("%u entities, %u bodies, %d pictures, %u atlas pages", engine->ecs.entityCount, engine->physics.bodyCount, engine->artCount, s->atlasPages);
+        const OPXPictureMemory memory = opx_picture_memory(engine);
+        opx_ui_small("pictures %.1f MB", (double)memory.bytes / 1048576.0);
         const Vec2 mouse = opx_mouse_world(engine);
         const OPXTileCoord tile = opx_mouse_tile(engine);
         opx_ui_small("mouse: %.0f, %.0f   tile %d, %d", (double)mouse.x, (double)mouse.y, tile.x, tile.y);
         bool tiles = !d->hideTiles, bodies = !d->hideBodies;
         if (opx_ui_checkbox("Solid tiles##debug", &tiles)) d->hideTiles = !tiles;
         if (opx_ui_checkbox("Physics bodies##debug", &bodies)) d->hideBodies = !bodies;
+        OPX_UI_ROW() {
+            if (opx_ui_button("Entities##debug")) d->entities = !d->entities;
+            if (opx_ui_button("Console F4##debug")) opx_console_open(engine, !engine->console.open);
+            if (opx_ui_button("Editor F2##debug")) opx_editor_open(engine, !engine->editor.open);
+        }
         OPX_UI_ROW() {
             if (opx_ui_button(d->stopped ? "Go on##debug" : "Stop##debug")) d->stopped = !d->stopped;
             opx_ui_enabled(d->stopped);
@@ -237,6 +288,7 @@ void opx_debug_ui(OpxiumEngine* engine) {
         if (d->tuneCount > 4) OPX_UI_SCROLL(260) sliders(d);
         else sliders(d);
     }
+    if (d->entities) entities(engine);
     *theme = before;
 }
 

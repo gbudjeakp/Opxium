@@ -1,5 +1,6 @@
 #include "opxium/screen.h"
 #include "opxium/engine.h"
+#include "opxium/shortcuts.h"
 #include "vk_util.h"
 #include "save_picture.h"
 #include <float.h>
@@ -35,16 +36,19 @@ static void add_light(OpxiumEngine* engine, OPXLight light) {
         s->lights = grown;
         s->lightCapacity = bigger;
     }
+    light.view = engine->viewNow;
     s->lights[s->lightCount++] = light;
 }
 
 void opx_light(OpxiumEngine* engine, Vec3 at, float radius, uint32_t color, float strength) {
-    add_light(engine, (OPXLight){at, radius, strength, color, false});
+    add_light(engine, (OPXLight){.at = at, .radius = radius, .strength = strength, .color = color});
 }
 
 void opx_light_through(OpxiumEngine* engine, Vec3 at, float radius, uint32_t color, float strength) {
-    add_light(engine, (OPXLight){at, radius, strength, color, true});
+    add_light(engine, (OPXLight){.at = at, .radius = radius, .strength = strength, .color = color, .through = true});
 }
+
+void opx_light_heights(OpxiumEngine* engine, bool on) { engine->screen.heights = on; }
 
 void opx_light_walls(OpxiumEngine* engine, const OPXTilemap* map, uint8_t flags) {
     engine->screen.walls = map;
@@ -97,14 +101,17 @@ void opx_draw_shadow(OpxiumEngine* engine, Vec3 feet, float width, float strengt
 
 // ── How far light reaches ─────────────────────────────────────────────────────
 
-static bool stops(const OPXTilemap* map, uint8_t flags, int x, int y) {
+// What stops a lamp: tiles with one of the flags, and ground higher than this
+typedef struct { uint8_t flags; float above; } Stops;
+
+static bool stops(const OPXTilemap* map, Stops what, int x, int y) {
     const OPXTile* t = opx_tilemap_at(map, x, y);
-    return t && (t->flags & flags) != 0;
+    return t && ((t->flags & what.flags) != 0 || (float)t->height > what.above);
 }
 
 // How far light goes from `from` along `dir` (length 1), in tiles, stepping from tile to tile. The
 // tile the lamp itself is in never stops it: a torch hangs on a wall.
-static float reach(const OPXTilemap* map, uint8_t flags, Vec2 from, Vec2 dir, float most) {
+static float reach(const OPXTilemap* map, Stops flags, Vec2 from, Vec2 dir, float most) {
     int x = (int)floorf(from.x), y = (int)floorf(from.y);
     const int sx = dir.x > 0 ? 1 : -1, sy = dir.y > 0 ? 1 : -1;
     const float dx = fabsf(dir.x) > 1e-9f ? fabsf(1.0f / dir.x) : FLT_MAX;
@@ -128,7 +135,7 @@ static int by_angle(const void* a, const void* b) {
     return (x > y) - (x < y);
 }
 
-int opx_light_shape(const OPXTilemap* map, uint8_t flags, Vec2 at, float radius, Vec2* out, int most) {
+static int light_shape(const OPXTilemap* map, Stops flags, Vec2 at, float radius, Vec2* out, int most) {
     enum { EVEN = 48 };
     if (radius <= 0.0f || most < 3) return 0;
     if (most > SHAPE_MOST) most = SHAPE_MOST;
@@ -163,6 +170,10 @@ int opx_light_shape(const OPXTilemap* map, uint8_t flags, Vec2 at, float radius,
         out[i] = vec2_add(at, vec2_scale(dir, far_ * size));
     }
     return count;
+}
+
+int opx_light_shape(const OPXTilemap* map, uint8_t flags, Vec2 at, float radius, Vec2* out, int most) {
+    return light_shape(map, (Stops){flags, FLT_MAX}, at, radius, out, most);
 }
 
 // ── Pictures to draw into ─────────────────────────────────────────────────────
@@ -338,7 +349,46 @@ void opx_screen_init(OpxiumEngine* engine) {
     s->blob = s->lightTexture = OPX_INVALID_TEXTURE;
 }
 
-void opx_screen_clear(OpxiumEngine* engine) { engine->screen.lightCount = engine->screen.effectCount = 0; }
+void opx_screen_clear(OpxiumEngine* engine) {
+    OPXScreen* s = &engine->screen;
+    s->beforeCount = 0;
+    for (int i = 0; i < s->lightCount && s->beforeCount < OPX_MAX_LAMPS_KEPT; i++) if (s->lights[i].view == 0) s->before[s->beforeCount++] = s->lights[i];
+    s->lightCount = s->effectCount = 0;
+}
+
+void opx_light_on(const OpxiumEngine* engine, OPXSpriteDraw* sprite, Vec3 at) {
+    const OPXScreen* s = &engine->screen;
+    Vec2 sum = vec2(0, 0);
+    float all = 0;
+    const Vec2 here = opx_world_to_screen(engine, at);
+    for (int i = 0; i < s->beforeCount; i++) {
+        const OPXLight* l = &s->before[i];
+        const float away = vec2_dist(vec2(l->at.x, l->at.y), vec2(at.x, at.y)) / fmaxf(l->radius, 1);
+        if (away >= 1) continue;
+        const float strength = l->strength * (1 - away) * (1 - away);
+        const Vec2 to = vec2_sub(opx_world_to_screen(engine, l->at), here);
+        sum = vec2_add(sum, vec2_scale(vec2_norm(to), strength * fminf(away * 4, 1)));   // right above it comes from nowhere
+        all += strength;
+    }
+    sprite->params[0] = sprite->flipX ? -sum.x : sum.x;
+    sprite->params[1] = sprite->flipY ? -sum.y : sum.y;
+    sprite->params[2] = 0.6f;               // how high above the picture the light is
+    sprite->params[3] = fminf(all, 1);      // how much of it there is
+}
+
+void opx_see_through(const OpxiumEngine* engine, OPXSpriteDraw* sprite, Vec3 feet) {
+    const float front = opx_camera_depth(&engine->camera, feet);
+    float hidden = 0;
+    for (int i = 0; i < engine->inSightCount; i++) {
+        if (opx_camera_depth(&engine->camera, engine->inSight[i]) >= front) continue;   // in front of it
+        const Vec2 who = opx_world_to_screen(engine, engine->inSight[i]);
+        const float left = sprite->pos.x - sprite->origin.x * sprite->size.x, top = sprite->pos.y - sprite->origin.y * sprite->size.y;
+        const float soft = 12 * engine->camera.zoom;   // it does not go all at once
+        const float in = fminf(fminf(who.x - left, left + sprite->size.x - who.x), fminf(who.y - top, top + sprite->size.y - who.y));
+        hidden = fmaxf(hidden, opx_clamp01(in / soft + 0.5f));
+    }
+    sprite->color[3] = (uint8_t)((float)sprite->color[3] * (1 - 0.65f * hidden));
+}
 
 static void light_color(const OpxiumEngine* engine, uint32_t rgb, float strength, float out[3]) {
     const int bytes[3] = {(rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF};
@@ -364,17 +414,17 @@ static bool room_for(OpxiumEngine* engine, uint32_t frame, uint32_t count) {
     return true;
 }
 
-static void build_lights(OpxiumEngine* engine, uint32_t frame) {
+// The lamps of one view, seen through its camera, which is the engine's now
+static void build_lights(OpxiumEngine* engine, uint32_t frame, int view, int from) {
     OPXScreen* s = &engine->screen;
-    s->vertexCount = 0;
-    if (!room_for(engine, frame, (uint32_t)s->lightCount * SHAPE_MOST * 3)) { s->vertices[frame].capacity = 0; return; }
     LightVertex* v = s->vertices[frame].mapped;
     const OPXTilemap* map = s->walls ? s->walls : engine->sceneLoaded && engine->scene.hasMap ? &engine->scene.map : NULL;
     const OPXCamera* cam = &engine->camera;
-    for (int i = 0; i < s->lightCount; i++) {
+    for (int i = from; i < s->lightCount; i++) {
         const OPXLight* l = &s->lights[i];
+        if (l->view != view) continue;
         Vec2 shape[SHAPE_MOST];
-        const int n = opx_light_shape(l->through ? NULL : map, s->wallFlags, vec2(l->at.x, l->at.y), l->radius, shape, SHAPE_MOST);
+        const int n = light_shape(l->through ? NULL : map, (Stops){s->wallFlags, s->heights ? l->at.z + 1.0f : FLT_MAX}, vec2(l->at.x, l->at.y), l->radius, shape, SHAPE_MOST);
         float color[3];
         light_color(engine, l->color, l->strength, color);
         const Vec2 middle = opx_camera_world_to_screen(cam, l->at);
@@ -392,13 +442,46 @@ static void build_lights(OpxiumEngine* engine, uint32_t frame) {
 
 void opx_screen_prepare(OpxiumEngine* engine, uint32_t frame) {
     OPXScreen* s = &engine->screen;
-    s->lit = false;
-    if (!engine->spritesReady || s->ambient == 0xFFFFFF) return;   // lamps cannot be seen at noon
+    (void)frame;
+    s->lit = engine->spritesReady && s->lightsBuilt;
+    s->lightsBuilt = false;
+}
+
+// The lamps of every view are in one buffer, one after the other. It has to be large enough from the
+// start, and how many lamps come is only known at the end, so it grows by making it again: what is there
+// is copied over.
+static bool grow_lights(OpxiumEngine* engine, uint32_t frame, uint32_t count) {
+    OPXScreen* s = &engine->screen;
+    if (count <= s->vertices[frame].capacity) return true;
+    LightVertex* kept = s->vertexCount ? malloc(sizeof(LightVertex) * s->vertexCount) : NULL;
+    if (s->vertexCount && !kept) return false;
+    if (kept) memcpy(kept, s->vertices[frame].mapped, sizeof(LightVertex) * s->vertexCount);
+    const bool ok = room_for(engine, frame, count);
+    if (ok && kept) memcpy(s->vertices[frame].mapped, kept, sizeof(LightVertex) * s->vertexCount);
+    if (!ok) { s->vertices[frame].capacity = 0; s->vertexCount = 0; }
+    free(kept);
+    return ok;
+}
+
+void opx_screen_view_end(OpxiumEngine* engine, int view) {
+    OPXScreen* s = &engine->screen;
+    const uint32_t frame = engine->currentFrame;
+    if (view == 0) s->vertexCount = 0;
+    s->viewEnds[view] = s->vertexCount;
+    if (s->ambient == 0xFFFFFF) return;   // lamps cannot be seen at noon
     if (!light_ready(engine)) { give_up(s, "Light"); return; }
-    build_lights(engine, frame);
-    s->lit = true;
+    int count = 0;
+    for (int i = 0; i < s->lightCount; i++) count += s->lights[i].view == view;
+    if (count > 0 && grow_lights(engine, frame, s->vertexCount + (uint32_t)count * SHAPE_MOST * 3)) build_lights(engine, frame, view, 0);
+    s->viewEnds[view] = s->vertexCount;
+    s->lightsBuilt = true;
     OPXSpriteDraw d = opx_sprite(s->lightTexture, 0, 0);
     d.origin = vec2(0, 0);
+    if (engine->viewCount > 1) {   // the part of the light that is this view's
+        const OPXRect window = engine->sprites.views[0].part, part = engine->sprites.views[view + 1].part;
+        const float w = (float)s->light.extent.width / window.w, h = (float)s->light.extent.height / window.h;
+        d.src = (OPXRect){part.x * w, part.y * h, part.w * w, part.h * h};
+    }
     d.size   = vec2(engine->sprites.screenWidth, engine->sprites.screenHeight);
     d.blend  = OPX_BLEND_MULTIPLY;
     d.layer  = OPX_LAYER_OVERLAY;
@@ -445,16 +528,26 @@ static void record_light(OpxiumEngine* engine, VkCommandBuffer cmd) {
     ready_to(cmd, s->light.image, true);
     begin_pass(cmd, s->lightPass, s->light.framebuffer, s->light.extent, ambient);
     if (s->vertexCount > 0) {
-        const float size[2] = {engine->sprites.screenWidth, engine->sprites.screenHeight};
-        const VkViewport viewport = {0, 0, (float)s->light.extent.width, (float)s->light.extent.height, 0, 1};
-        const VkRect2D scissor = {{0, 0}, s->light.extent};
         const VkDeviceSize offset = 0;
         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, s->pipeline);
-        vkCmdSetViewport(cmd, 0, 1, &viewport);
-        vkCmdSetScissor(cmd, 0, 1, &scissor);
-        vkCmdPushConstants(cmd, s->layout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(size), size);
         vkCmdBindVertexBuffers(cmd, 0, 1, &s->vertices[engine->currentFrame].buffer, &offset);
-        vkCmdDraw(cmd, s->vertexCount, 1, 0, 0);
+        const OPXSpriteRenderer* r = &engine->sprites;
+        const int views = engine->viewCount > 1 ? engine->viewCount : 1;
+        const float w = (float)s->light.extent.width / r->views[0].part.w, h = (float)s->light.extent.height / r->views[0].part.h;
+        uint32_t from = 0;
+        for (int i = 0; i < views; i++) {
+            const OPXRect part = r->views[views > 1 ? i + 1 : 0].part;
+            const float size[2] = {part.w, part.h};
+            const VkViewport viewport = {part.x * w, part.y * h, part.w * w, part.h * h, 0, 1};
+            const int32_t x = (int32_t)(part.x * w), y = (int32_t)(part.y * h);
+            const int32_t x1 = (int32_t)fminf(ceilf((part.x + part.w) * w), (float)s->light.extent.width), y1 = (int32_t)fminf(ceilf((part.y + part.h) * h), (float)s->light.extent.height);
+            const VkRect2D scissor = {{x, y}, {(uint32_t)(x1 > x ? x1 - x : 0), (uint32_t)(y1 > y ? y1 - y : 0)}};
+            vkCmdSetViewport(cmd, 0, 1, &viewport);
+            vkCmdSetScissor(cmd, 0, 1, &scissor);
+            vkCmdPushConstants(cmd, s->layout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(size), size);
+            if (s->viewEnds[i] > from) vkCmdDraw(cmd, s->viewEnds[i] - from, 1, from, 0);
+            from = s->viewEnds[i];
+        }
     }
     vkCmdEndRenderPass(cmd);
     ready_to(cmd, s->light.image, false);

@@ -181,10 +181,11 @@ static void test_sound_groups(void) {
     opx_sound_set_group(audio, beep, OPX_AUDIO_MUSIC);             // its copies follow
     opx_sound_play_once(audio, beep);
     CHECK(loudest(audio, 2048) > 0.1f);
+    // The same sounds before and after: how loud several are together depends on how their waves meet
+    const float before = loudest(audio, 2048);
     opx_audio_set_group_volume(audio, OPX_AUDIO_MUSIC, 0.5f);
-    opx_sound_play_once(audio, beep);
-    float half = loudest(audio, 2048);
-    CHECK(half > 0.05f && half < full * 0.75f);
+    const float half = loudest(audio, 2048);
+    CHECK(half > before * 0.35f && half < before * 0.55f);
 
     // Fading: from silence up, and stopping after a fade out
     opx_audio_set_group_volume(audio, OPX_AUDIO_MUSIC, 1.0f);

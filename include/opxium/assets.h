@@ -103,7 +103,7 @@ OPXSoundHandle opx_assets_music(OpxiumEngine* engine, const char* relative);
 
 // ── Used by the engine ────────────────────────────────────────────────────────
 
-typedef enum { OPX_WATCH_TEXTURE, OPX_WATCH_ART, OPX_WATCH_SHADER } OPXWatchKind;
+typedef enum { OPX_WATCH_TEXTURE, OPX_WATCH_ART, OPX_WATCH_SHADER, OPX_WATCH_PARTICLES } OPXWatchKind;
 
 typedef struct {
     OPXWatchKind kind;
@@ -112,6 +112,7 @@ typedef struct {
     uint64_t     stamp;   // changes when the file does
     uint32_t     id;      // texture or shader
     OPXArt*      art;
+    void*        style;   // OPXParticleStyle
 } OPXAssetWatch;
 
 // Reads whatever changed on disk since the last call again
@@ -122,6 +123,9 @@ uint64_t opx_assets_stamp(const char* path);
 
 // The stamp of the files the current scene came from
 uint64_t opx_assets_scene_stamp(const OpxiumEngine* engine);
+
+// A style file kept by its name (particles.h)
+typedef struct { char name[OPX_ASSET_KEY_MAX]; struct OPXParticleStyle* style; } OPXStyleEntry;
 
 void opx_assets_free(OpxiumEngine* engine);
 

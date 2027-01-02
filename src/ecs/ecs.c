@@ -1,4 +1,5 @@
 #include "opxium/ecs.h"
+#include "opxium/jobs.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -255,6 +256,24 @@ void opx_world_each(OPXWorld* world, uint64_t mask, OPXSystemFn fn, void* userDa
         if (e == OPX_INVALID_ENTITY || (world->componentMask[e] & mask) != mask) continue;
         if (!fn(world, e, userData)) break;
     }
+    walk_end(world);
+}
+
+typedef struct { OPXWorld* world; const OPXEntitySet* set; uint64_t mask; OPXParallelFn fn; void* userData; } ParallelWalk;
+
+static void walk_part(int from, int to, void* data) {
+    const ParallelWalk* w = data;
+    for (int i = from; i < to; i++) {
+        const OPXEntity e = w->set->items[i];
+        if (e != OPX_INVALID_ENTITY && (w->world->componentMask[e] & w->mask) == w->mask) w->fn(w->world, e, w->userData);
+    }
+}
+
+void opx_world_each_parallel(OPXWorld* world, uint64_t mask, OPXParallelFn fn, void* userData) {
+    ParallelWalk w = {world, smallest_set(world, mask), mask, fn, userData};
+    if (!w.set) return;
+    world->walking++;
+    opx_jobs_for((int)w.set->count, 256, walk_part, &w);
     walk_end(world);
 }
 

@@ -40,6 +40,8 @@ void opx_audio_render(OPXAudio* audio, float* stereo, uint32_t frames);
 
 // Load a sound file (WAV/MP3/FLAC/OGG). streaming=true for large music files.
 OPXSoundHandle opx_sound_load(OPXAudio* audio, const char* filePath, bool streaming);
+// A short sound whose file is read on another thread: comes back at once
+OPXSoundHandle opx_sound_load_ahead(OPXAudio* audio, const char* filePath);
 void           opx_sound_unload(OPXAudio* audio, OPXSoundHandle handle);
 
 // A second sound with the same audio data but its own position, volume and so on: one for every
@@ -79,9 +81,37 @@ void  opx_sound_play_faded(OPXAudio* audio, OPXSoundHandle handle, float seconds
 void  opx_sound_stop_faded(OPXAudio* audio, OPXSoundHandle handle, float seconds);
 
 // Groups (copies made by play_once and play_at are in their sound's group)
+// One that is playing skips a hundredth of a second when it is moved.
 void  opx_sound_set_group(OPXAudio* audio, OPXSoundHandle handle, OPXAudioGroup group);
 void  opx_audio_set_group_volume(OPXAudio* audio, OPXAudioGroup group, float volume);   // [0..1]
 float opx_audio_group_volume(const OPXAudio* audio, OPXAudioGroup group);
+
+// ── What a whole group sounds like ────────────────────────────────────────────
+
+// Takes the high notes away above this many hertz: 800 is under water or behind a door, 0 takes it off.
+// It gets there smoothly.
+void  opx_audio_set_filter(OPXAudio* audio, OPXAudioGroup group, float hertz);
+// Everything comes back after `seconds` (up to 1), `amount` as loud (0 none, 1 as the sound itself), and
+// again and again, each time `decay` as loud as before (0 to 0.9). A cave: 0.35, 0.18, 0.5
+void  opx_audio_set_echo(OPXAudio* audio, OPXAudioGroup group, float amount, float seconds, float decay);
+// While anything of `loud` plays, `quiet` goes down to this part of its volume, and comes back after.
+// Music under talking: opx_audio_duck(audio, OPX_AUDIO_VOICE, OPX_AUDIO_MUSIC, 0.3f). 1 ends it.
+void  opx_audio_duck(OPXAudio* audio, OPXAudioGroup loud, OPXAudioGroup quiet, float volume);
+
+// ── What play_once and play_at do with a sound ────────────────────────────────
+
+// Each time a little different: pitch and volume up to this part up or down. 0.08, 0.15 makes footsteps
+// that do not sound like a machine.
+void  opx_sound_set_variation(OPXAudio* audio, OPXSoundHandle handle, float pitch, float volume);
+// At most this many at once; one more ends the one that has played longest. 0: no limit of its own.
+void  opx_sound_set_limit(OPXAudio* audio, OPXSoundHandle handle, int most);
+
+// ── Timing ────────────────────────────────────────────────────────────────────
+
+// Starts them at exactly the same moment, from the beginning, this many seconds from now (at least 0.05).
+// beat.h is built on it.
+void  opx_sounds_play_together(OPXAudio* audio, const OPXSoundHandle* handles, int count, float inSeconds);
+float opx_sound_seconds(OPXAudio* audio, OPXSoundHandle handle);   // how far into it it is
 
 // ── Sound with a place ────────────────────────────────────────────────────────
 //

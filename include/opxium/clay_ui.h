@@ -23,18 +23,28 @@
 // The mouse wheel scrolls the list that is under the mouse.
 
 #define OPX_UI_MAX_PICTURES 1024
+#define OPX_UI_MAX_CUSTOM   1024
+
+// Draws an element itself: `box` is where it came to be, `data` what was given to opx_ui_custom
+typedef void (*OPXUIDrawFn)(OPXUIRenderer* r, OPXRect box, const void* data);
 
 typedef struct {
     void*          memory;
     OPXUIRenderer* renderer;
     OPXUIPicture   pictures[OPX_UI_MAX_PICTURES];   // of this frame
     int            pictureCount;
+    struct { OPXUIDrawFn draw; const void* data; } custom[OPX_UI_MAX_CUSTOM];
+    int            customCount;
     OPXInput*      keyboard;                        // for typing into text fields; may be NULL
 } OPXClayUI;
 
 // What Clay wants as an element's `.image`. Inside your ui function only: it lasts one frame.
 // The element's backgroundColor shows behind the picture; `tint` colours the picture itself.
 void* opx_ui_picture(OPXClayUI* ui, OPXUIPicture picture);
+
+// What Clay wants as `.custom = {.customData = ...}`: an element that `draw` draws, with the opx_uirender_
+// functions of ui_renderer.h (a minimap, a graph). Inside your ui function only; data has to last the frame.
+void* opx_ui_custom(OPXClayUI* ui, OPXUIDrawFn draw, const void* data);
 
 // The frame an animation shows now, to give to opx_ui_picture
 OPXUIPicture opx_ui_art(const OPXArtPlayer* player);

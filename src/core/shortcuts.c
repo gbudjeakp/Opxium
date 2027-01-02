@@ -36,6 +36,45 @@ void opx_camera_track(OpxiumEngine* engine, Vec2 target, float dt) {
     opx_camera_track_in(engine, target, engine->sceneLoaded && engine->scene.hasMap ? opx_tilemap_bounds(&engine->scene.map) : none, dt);
 }
 
+void opx_split_screen(OpxiumEngine* engine, int parts) {
+    static const OPXRect TWO[] = {{0, 0, 0.5f, 1}, {0.5f, 0, 0.5f, 1}};
+    static const OPXRect FOUR[] = {{0, 0, 0.5f, 0.5f}, {0.5f, 0, 0.5f, 0.5f}, {0, 0.5f, 0.5f, 0.5f}, {0.5f, 0.5f, 0.5f, 0.5f}};
+    engine->viewCount = parts < 2 ? 0 : parts > OPX_MAX_VIEWS ? OPX_MAX_VIEWS : parts;
+    for (int i = 0; i < engine->viewCount; i++) {
+        engine->views[i].camera = engine->camera;
+        engine->views[i].part   = engine->viewCount == 2 ? TWO[i] : FOUR[i];
+    }
+    opx_views_measure(engine);
+}
+
+void opx_views_measure(OpxiumEngine* engine) {
+    for (int i = 0; i < engine->viewCount; i++) {
+        engine->views[i].camera.viewW = engine->views[i].part.w * engine->camera.viewW;
+        engine->views[i].camera.viewH = engine->views[i].part.h * engine->camera.viewH;
+    }
+}
+
+OPXRect opx_view_rect(const OpxiumEngine* engine, int view) {
+    const float w = engine->camera.viewW, h = engine->camera.viewH;
+    if (view < 0 || view >= engine->viewCount) return (OPXRect){0, 0, w, h};
+    const OPXRect p = engine->views[view].part;
+    return (OPXRect){p.x * w, p.y * h, p.w * w, p.h * h};
+}
+
+int opx_view_at(const OpxiumEngine* engine, Vec2 screen) {
+    for (int i = 0; i < (engine->viewCount > 1 ? engine->viewCount : 1); i++) {
+        const OPXRect r = opx_view_rect(engine, i);
+        if (screen.x >= r.x && screen.y >= r.y && screen.x < r.x + r.w && screen.y < r.y + r.h) return i;
+    }
+    return -1;
+}
+
+Vec2 opx_view_to_world(const OpxiumEngine* engine, int view, Vec2 screen) {
+    if (view < 0 || view >= engine->viewCount) return opx_screen_to_world(engine, screen);
+    const OPXRect r = opx_view_rect(engine, view);
+    return opx_camera_screen_to_world(&engine->views[view].camera, vec2(screen.x - r.x, screen.y - r.y), 0);
+}
+
 void opx_camera_shake(OpxiumEngine* engine, float amount) { opx_shake_add(&engine->cameraShake, amount); }
 
 void opx_draw_art_frame(OpxiumEngine* engine, const OPXArt* art, int frame, Vec3 feet, bool flipX) {
@@ -124,6 +163,9 @@ void opx_fade_to_scene(OpxiumEngine* engine, const char* scene, float seconds) {
     opx_fade_out(engine, seconds * 0.5f, engine->fade > 0.0f ? engine->fadeColor : 0x000000);
     engine->fadeSpeed = seconds > 0.0f ? 2.0f / seconds : 0.0f;   // half the time each way
 }
+
+void opx_fade_style(OpxiumEngine* engine, OPXWipe wipe) { engine->wipe = (int)wipe; }
+void opx_wipe_centre(OpxiumEngine* engine, Vec2 screen) { engine->wipeCentre = screen; }
 
 bool opx_fading(const OpxiumEngine* engine) {
     return engine->fade != engine->fadeTarget || engine->fadeScene[0] != '\0';

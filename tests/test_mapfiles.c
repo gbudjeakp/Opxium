@@ -29,6 +29,10 @@ static char* read_beside(const char* path, void* userData) {
     const char* text = NULL;
     if (strcmp(path, "sets/props.tsj") == 0)
         text = "{\"tilecount\": 4, \"tiles\": [{\"id\": 1, \"type\": \"Ladder\"}, {\"id\": 2, \"class\": \"chest\"}]}";
+    if (strcmp(path, "more.tsx") == 0)
+        text = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<tileset version=\"1.10\" name=\"more\" tilewidth=\"16\" tileheight=\"16\" tilecount=\"8\" columns=\"4\">"
+               "<image source=\"../assets/more.png\" width=\"64\" height=\"32\"/>"
+               "<tile id=\"4\" type=\"wall\"><animation><frame tileid=\"6\" duration=\"100\"/><frame tileid=\"2\" duration=\"100\"/></animation></tile></tileset>";
     if (strcmp(path, "world/Cave.ldtkl") == 0)
         text = "{\"identifier\": \"Cave\", \"pxWid\": 32, \"pxHei\": 16, \"layerInstances\": ["
                "{\"__type\": \"IntGrid\", \"__identifier\": \"Collision\", \"__gridSize\": 16, \"__cWid\": 2, \"__cHei\": 1,"
@@ -111,7 +115,8 @@ static void test_tiled(void) {
 
     // The Base64 layer above it (with a flipped tile), then water; nothing for the collision layer
     CHECK(s.layerCount == 2);
-    CHECK(s.layers[0].tiles[0].id == 1 && s.layers[0].tiles[1].id == 1 && s.layers[0].tiles[3].id == 2);
+    CHECK(s.layers[0].tiles[0].id == 1 && s.layers[0].tiles[1].id == 16 && s.layers[0].tiles[3].id == 2);
+    CHECK(s.partCount == 1 && s.parts[0].frame == 1 && s.parts[0].flip == OPX_FLIP_X);   // the flipped one, after the 16 of the picture
     CHECK(s.layers[1].tiles[0].id == 8);
     CHECK(s.layers[0].tiles[5].height == 2);                                      // lies on the raised tile
 
@@ -160,6 +165,77 @@ static void test_tiled_isometric(void) {
     CHECK(lamp && lamp->tileX == 2 && lamp->tileY == 1);
     CHECK(lamp && fabsf(lamp->position.x / s.map.tileSize - 2.5f) < 1e-4f && fabsf(lamp->position.y / s.map.tileSize - 1.5f) < 1e-4f);
     opx_scene_free(&s, NULL);
+}
+
+// The same small map three times as Tiled writes it: 3 x 2 tiles, one flipped, one turned, one of another set
+#define TMX(EXTRA, DATA) \
+    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!-- by hand --><map version=\"1.10\" orientation=\"orthogonal\" width=\"3\" height=\"2\" tilewidth=\"16\" tileheight=\"16\"" EXTRA ">" \
+    "<properties><property name=\"zoom\" type=\"float\" value=\"2\"/><property name=\"mode\" value=\"topdown25d\"/></properties>" \
+    "<tileset firstgid=\"1\" name=\"a\" tilewidth=\"16\" tileheight=\"16\" tilecount=\"16\" columns=\"4\"><image source=\"../assets/a.png\" width=\"64\" height=\"64\"/></tileset>" \
+    "<tileset firstgid=\"17\" source=\"more.tsx\"/>" \
+    "<layer id=\"1\" name=\"ground\" width=\"3\" height=\"2\">" DATA "</layer>" \
+    "<objectgroup id=\"2\" name=\"things\"><object id=\"1\" name=\"Tom &amp; Ada &#233;\" type=\"sign\" x=\"24\" y=\"8\"><properties><property name=\"text\">two\nlines</property>" \
+    "<property name=\"lit\" type=\"bool\" value=\"true\"/></properties><point/></object></objectgroup></map>"
+
+static void check_tmx(const char* text, int dx, int dy) {
+    OPXScene s;
+    CHECK(opx_mapfile_is_tiled(text));
+    CHECK(opx_tiled_parse(&s, "xml", text, &OPTIONS));
+    if (!s.hasMap) return;
+    CHECK(s.zoom == 2 && s.mode == OPX_SCENE_TOPDOWN_25D && s.map.width >= 3 && s.map.height >= 2);
+    CHECK(s.pictureCount == 2 && strcmp(s.pictures[1].file, "more.png") == 0 && strcmp(s.tilesetFile, "a.png") == 0);
+    CHECK(at(&s, dx, dy)->id == 0 && at(&s, dx + 2, dy)->id == OPX_TILE_NONE && at(&s, dx + 2, dy + 1)->id == 0);
+    CHECK(s.partCount == 4);
+    if (s.partCount == 4) {
+        CHECK(at(&s, dx + 1, dy)->id == 16 && s.parts[0].frame == 1 && s.parts[0].flip == OPX_FLIP_X);
+        CHECK(at(&s, dx, dy + 1)->id == 17 && s.parts[1].frame == 2 && s.parts[1].flip == OPX_FLIP_TURN);
+        // The animated one of the second set: its two frames follow each other now
+        CHECK(at(&s, dx + 1, dy + 1)->id == 18 && s.parts[2].picture == 1 && s.parts[2].frame == 6 && s.parts[3].frame == 2);
+        CHECK(s.tileset.effectCount == 1 && s.tileset.effects[0].id == 18 && s.tileset.effects[0].frames == 2 && s.tileset.effects[0].fps == 10);
+    }
+    CHECK(at(&s, dx + 1, dy + 1)->flags == OPX_TILE_BLOCKED);
+    const OPXSceneEntity* sign = entity(&s, "sign");
+    CHECK(sign && sign->position.x == 24 + dx * 16 && sign->position.y == 8 + dy * 16);
+    CHECK(sign && strcmp(opx_entity_prop_string(sign, "name", ""), "Tom & Ada \xC3\xA9") == 0 && strcmp(opx_entity_prop_string(sign, "text", ""), "two\nlines") == 0);
+    opx_scene_free(&s, NULL);
+}
+
+static void test_tmx(void) {
+    check_tmx(TMX("", "<data encoding=\"csv\">\n1,2147483650,0,\n536870915,21,1\n</data>"), 0, 0);
+    check_tmx(TMX("", "<data><tile gid=\"1\"/><tile gid=\"2147483650\"/><tile/><tile gid=\"536870915\"/><tile gid=\"21\"/><tile gid=\"1\"/></data>"), 0, 0);
+    check_tmx(TMX("", "<data encoding=\"base64\" compression=\"zlib\">\n   eJxjZGBgYGJgaABSDMwMDAqiQJoRiAEKyAC9\n</data>"), 0, 0);
+    check_tmx(TMX("", "<data encoding=\"base64\" compression=\"gzip\">H4sIAAAAAAAC/2NkYGBgYmBoAFIMzAwMCqJAmhGIARoaLisYAAAA</data>"), 0, 0);
+    // Infinite: the chunks begin 16 to the left of and above 0
+    check_tmx(TMX(" infinite=\"1\"", "<data encoding=\"csv\"><chunk x=\"-16\" y=\"-16\" width=\"1\" height=\"1\">0</chunk>"
+                                     "<chunk x=\"0\" y=\"0\" width=\"3\" height=\"2\">1,2147483650,0,536870915,21,1</chunk></data>"), 16, 16);
+
+    OPXScene s;
+    CHECK(!opx_tiled_parse(&s, "zstd", TMX("", "<data encoding=\"base64\" compression=\"zstd\">AAAA</data>"), &OPTIONS));
+    CHECK(!opx_tiled_parse(&s, "short", TMX("", "<data encoding=\"csv\">1,2</data>"), &OPTIONS));
+    // Cut off anywhere it is refused, not read past its end
+    static const char whole[] = TMX("", "<data encoding=\"base64\" compression=\"gzip\">H4sIAAAAAAAC/2NkYGBgYmBoAFIMzAwMCqJAmhGIARoaLisYAAAA</data>");
+    for (size_t n = 0; n < sizeof(whole) - 1; n += 7) {
+        char* part = malloc(n + 1);
+        memcpy(part, whole, n);
+        part[n] = '\0';
+        CHECK(!opx_tiled_parse(&s, "cut", part, &OPTIONS));
+        free(part);
+    }
+}
+
+static void test_flips(void) {
+    // a b      every pixel is its letter four times
+    // c d
+    const unsigned char from[16] = {'a','a','a','a', 'b','b','b','b', 'c','c','c','c', 'd','d','d','d'};
+    static const struct { int flip; const char* out; } CASES[] = {
+        {0, "abcd"}, {OPX_FLIP_X, "badc"}, {OPX_FLIP_Y, "cdab"}, {OPX_FLIP_TURN, "acbd"},
+        {OPX_FLIP_TURN | OPX_FLIP_X, "cadb"},     // a quarter turn to the right
+        {OPX_FLIP_TURN | OPX_FLIP_Y, "bdac"}};    // and to the left
+    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++) {
+        unsigned char to[16];
+        opx_tile_copy(to, 2, from, 2, 2, 2, CASES[i].flip);
+        for (int k = 0; k < 4; k++) CHECK(to[k * 4] == (unsigned char)CASES[i].out[k]);
+    }
 }
 
 static const char* LDTK =
@@ -231,6 +307,8 @@ int main(void) {
     test_tiled();
     test_tiled_isometric();
     test_ldtk();
+    test_tmx();
+    test_flips();
 
     if (failures) { fprintf(stderr, "%d check(s) failed\n", failures); return 1; }
     printf("All tests passed\n");

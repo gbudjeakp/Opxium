@@ -1,5 +1,7 @@
 #include "opxium/mapfile.h"
 #include "cJSON.h"
+#include "tiled_xml.h"
+#include <stb_image.h>
 #include <ctype.h>
 #include <math.h>
 #include <stdarg.h>
@@ -122,6 +124,11 @@ static void folder_of(const char* path, char* out, size_t capacity) {
     out[n] = '\0';
 }
 
+static int number_of(const cJSON* item, const char* key, int fallback) {
+    const cJSON* v = cJSON_GetObjectItemCaseSensitive(item, key);
+    return cJSON_IsNumber(v) ? v->valueint : fallback;
+}
+
 // ── What both readers build ───────────────────────────────────────────────────
 
 typedef struct {
@@ -131,7 +138,7 @@ typedef struct {
     OPXTilemap* draws;        // the drawn layers, bottom first
     int         drawCount;
     cJSON*      holder;       // owns the properties of the entities
-    bool        warnedTileset, warnedFlip;
+    bool        warnedPicture;
 } Build;
 
 static void complain(const Build* b, const char* format, ...) {
@@ -255,19 +262,74 @@ static void apply_setting(Build* b, const char* name, const cJSON* value) {
     }
 }
 
-static bool set_tileset_picture(Build* b, const char* relativeToMap, int tileW, int tileH, int spacing, int margin) {
+// The number of a picture, or -1. The first one is the scene's tileset.
+static int use_picture(Build* b, const char* relativeToMap, int tileW, int tileH, int spacing, int margin, int count) {
     OPXScene* scene = b->scene;
+    OPXTilePicture p = {.tileW = tileW, .tileH = tileH, .spacing = spacing, .margin = margin, .count = count};
     const char* folder = b->options && b->options->folder ? b->options->folder : "scenes";
-    if (!opx_mapfile_asset_path(folder, relativeToMap, scene->tilesetFile, sizeof(scene->tilesetFile))) {
+    if (!opx_mapfile_asset_path(folder, relativeToMap, p.file, sizeof(p.file))) {
         complain(b, "the tileset picture %s is not under assets/. Move it there, then choose it again in the editor",
                  relativeToMap);
-        return false;
+        return -1;
     }
-    scene->tileW = tileW;
-    scene->tileH = tileH;
-    scene->tileSpacing = spacing;
-    scene->tileMargin = margin;
-    return true;
+    if (scene->pictureCount == OPX_SCENE_MAX_PICTURES) {
+        complain(b, "tiles from more than %d tilesets; the others are not drawn", OPX_SCENE_MAX_PICTURES);
+        return -1;
+    }
+    if (scene->pictureCount == 0) {
+        memcpy(scene->tilesetFile, p.file, sizeof(p.file));
+        scene->tileW = tileW;
+        scene->tileH = tileH;
+        scene->tileSpacing = spacing;
+        scene->tileMargin = margin;
+    } else if (tileW != scene->tileW || tileH != scene->tileH)
+        complain(b, "the tiles of %s are %dx%d and those of %s %dx%d; they are drawn as large as those", p.file, tileW, tileH,
+                 scene->pictures[0].file, scene->tileW, scene->tileH);
+    scene->pictures[scene->pictureCount] = p;
+    return scene->pictureCount++;
+}
+
+typedef struct { const int* frames; int count; float fps; } TileFrames;   // what an animated tile shows in turn
+
+// The id a tile gets on the map. Plain tiles of the first picture keep their number.
+static uint16_t tile_id(Build* b, int picture, int frame, int flip, const TileFrames* moves) {
+    OPXScene* scene = b->scene;
+    OPXTileset* ts = &scene->tileset;
+    const int count = moves && moves->count > 1 ? moves->count : 1;
+    bool plain = picture == 0 && !flip;
+    for (int i = 0; plain && i < count && count > 1; i++) plain = moves->frames[i] == frame + i;
+    int id = frame;
+    bool isNew = false;
+    if (!plain) {
+        const int base = scene->pictures[0].count;
+        for (int i = scene->partCount - 1; i >= 0; i--) {
+            const OPXTilePart* p = &scene->parts[i];
+            if (p->picture == picture && p->of == frame && p->flip == flip && !p->follows) return (uint16_t)(base + i);
+        }
+        OPXTilePart* grown = base + scene->partCount + count < OPX_TILE_NONE
+                           ? realloc(scene->parts, sizeof(OPXTilePart) * (size_t)(scene->partCount + count)) : NULL;
+        if (!grown) return OPX_TILE_NONE;
+        scene->parts = grown;
+        id = base + scene->partCount;
+        for (int i = 0; i < count; i++)
+            grown[scene->partCount++] = (OPXTilePart){.of = (uint16_t)frame, .frame = (uint16_t)(count > 1 ? moves->frames[i] : frame), .picture = (uint8_t)picture, .flip = (uint8_t)flip, .follows = i > 0};
+        isNew = true;
+    }
+    if (count > 1) {
+        for (int i = 0; i < ts->effectCount && !isNew; i++) if (ts->effects[i].id == id) return (uint16_t)id;
+        if (ts->effectCount < OPX_TILESET_MAX_EFFECTS)
+            ts->effects[ts->effectCount++] = (OPXTileEffect){.id = (uint16_t)id, .frames = count, .fps = moves->fps};
+    }
+    return (uint16_t)id;
+}
+
+void opx_tile_copy(unsigned char* to, int toStride, const unsigned char* from, int fromStride, int w, int h, int flip) {
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) {
+            int sx = flip & OPX_FLIP_X ? w - 1 - x : x, sy = flip & OPX_FLIP_Y ? h - 1 - y : y;
+            if (flip & OPX_FLIP_TURN) { const int other = sx; sx = sy; sy = other; }
+            memcpy(to + ((size_t)y * (size_t)toStride + (size_t)x) * 4, from + ((size_t)sy * (size_t)fromStride + (size_t)sx) * 4, 4);
+        }
 }
 
 static void start_scene(OPXScene* scene, const char* name) {
@@ -292,7 +354,8 @@ typedef struct {
     uint8_t*     heights;
     bool*        said;        // the tile has flags of its own (on a collision layer it is not just solid)
     const char** classes;     // the tile's class, for tile objects without one
-    bool         picture;     // drawn: the map's tileset picture
+    TileFrames*  moves;       // animated tiles
+    int          picture;     // -1: a set of separate pictures, which is not drawn
 } TiledSet;
 
 typedef struct {
@@ -301,6 +364,7 @@ typedef struct {
     int         setCount;
     cJSON*      docs[16];     // external tilesets, kept until the end
     int         docCount;
+    int         left, top;    // of an infinite map
     float       objectScale;  // isometric maps measure objects in tile heights, the world in widths
 } Tiled;
 
@@ -353,19 +417,21 @@ static const TiledSet* tiled_set_of(const Tiled* t, uint32_t gid) {
     return best && gid < (uint32_t)(best->firstgid + best->count) ? best : NULL;
 }
 
-static bool tiled_read_set(Tiled* t, const cJSON* ref, bool* havePicture) {
+static cJSON* tiled_document(const char* text) {
+    const char* c = text;
+    while (*c && *c != '<' && *c != '{') c++;
+    return *c == '<' ? opx_tiled_from_xml(text) : cJSON_Parse(text);
+}
+
+static bool tiled_read_set(Tiled* t, const cJSON* ref) {
     Build* b = &t->b;
     const cJSON* first = cJSON_GetObjectItemCaseSensitive(ref, "firstgid");
     const cJSON* source = cJSON_GetObjectItemCaseSensitive(ref, "source");
     const cJSON* set = ref;
     char folder[256] = "";
     if (cJSON_IsString(source)) {
-        if (strstr(source->valuestring, ".tsx")) {
-            complain(b, "the tileset %s is in Tiled's XML format. Export it as JSON (.tsj) and use that", source->valuestring);
-            return false;
-        }
         char* text = read_beside(b, source->valuestring);
-        cJSON* doc = text ? cJSON_Parse(text) : NULL;
+        cJSON* doc = text ? tiled_document(text) : NULL;
         free(text);
         if (!doc) {
             complain(b, "could not read the tileset %s", source->valuestring);
@@ -382,6 +448,7 @@ static bool tiled_read_set(Tiled* t, const cJSON* ref, bool* havePicture) {
     t->sets = grown;
     TiledSet* s = &t->sets[t->setCount++];
     memset(s, 0, sizeof(*s));
+    s->picture = -1;
     s->firstgid = cJSON_IsNumber(first) ? first->valueint : 1;
     const cJSON* count = cJSON_GetObjectItemCaseSensitive(set, "tilecount");
     s->count = cJSON_IsNumber(count) ? count->valueint : 0;
@@ -396,7 +463,8 @@ static bool tiled_read_set(Tiled* t, const cJSON* ref, bool* havePicture) {
         s->heights = calloc((size_t)s->count, 1);
         s->said = calloc((size_t)s->count, sizeof(bool));
         s->classes = calloc((size_t)s->count, sizeof(char*));
-        if (!s->flags || !s->heights || !s->said || !s->classes) return false;
+        s->moves = calloc((size_t)s->count, sizeof(TileFrames));
+        if (!s->flags || !s->heights || !s->said || !s->classes || !s->moves) return false;
     }
     cJSON_ArrayForEach(tile, cJSON_GetObjectItemCaseSensitive(set, "tiles")) {
         const cJSON* id = cJSON_GetObjectItemCaseSensitive(tile, "id");
@@ -412,9 +480,7 @@ static bool tiled_read_set(Tiled* t, const cJSON* ref, bool* havePicture) {
     }
 
     const cJSON* image = cJSON_GetObjectItemCaseSensitive(set, "image");
-    if (!cJSON_IsString(image) || *havePicture) return true;   // a set of separate pictures, or not the first
-    *havePicture = true;
-    s->picture = true;
+    if (!cJSON_IsString(image) || s->count < 1) return true;   // a set of separate pictures
 
     char path[512];
     snprintf(path, sizeof(path), "%s%s", folder, image->valuestring);
@@ -422,129 +488,183 @@ static bool tiled_read_set(Tiled* t, const cJSON* ref, bool* havePicture) {
     const cJSON* th = cJSON_GetObjectItemCaseSensitive(set, "tileheight");
     const cJSON* spacing = cJSON_GetObjectItemCaseSensitive(set, "spacing");
     const cJSON* margin = cJSON_GetObjectItemCaseSensitive(set, "margin");
-    if (!set_tileset_picture(b, path, cJSON_IsNumber(tw) ? tw->valueint : 16, cJSON_IsNumber(th) ? th->valueint : 16,
-                             cJSON_IsNumber(spacing) ? spacing->valueint : 0, cJSON_IsNumber(margin) ? margin->valueint : 0))
-        return false;
+    s->picture = use_picture(b, path, cJSON_IsNumber(tw) ? tw->valueint : 16, cJSON_IsNumber(th) ? th->valueint : 16,
+                             cJSON_IsNumber(spacing) ? spacing->valueint : 0, cJSON_IsNumber(margin) ? margin->valueint : 0, s->count);
+    if (s->picture < 0) return false;
 
-    // Animated tiles: frames that follow one another become a moving tile
     cJSON_ArrayForEach(tile, cJSON_GetObjectItemCaseSensitive(set, "tiles")) {
         const cJSON* id = cJSON_GetObjectItemCaseSensitive(tile, "id");
         const cJSON* anim = cJSON_GetObjectItemCaseSensitive(tile, "animation");
         int frames = cJSON_GetArraySize(anim);
         if (!cJSON_IsNumber(id) || frames < 2) continue;
-        bool inOrder = true;
-        for (int k = 0; k < frames && inOrder; k++) {
+        if (id->valueint < 0 || id->valueint >= s->count || s->moves[id->valueint].frames) continue;
+        int* list = malloc(sizeof(int) * (size_t)frames);
+        if (!list) return false;
+        for (int k = 0; k < frames; k++) {
             const cJSON* f = cJSON_GetObjectItemCaseSensitive(cJSON_GetArrayItem(anim, k), "tileid");
-            inOrder = cJSON_IsNumber(f) && f->valueint == id->valueint + k;
+            list[k] = cJSON_IsNumber(f) && f->valueint >= 0 && f->valueint < s->count ? f->valueint : id->valueint;
         }
         const cJSON* duration = cJSON_GetObjectItemCaseSensitive(cJSON_GetArrayItem(anim, 0), "duration");
-        if (!inOrder) {
-            complain(b, "tile %d: only animations whose frames come one after another in the tileset can play", id->valueint);
-            continue;
-        }
-        OPXTileset* ts = &b->scene->tileset;
-        if (ts->effectCount == OPX_TILESET_MAX_EFFECTS) continue;
-        ts->effects[ts->effectCount++] = (OPXTileEffect){
-            .id = (uint16_t)id->valueint, .frames = frames,
-            .fps = cJSON_IsNumber(duration) && duration->valuedouble > 0 ? 1000.0f / (float)duration->valuedouble : 4.0f};
+        s->moves[id->valueint] = (TileFrames){list, frames, cJSON_IsNumber(duration) && duration->valuedouble > 0 ? 1000.0f / (float)duration->valuedouble : 4.0f};
     }
     return true;
 }
 
-static bool tiled_layer_data(Tiled* t, const cJSON* layer, int count, uint32_t* out) {
+// The bytes of Base64 text. NULL without memory.
+static unsigned char* from_base64(const char* text, size_t* size) {
+    static const char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    unsigned char* bytes = malloc(strlen(text) / 4 * 3 + 4);
+    uint32_t acc = 0;
+    int bits = 0;
+    *size = 0;
+    for (const char* c = text; bytes && *c; c++) {
+        const char* at = strchr(alphabet, *c);
+        if (!at) continue;   // '=', spaces and line breaks
+        acc = (acc << 6) | (uint32_t)(at - alphabet);
+        bits += 6;
+        if (bits >= 8) { bits -= 8; bytes[(*size)++] = (unsigned char)(acc >> bits); }
+    }
+    return bytes;
+}
+
+// gzip is the same as zlib between another beginning and end
+static unsigned char* unpack(const unsigned char* bytes, size_t size, bool gzip, size_t want) {
+    size_t at = 0;
+    if (gzip) {
+        if (size < 18 || bytes[0] != 0x1F || bytes[1] != 0x8B) return NULL;
+        const int has = bytes[3];
+        at = 10;
+        if (has & 4) at += 2u + (size_t)bytes[10] + ((size_t)bytes[11] << 8);
+        for (int text = 8; text <= 16; text *= 2) {   // a name, a comment
+            if (!(has & text)) continue;
+            while (at < size && bytes[at]) at++;
+            at++;
+        }
+        if (has & 2) at += 2;
+        if (at >= size) return NULL;
+    }
+    if (size > INT32_MAX || want > INT32_MAX) return NULL;
+    unsigned char* out = malloc(want);
+    if (!out) return NULL;
+    const char* from = (const char*)bytes + at;
+    const int got = gzip ? stbi_zlib_decode_noheader_buffer((char*)out, (int)want, from, (int)(size - at))
+                         : stbi_zlib_decode_buffer((char*)out, (int)want, from, (int)(size - at));
+    if (got == (int)want) return out;
+    free(out);
+    return NULL;
+}
+
+// The tiles of a layer, or of one chunk of a layer
+static bool tiled_layer_data(Tiled* t, const cJSON* layer, const cJSON* data, int count, uint32_t* out) {
     Build* b = &t->b;
-    const cJSON* data = cJSON_GetObjectItemCaseSensitive(layer, "data");
-    const cJSON* compression = cJSON_GetObjectItemCaseSensitive(layer, "compression");
-    if (cJSON_IsString(compression) && compression->valuestring[0]) {
-        complain(b, "a tile layer is compressed (%s). In Tiled's map properties set Tile Layer Format to CSV",
-                 compression->valuestring);
+    const cJSON* how = cJSON_GetObjectItemCaseSensitive(layer, "compression");
+    const char* packing = cJSON_IsString(how) ? how->valuestring : "";
+    const bool gzip = strcmp(packing, "gzip") == 0;
+    if (*packing && !gzip && strcmp(packing, "zlib") != 0) {
+        complain(b, "a tile layer is compressed with %s. In Tiled's map properties set Tile Layer Format to CSV, zlib or gzip", packing);
         return false;
     }
     if (cJSON_IsArray(data)) {
         if (cJSON_GetArraySize(data) != count) { complain(b, "a tile layer has the wrong number of tiles"); return false; }
         int i = 0;
         const cJSON* gid;
-        cJSON_ArrayForEach(gid, data) out[i++] = cJSON_IsNumber(gid) ? (uint32_t)gid->valuedouble : 0;
+        cJSON_ArrayForEach(gid, data) out[i++] = cJSON_IsNumber(gid) && gid->valuedouble >= 0 && gid->valuedouble <= 4294967295.0 ? (uint32_t)gid->valuedouble : 0;
         return true;
     }
     if (cJSON_IsString(data)) {   // Base64: four bytes a tile, little end first
-        static const char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-        size_t want = (size_t)count * 4, have = 0;
-        unsigned char* bytes = calloc(want + 3, 1);
-        if (!bytes) return false;
-        uint32_t acc = 0;
-        int bits = 0;
-        for (const char* c = data->valuestring; *c && have < want; c++) {
-            const char* at = strchr(alphabet, *c);
-            if (!at || !*c) continue;   // '=', spaces and line breaks
-            acc = (acc << 6) | (uint32_t)(at - alphabet);
-            bits += 6;
-            if (bits >= 8) { bits -= 8; bytes[have++] = (unsigned char)(acc >> bits); }
+        const size_t want = (size_t)count * 4;
+        size_t have;
+        unsigned char* bytes = from_base64(data->valuestring, &have);
+        if (bytes && *packing) {
+            unsigned char* unpacked = unpack(bytes, have, gzip, want);
+            free(bytes);
+            bytes = unpacked;
+            have = unpacked ? want : 0;
         }
-        bool ok = have == want;
+        const bool ok = bytes && have >= want;
         for (int i = 0; ok && i < count; i++)
             out[i] = bytes[i * 4] | (uint32_t)bytes[i * 4 + 1] << 8 | (uint32_t)bytes[i * 4 + 2] << 16 | (uint32_t)bytes[i * 4 + 3] << 24;
         free(bytes);
-        if (!ok) complain(b, "a tile layer's Base64 data is too short");
+        if (!ok) complain(b, *packing ? "a tile layer's compressed data cannot be read" : "a tile layer's Base64 data is too short");
         return ok;
     }
     complain(b, "a tile layer has no data");
     return false;
 }
 
+// The part of an infinite map that its chunks cover
+static void tiled_extent(const cJSON* layers, int* x0, int* y0, int* x1, int* y1) {
+    const cJSON* layer;
+    cJSON_ArrayForEach(layer, layers) {
+        tiled_extent(cJSON_GetObjectItemCaseSensitive(layer, "layers"), x0, y0, x1, y1);
+        const cJSON* chunk;
+        cJSON_ArrayForEach(chunk, cJSON_GetObjectItemCaseSensitive(layer, "chunks")) {
+            const int x = number_of(chunk, "x", 0), y = number_of(chunk, "y", 0), w = number_of(chunk, "width", 0), h = number_of(chunk, "height", 0);
+            if (w <= 0 || h <= 0 || w > 16384 || h > 16384 || abs(x) > 1000000 || abs(y) > 1000000) continue;
+            if (x < *x0) *x0 = x;
+            if (y < *y0) *y0 = y;
+            if (x + w > *x1) *x1 = x + w;
+            if (y + h > *y1) *y1 = y + h;
+        }
+    }
+}
+
 static bool tiled_layers(Tiled* t, const cJSON* layers, bool parentCollision, Vec2 offset);
+
+// One cell of a layer. `draw` is NULL for a layer that is not drawn.
+static void tiled_tile(Tiled* t, OPXTilemap* draw, int x, int y, uint32_t raw, bool collision, uint8_t layerFlags, int layerHeight) {
+    Build* b = &t->b;
+    const uint32_t gid = raw & GID_MASK;
+    const TiledSet* set = tiled_set_of(t, gid);
+    const int local = set ? (int)(gid - (uint32_t)set->firstgid) : -1;
+    uint8_t flags = layerFlags;
+    int height = layerHeight;
+    bool said = false;
+    if (set) {
+        flags |= set->flags[local];
+        if (set->heights[local] > height) height = set->heights[local];
+        said = set->said[local];
+    }
+    if (collision && !said && !layerFlags) flags |= OPX_TILE_BLOCKED;
+    mark(b, x, y, flags, height);
+    OPXTile* cell = draw ? opx_tilemap_at(draw, x, y) : NULL;
+    if (!cell) return;
+    if (set && set->picture >= 0) {
+        int flip = (raw & 0x80000000u ? OPX_FLIP_X : 0) | (raw & 0x40000000u ? OPX_FLIP_Y : 0) | (raw & 0x20000000u ? OPX_FLIP_TURN : 0);
+        if (b->scene->pictures[set->picture].tileW != b->scene->pictures[set->picture].tileH) flip &= ~OPX_FLIP_TURN;
+        cell->id = tile_id(b, set->picture, local, flip, &set->moves[local]);
+    } else if (!b->warnedPicture) {
+        complain(b, "tiles of a tileset that is a collection of pictures are not drawn: put them in one picture");
+        b->warnedPicture = true;
+    }
+}
 
 static bool tiled_tile_layer(Tiled* t, const cJSON* layer, bool collision) {
     Build* b = &t->b;
     const OPXTilemap* map = &b->scene->map;
-    const cJSON* w = cJSON_GetObjectItemCaseSensitive(layer, "width");
-    const cJSON* h = cJSON_GetObjectItemCaseSensitive(layer, "height");
-    int lw = cJSON_IsNumber(w) ? w->valueint : map->width, lh = cJSON_IsNumber(h) ? h->valueint : map->height;
-    if (lw <= 0 || lh <= 0) return true;
-    uint32_t* gids = malloc(sizeof(uint32_t) * (size_t)lw * (size_t)lh);
-    if (!gids) return false;
-    if (!tiled_layer_data(t, layer, lw * lh, gids)) { free(gids); return false; }
-
     uint8_t layerFlags = 0;
     int layerHeight = 0;
     tiled_what(layer, &layerFlags, &layerHeight, &collision);
     const cJSON* name = cJSON_GetObjectItemCaseSensitive(layer, "name");
     if (cJSON_IsString(name) && is_collision_name(name->valuestring)) collision = true;
-    const cJSON* visible = cJSON_GetObjectItemCaseSensitive(layer, "visible");
-    bool drawn = !collision && !cJSON_IsFalse(visible);
-    OPXTilemap* draw = drawn ? add_draw_layer(b) : NULL;
-    if (drawn && !draw) { free(gids); return false; }
+    const bool drawn = !collision && !cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(layer, "visible"));
+    const int at = b->drawCount;
+    if (drawn && !add_draw_layer(b)) return false;
 
-    for (int y = 0; y < lh; y++)
-        for (int x = 0; x < lw; x++) {
-            uint32_t raw = gids[y * lw + x], gid = raw & GID_MASK;
-            if (gid == 0) continue;
-            if (raw != gid && !b->warnedFlip) {
-                complain(b, "flipped or turned tiles are drawn the way they are in the tileset");
-                b->warnedFlip = true;
-            }
-            const TiledSet* set = tiled_set_of(t, gid);
-            int local = set ? (int)(gid - (uint32_t)set->firstgid) : -1;
-            uint8_t flags = layerFlags;
-            int height = layerHeight;
-            bool said = false;
-            if (set && local < set->count) {
-                flags |= set->flags[local];
-                if (set->heights[local] > height) height = set->heights[local];
-                said = set->said[local];
-            }
-            if (collision && !said && !layerFlags) flags |= OPX_TILE_BLOCKED;
-            mark(b, x, y, flags, height);
-            if (!draw) continue;
-            if (set && set->picture) {
-                OPXTile* cell = opx_tilemap_at(draw, x, y);
-                if (cell) cell->id = (uint16_t)local;
-            } else if (!b->warnedTileset) {
-                complain(b, "tiles from a second tileset are not drawn: put every tile the map draws in one tileset picture");
-                b->warnedTileset = true;
-            }
-        }
-    free(gids);
+    const cJSON* chunks = cJSON_GetObjectItemCaseSensitive(layer, "chunks");
+    const int parts = cJSON_IsArray(chunks) ? cJSON_GetArraySize(chunks) : 1;
+    for (int i = 0; i < parts; i++) {
+        const cJSON* part = cJSON_IsArray(chunks) ? cJSON_GetArrayItem(chunks, i) : layer;
+        const int w = number_of(part, "width", map->width), h = number_of(part, "height", map->height);
+        if (w <= 0 || h <= 0 || w > 16384 || h > 16384) continue;
+        const int left = (part == layer ? 0 : number_of(part, "x", 0)) - t->left, top = (part == layer ? 0 : number_of(part, "y", 0)) - t->top;
+        uint32_t* gids = malloc(sizeof(uint32_t) * (size_t)w * (size_t)h);
+        if (!gids) return false;
+        if (!tiled_layer_data(t, layer, cJSON_GetObjectItemCaseSensitive(part, "data"), w * h, gids)) { free(gids); return false; }
+        for (int k = 0; k < w * h; k++)
+            if (gids[k] & GID_MASK) tiled_tile(t, drawn ? &b->draws[at] : NULL, left + k % w, top + k / w, gids[k], collision, layerFlags, layerHeight);
+        free(gids);
+    }
     return true;
 }
 
@@ -616,6 +736,7 @@ static bool tiled_layers(Tiled* t, const cJSON* layers, bool parentCollision, Ve
 }
 
 bool opx_mapfile_is_tiled(const char* json) {
+    if (json && strstr(json, "<map") && strstr(json, "orientation=")) return true;   // .tmx
     return json && strstr(json, "\"orientation\"") && strstr(json, "\"layers\"") && strstr(json, "\"tilewidth\"");
 }
 
@@ -623,8 +744,8 @@ bool opx_tiled_parse(OPXScene* scene, const char* name, const char* json, const 
     start_scene(scene, name);
     Tiled t = {.b = {.scene = scene, .name = scene->name, .options = options}};
     Build* b = &t.b;
-    cJSON* doc = cJSON_Parse(json);
-    if (!doc) { complain(b, "not valid JSON"); return false; }
+    cJSON* doc = tiled_document(json);
+    if (!doc) { complain(b, "not valid JSON or XML"); return false; }
     bool ok = false;
 
     const cJSON* orientation = cJSON_GetObjectItemCaseSensitive(doc, "orientation");
@@ -633,10 +754,6 @@ bool opx_tiled_parse(OPXScene* scene, const char* name, const char* json, const 
     const cJSON* h = cJSON_GetObjectItemCaseSensitive(doc, "height");
     const cJSON* tw = cJSON_GetObjectItemCaseSensitive(doc, "tilewidth");
     const cJSON* th = cJSON_GetObjectItemCaseSensitive(doc, "tileheight");
-    if (cJSON_IsTrue(infinite)) {
-        complain(b, "infinite maps cannot be read. Untick Infinite in the map's properties");
-        goto done;
-    }
     const bool iso = cJSON_IsString(orientation) && strcmp(orientation->valuestring, "isometric") == 0;
     if (iso) scene->mode = OPX_SCENE_ISOMETRIC;
     else if (cJSON_IsString(orientation) && strcmp(orientation->valuestring, "orthogonal") != 0)
@@ -649,13 +766,21 @@ bool opx_tiled_parse(OPXScene* scene, const char* name, const char* json, const 
         t.objectScale = (float)(tw->valuedouble / th->valuedouble);
     } else if (cJSON_IsNumber(th) && th->valueint != tw->valueint)
         complain(b, "tiles are %dx%d; Opxium uses square tiles, %d wide", tw->valueint, th->valueint, tw->valueint);
-    if (!begin_map(b, w->valueint, h->valueint, (float)tw->valuedouble)) goto done;
-
-    bool havePicture = false;
+    int width = w->valueint, height = h->valueint;
+    if (cJSON_IsTrue(infinite)) {
+        int x0 = INT32_MAX, y0 = INT32_MAX, x1 = INT32_MIN, y1 = INT32_MIN;
+        tiled_extent(cJSON_GetObjectItemCaseSensitive(doc, "layers"), &x0, &y0, &x1, &y1);
+        if (x0 > x1) { complain(b, "there are no tiles on this infinite map"); goto done; }
+        t.left = x0;
+        t.top  = y0;
+        width  = x1 - x0;
+        height = y1 - y0;
+    }
+    if (!begin_map(b, width, height, (float)tw->valuedouble)) goto done;
     const cJSON* set;
     cJSON_ArrayForEach(set, cJSON_GetObjectItemCaseSensitive(doc, "tilesets"))
-        if (!tiled_read_set(&t, set, &havePicture)) goto done;
-    if (!havePicture && cJSON_GetArraySize(cJSON_GetObjectItemCaseSensitive(doc, "tilesets")) > 0)
+        if (!tiled_read_set(&t, set)) goto done;
+    if (scene->pictureCount == 0 && cJSON_GetArraySize(cJSON_GetObjectItemCaseSensitive(doc, "tilesets")) > 0)
         complain(b, "no tileset is one picture cut into tiles, so no tiles are drawn");
 
     const cJSON* colour = cJSON_GetObjectItemCaseSensitive(doc, "backgroundcolor");
@@ -666,7 +791,8 @@ bool opx_tiled_parse(OPXScene* scene, const char* name, const char* json, const 
         if (cJSON_IsString(n)) apply_setting(b, n->valuestring, cJSON_GetObjectItemCaseSensitive(prop, "value"));
     }
 
-    if (!tiled_layers(&t, cJSON_GetObjectItemCaseSensitive(doc, "layers"), false, vec2_zero())) goto done;
+    if (!tiled_layers(&t, cJSON_GetObjectItemCaseSensitive(doc, "layers"), false,
+                      vec2((float)-t.left * scene->map.tileSize, (float)-t.top * scene->map.tileSize))) goto done;
     ok = finish_map(b);
 
 done:
@@ -676,6 +802,8 @@ done:
         free(t.sets[i].heights);
         free(t.sets[i].said);
         free(t.sets[i].classes);
+        for (int k = 0; t.sets[i].moves && k < t.sets[i].count; k++) free((void*)t.sets[i].moves[k].frames);
+        free(t.sets[i].moves);
     }
     free(t.sets);
     for (int i = 0; i < t.docCount; i++) cJSON_Delete(t.docs[i]);
@@ -686,11 +814,6 @@ done:
 
 // ── LDtk ──────────────────────────────────────────────────────────────────────
 
-static int number_of(const cJSON* item, const char* key, int fallback) {
-    const cJSON* v = cJSON_GetObjectItemCaseSensitive(item, key);
-    return cJSON_IsNumber(v) ? v->valueint : fallback;
-}
-
 static const cJSON* find_by_uid(const cJSON* list, int uid) {
     const cJSON* item;
     cJSON_ArrayForEach(item, list) if (number_of(item, "uid", -1) == uid) return item;
@@ -700,7 +823,7 @@ static const cJSON* find_by_uid(const cJSON* list, int uid) {
 typedef struct {
     Build        b;
     const cJSON* defs;
-    int          pictureUid;   // the tileset that is drawn; -1 until one is seen
+    int          uids[OPX_SCENE_MAX_PICTURES];   // the tileset of each picture
     int          grid;
 } Ldtk;
 
@@ -719,34 +842,33 @@ static uint8_t ldtk_tile_flags(const cJSON* tileset, int tile) {
     return flags;
 }
 
-static bool ldtk_use_tileset(Ldtk* l, int uid) {
-    if (l->pictureUid == uid) return true;
-    if (l->pictureUid >= 0) {
-        if (!l->b.warnedTileset) {
-            complain(&l->b, "tiles from a second tileset are not drawn: put every tile the level draws in one tileset");
-            l->b.warnedTileset = true;
-        }
-        return false;
-    }
+// The number of its picture, or -1
+static int ldtk_use_tileset(Ldtk* l, int uid) {
+    for (int i = 0; i < l->b.scene->pictureCount; i++) if (l->uids[i] == uid) return i;
     const cJSON* ts = find_by_uid(cJSON_GetObjectItemCaseSensitive(l->defs, "tilesets"), uid);
     const cJSON* path = cJSON_GetObjectItemCaseSensitive(ts, "relPath");
     if (!cJSON_IsString(path)) {
-        complain(&l->b, "a tileset has no picture");
-        return false;
+        if (!l->b.warnedPicture) complain(&l->b, "a tileset has no picture");
+        l->b.warnedPicture = true;
+        return -1;
     }
     int size = number_of(ts, "tileGridSize", l->grid);
+    if (size < 1) size = l->grid;
     if (size != l->grid) complain(&l->b, "the tileset's tiles are %d pixels but the grid is %d", size, l->grid);
-    if (!set_tileset_picture(&l->b, path->valuestring, size, size, number_of(ts, "spacing", 0), number_of(ts, "padding", 0)))
-        return false;
-    l->pictureUid = uid;
-    return true;
+    const int spacing = number_of(ts, "spacing", 0), padding = number_of(ts, "padding", 0);
+    const int across = (number_of(ts, "pxWid", 0) - 2 * padding + spacing) / (size + spacing), down = (number_of(ts, "pxHei", 0) - 2 * padding + spacing) / (size + spacing);
+    const int picture = use_picture(&l->b, path->valuestring, size, size, spacing, padding, across > 0 && down > 0 ? across * down : 4096);
+    if (picture >= 0) l->uids[picture] = uid;
+    return picture;
 }
 
 static bool ldtk_tiles(Ldtk* l, const cJSON* layer, const cJSON* tiles, Vec2 offset) {
     if (cJSON_GetArraySize(tiles) == 0) return true;
     int uid = number_of(layer, "__tilesetDefUid", -1);
     const cJSON* tileset = find_by_uid(cJSON_GetObjectItemCaseSensitive(l->defs, "tilesets"), uid);
-    bool drawn = !cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(layer, "visible")) && uid >= 0 && ldtk_use_tileset(l, uid);
+    bool drawn = !cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(layer, "visible")) && uid >= 0;
+    const int picture = drawn ? ldtk_use_tileset(l, uid) : -1;
+    if (picture < 0) drawn = false;
     OPXTilemap* draw = drawn ? add_draw_layer(&l->b) : NULL;
     if (drawn && !draw) return false;
     const cJSON* tile;
@@ -756,14 +878,10 @@ static bool ldtk_tiles(Ldtk* l, const cJSON* layer, const cJSON* tiles, Vec2 off
         if (cJSON_GetArraySize(px) != 2 || id < 0) continue;
         int x = (int)floorf(((float)cJSON_GetArrayItem(px, 0)->valuedouble + offset.x) / (float)l->grid);
         int y = (int)floorf(((float)cJSON_GetArrayItem(px, 1)->valuedouble + offset.y) / (float)l->grid);
-        if (number_of(tile, "f", 0) != 0 && !l->b.warnedFlip) {
-            complain(&l->b, "flipped tiles are drawn the way they are in the tileset");
-            l->b.warnedFlip = true;
-        }
         uint8_t flags = tileset ? ldtk_tile_flags(tileset, id) : 0;
         if (flags) mark(&l->b, x, y, flags, 0);
         OPXTile* cell = draw ? opx_tilemap_at(draw, x, y) : NULL;
-        if (cell) cell->id = (uint16_t)id;
+        if (cell) cell->id = tile_id(&l->b, picture, id, number_of(tile, "f", 0) & (OPX_FLIP_X | OPX_FLIP_Y), NULL);
     }
     return true;
 }
@@ -829,7 +947,7 @@ static void ldtk_entities(Ldtk* l, const cJSON* layer, Vec2 offset) {
 bool opx_ldtk_parse(OPXScene* scene, const char* name, const char* json, const char* levelName,
                     const OPXMapFileOptions* options) {
     start_scene(scene, name);
-    Ldtk l = {.b = {.scene = scene, .name = scene->name, .options = options}, .pictureUid = -1};
+    Ldtk l = {.b = {.scene = scene, .name = scene->name, .options = options}};
     Build* b = &l.b;
     cJSON* doc = cJSON_Parse(json);
     cJSON* external = NULL;

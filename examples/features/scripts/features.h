@@ -215,8 +215,29 @@ void night_shutdown(Night* n);
 void night_update(Night* n, OpxiumEngine* engine, float dt);
 void night_draw(Night* n, OpxiumEngine* engine);
 
+// ── Page 13: two views, weather, and bags ─────────────────────────────────────
+
+typedef struct {
+    OPXTilemap map;
+    OPXTileset tiles;
+    OPXArt*    tree;
+    OPXArt*    person;
+    Vec2       who[2];
+    OPXWeather weather;
+    OPXItems   items;
+    OPXBag     pack, chest;
+    OPXBagView hand;
+    float      time;
+} Storm;
+
+bool storm_init(Storm* s, OpxiumEngine* engine);
+void storm_shutdown(Storm* s);
+void storm_update(Storm* s, OpxiumEngine* engine, float dt);
+void storm_draw(Storm* s, OpxiumEngine* engine);
+void storm_ui(Storm* s, OpxiumEngine* engine);
+
 typedef enum { PAGE_MOVEMENT, PAGE_WORLDS, PAGE_HEIGHTS, PAGE_CRATES, PAGE_MACHINES, PAGE_SPARKS, PAGE_INTERFACE,
-               PAGE_TOOLKIT, PAGE_WIDGETS, PAGE_STORY, PAGE_FIGHT, PAGE_NIGHT, PAGE_COUNT } Page;
+               PAGE_TOOLKIT, PAGE_WIDGETS, PAGE_STORY, PAGE_FIGHT, PAGE_NIGHT, PAGE_STORM, PAGE_COUNT } Page;
 
 typedef struct {
     Page         page;
@@ -231,6 +252,7 @@ typedef struct {
     StoryPage    story;
     Fight        fight;
     Night        night;
+    Storm        storm;
     bool         menuOpen;
     char         rebinding[OPX_ACTION_NAME_MAX];   // the action waiting for a key, or ""
     char         message[96];  // last thing the menu did

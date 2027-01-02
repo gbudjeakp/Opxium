@@ -49,4 +49,5 @@ ifeq ($(OS),Darwin)
 endif
 ifeq ($(OS),Windows)
   SHARE_LDFLAGS := -mwindows
+  OPX_LDLIBS += -lws2_32
 endif

@@ -448,7 +448,16 @@ static void type_into(OPXInput* input, const OPXRawInput* raw) {
     if (field->state != OPX_TEXT_EDITING) opx_input_text_end(input);
 }
 
+// Which device is in the player's hands
+static OPXInputDevice device_used(const OPXInput* input, const OPXRawInput* raw) {
+    OPXBinding b;
+    if (anything_pressed(raw, &b)) return b.kind == OPX_BIND_GAMEPAD || b.kind == OPX_BIND_GAMEPAD_AXIS ? OPX_DEVICE_GAMEPAD : OPX_DEVICE_KEYBOARD;
+    const float dx = raw->mousePosition.x - input->mouse.x, dy = raw->mousePosition.y - input->mouse.y;
+    return dx * dx + dy * dy > 9.0f ? OPX_DEVICE_KEYBOARD : input->device;
+}
+
 void opx_input_update_from(OPXInput* input, const OPXRawInput* raw) {
+    input->device = device_used(input, raw);
     input->mouse  = raw->mousePosition;
     input->scroll = raw->scroll;
     input->time   = raw->time;
@@ -470,6 +479,11 @@ void opx_input_update_from(OPXInput* input, const OPXRawInput* raw) {
         a->down = false;
         for (int b = 0; b < a->bindingCount && !a->down && !idle; b++)
             a->down = binding_active(raw, &a->bindings[b]);
+        if (input->tapToHold && a->held && !idle) {   // a tap begins it, the next ends it
+            if (a->down && !a->touched) a->latched = !a->latched;
+            a->touched = a->down;
+            a->down    = a->latched;
+        } else a->latched = a->touched = false;
         if (a->down && !a->wasDown) { a->waiting = true; a->pressedAt = input->time; }
     }
     for (int i = 0; i < input->axisCount; i++)
@@ -494,20 +508,27 @@ static void report_pad(int used) {
     }
 }
 
-void opx_input_update(OPXInput* input) {
-    OPXRawInput raw = {0};
+void opx_input_read(OPXInput* input, OPXRawInput* out) {
+    OPXRawInput raw;
+    memset(&raw, 0, sizeof(raw));   // also what lies between the fields: a recording keeps only what changes
     if (input->window) {
         for (int k = GLFW_KEY_SPACE; k <= GLFW_KEY_LAST; k++) raw.keys[k] = glfwGetKey(input->window, k) == GLFW_PRESS;
         for (int b = 0; b <= GLFW_MOUSE_BUTTON_LAST; b++) raw.mouse[b] = glfwGetMouseButton(input->window, b) == GLFW_PRESS;
 
         GLFWgamepadstate pad;
         int used = -1;
-        for (int jid = GLFW_JOYSTICK_1; jid <= GLFW_JOYSTICK_LAST && !raw.hasPad; jid++)
-            if ((raw.hasPad = glfwJoystickIsGamepad(jid) && glfwGetGamepadState(jid, &pad))) used = jid;
+        for (int jid = GLFW_JOYSTICK_1, found = 0; jid <= GLFW_JOYSTICK_LAST && found <= OPX_MORE_PADS; jid++) {
+            if (!glfwJoystickIsGamepad(jid) || !glfwGetGamepadState(jid, &pad)) continue;
+            const int more = found++ - 1;
+            bool* buttons = more < 0 ? raw.padButtons : raw.morePads[more].buttons;
+            float* axes = more < 0 ? raw.padAxes : raw.morePads[more].axes;
+            if (more < 0) { raw.hasPad = true; used = jid; }
+            else raw.morePads[more].has = true;
+            for (int i = 0; i <= GLFW_GAMEPAD_BUTTON_LAST; i++) buttons[i] = pad.buttons[i] == GLFW_PRESS;
+            for (int i = 0; i <= GLFW_GAMEPAD_AXIS_LAST; i++)
+                axes[i] = is_trigger(i) ? (pad.axes[i] + 1.0f) * 0.5f : pad.axes[i];   // GLFW rests triggers at -1
+        }
         report_pad(used);
-        for (int i = 0; raw.hasPad && i <= GLFW_GAMEPAD_BUTTON_LAST; i++) raw.padButtons[i] = pad.buttons[i] == GLFW_PRESS;
-        for (int i = 0; raw.hasPad && i <= GLFW_GAMEPAD_AXIS_LAST; i++)
-            raw.padAxes[i] = is_trigger(i) ? (pad.axes[i] + 1.0f) * 0.5f : pad.axes[i];   // GLFW rests triggers at -1
 
         double x, y;
         glfwGetCursorPos(input->window, &x, &y);
@@ -523,7 +544,40 @@ void opx_input_update(OPXInput* input) {
         }
     }
     raw.time = glfwGetTime();
+    memcpy(out, &raw, sizeof(raw));
+}
+
+void opx_input_update(OPXInput* input) {
+    OPXRawInput raw;
+    opx_input_read(input, &raw);
     opx_input_update_from(input, &raw);
+}
+
+int opx_input_pads(const OPXRawInput* raw) {
+    int n = raw->hasPad;
+    for (int i = 0; i < OPX_MORE_PADS; i++) n += raw->morePads[i].has;
+    return n;
+}
+
+void opx_input_update_device(OPXInput* input, const OPXRawInput* raw, int pad) {
+    OPXRawInput own = *raw;
+    if (pad != 0) {
+        own.hasPad = false;
+        memset(own.padButtons, 0, sizeof(own.padButtons));
+        memset(own.padAxes, 0, sizeof(own.padAxes));
+    }
+    if (pad > 0 && pad <= OPX_MORE_PADS && raw->morePads[pad - 1].has) {
+        own.hasPad = true;
+        memcpy(own.padButtons, raw->morePads[pad - 1].buttons, sizeof(own.padButtons));
+        memcpy(own.padAxes, raw->morePads[pad - 1].axes, sizeof(own.padAxes));
+    }
+    if (pad >= 0) {
+        memset(own.keys, 0, sizeof(own.keys));
+        memset(own.mouse, 0, sizeof(own.mouse));
+        own.scroll = 0;
+        own.typedCount = 0;
+    }
+    opx_input_update_from(input, &own);
 }
 
 // ── Reading ───────────────────────────────────────────────────────────────────
@@ -670,4 +724,41 @@ bool opx_input_load_player_map(OPXInput* input, const OPXProject* project) {
 bool opx_input_reset_player_map(OPXInput* input, const OPXProject* project) {
     bool gone = opx_save_file_delete(project, PLAYER_MAP);
     return opx_input_load_map(input, project, "controls.json") && gone;
+}
+
+// ── Showing what to press ─────────────────────────────────────────────────────
+
+static void short_name(const char* name, char* out, size_t capacity) {
+    static const char* const SHORT[][2] = {
+        {"LeftShift", "Shift"}, {"RightShift", "Shift"}, {"LeftControl", "Ctrl"}, {"RightControl", "Ctrl"}, {"LeftAlt", "Alt"}, {"RightAlt", "Alt"},
+        {"Escape", "Esc"}, {"Minus", "-"}, {"Equal", "="}, {"Comma", ","}, {"Period", "."}, {"Slash", "/"}, {"Backslash", "\\"}, {"Semicolon", ";"},
+        {"Apostrophe", "'"}, {"LeftBracket", "["}, {"RightBracket", "]"}, {"Grave", "`"}, {"PageUp", "Page up"}, {"PageDown", "Page down"},
+        {"Mouse:Left", "Left click"}, {"Mouse:Right", "Right click"}, {"Mouse:Middle", "Wheel click"},
+        {"Gamepad:LeftBumper", "LB"}, {"Gamepad:RightBumper", "RB"}, {"Gamepad:LeftTrigger", "LT"}, {"Gamepad:RightTrigger", "RT"},
+        {"Gamepad:LeftThumb", "L3"}, {"Gamepad:RightThumb", "R3"},
+        {"Gamepad:DpadUp", "D-pad up"}, {"Gamepad:DpadDown", "D-pad down"}, {"Gamepad:DpadLeft", "D-pad left"}, {"Gamepad:DpadRight", "D-pad right"},
+        {"Gamepad:LeftX-", "Stick left"}, {"Gamepad:LeftX+", "Stick right"}, {"Gamepad:LeftY-", "Stick up"}, {"Gamepad:LeftY+", "Stick down"},
+        {"Gamepad:RightX-", "Right stick left"}, {"Gamepad:RightX+", "Right stick right"}, {"Gamepad:RightY-", "Right stick up"}, {"Gamepad:RightY+", "Right stick down"},
+    };
+    for (size_t i = 0; i < COUNT(SHORT); i++)
+        if (strcmp(SHORT[i][0], name) == 0) { snprintf(out, capacity, "%s", SHORT[i][1]); return; }
+    const char* colon = strchr(name, ':');
+    snprintf(out, capacity, "%s", colon ? colon + 1 : name);
+}
+
+bool opx_input_hint(const OPXInput* input, const char* action, char* binding, size_t bindingSize, char* shown, size_t shownSize) {
+    if (binding && bindingSize) snprintf(binding, bindingSize, "?");
+    if (shown && shownSize) snprintf(shown, shownSize, "?");
+    const OPXAction* a = input ? find_action(input, action) : NULL;
+    if (!a || a->bindingCount == 0) return false;
+    const OPXBinding* best = &a->bindings[0];   // the other device's, if this one has none
+    for (int i = a->bindingCount - 1; i >= 0; i--) {
+        const bool pad = a->bindings[i].kind == OPX_BIND_GAMEPAD || a->bindings[i].kind == OPX_BIND_GAMEPAD_AXIS;
+        if (pad == (input->device == OPX_DEVICE_GAMEPAD)) best = &a->bindings[i];
+    }
+    char name[40];
+    opx_input_binding_name(best, name, sizeof(name));
+    if (binding && bindingSize) snprintf(binding, bindingSize, "%s", name);
+    if (shown && shownSize) short_name(name, shown, shownSize);
+    return true;
 }

@@ -1,4 +1,6 @@
-#include "opxium/widgets.h"
+#include "widgets_internal.h"
+#include "opxium/richtext.h"
+#include "opxium/access.h"
 #include "opxium/story.h"
 #include <math.h>
 #include <stdarg.h>
@@ -17,6 +19,7 @@
 #define MAX_COLUMNS  16
 #define TOAST_TIME   2.8f
 #define TOAST_FADE   0.4f
+#define BIG(size) ((size) * opx_access()->textScale)   // grows with the player's text size
 
 typedef struct {
     int     close;
@@ -56,6 +59,8 @@ static struct {
     int        panelCount, panelCountBefore;
     bool       overControl;
 
+    uint32_t   said;                         // the control whose words were last said aloud
+    bool       sayNext;
     uint32_t   typing;                       // the text field being typed into
     float      time;
 
@@ -145,6 +150,7 @@ static int next_slot(int dx, int dy) {
 }
 
 void opx_widgets_begin(const OPXUIInput* input, OPXInput* keyboard, OPXClayUI* ui, float width, float height, float dt) {
+    opx_richtext_frame();
     opx_ui_theme();
     W.used = 0;
     W.in = *input;
@@ -198,6 +204,19 @@ void opx_widgets_begin(const OPXUIInput* input, OPXInput* keyboard, OPXClayUI* u
     if (input->navLeft || input->navRight || input->navAccept) W.keysInUse = W.keysInUse || W.slotsBefore > 0;
 }
 
+// ── For the other files of controls ──────────────────────────────────────────
+
+OPXClayUI*  opx_widgets_ui(void) { return W.ui; }
+OPXInput*   opx_widgets_input(void) { return W.keyboard; }
+float       opx_widgets_screen(void) { return W.width; }
+float       opx_widgets_time(void) { return W.time; }
+
+float opx_widgets_take_width(void) {
+    const float w = W.nextWidth;
+    W.nextWidth = 0;
+    return w;
+}
+
 // ── Text ──────────────────────────────────────────────────────────────────────
 
 static Clay_String store(const char* text, int length) {
@@ -218,6 +237,8 @@ static Clay_String store_format(const char* format, va_list args) {
     return store(buffer, n);
 }
 
+Clay_String opx_widgets_store(const char* text, int length) { return store(text, length); }
+
 Clay_String opx_ui_string(const char* format, ...) {
     va_list args;
     va_start(args, format);
@@ -234,7 +255,13 @@ static Clay_String shown(Clay_String label) {
 }
 
 static void text_element(Clay_String s, uint16_t size, Clay_Color color, uint16_t font) {
-    Clay__OpenTextElement(s, (Clay_TextElementConfig){.fontId = font, .fontSize = size, .textColor = color});
+    if (W.sayNext && s.length > 1) {   // the words of what the keys have just chosen
+        opx_access_say(s.chars);
+        W.sayNext = false;
+    }
+    size = (uint16_t)((float)size * opx_access()->textScale + 0.5f);
+    Clay__OpenTextElement(s, (Clay_TextElementConfig){.fontId = font, .fontSize = size, .textColor = color,
+                                                      .textAlignment = theme.rightToLeft ? CLAY_TEXT_ALIGN_RIGHT : CLAY_TEXT_ALIGN_LEFT});
 }
 
 void opx_ui_label(const char* text, uint16_t size, Clay_Color color, uint16_t font) {
@@ -311,7 +338,8 @@ static Clay_BorderElementConfig outline(Clay_Color color, float width) {
 }
 
 static Clay_ElementDeclaration column_of(uint16_t gap) {
-    return (Clay_ElementDeclaration){.layout = {.layoutDirection = CLAY_TOP_TO_BOTTOM, .childGap = gap}};
+    return (Clay_ElementDeclaration){.layout = {.layoutDirection = CLAY_TOP_TO_BOTTOM, .childGap = gap,
+                                                .childAlignment = {.x = theme.rightToLeft ? CLAY_ALIGN_X_RIGHT : CLAY_ALIGN_X_LEFT}}};
 }
 
 static Clay_ElementDeclaration panel_look(void) {
@@ -436,6 +464,7 @@ static bool slot(uint32_t id, bool sides) {
     int mine = W.slots++;
     if (mine < MAX_SLOTS) { W.slot[mine].id = id; W.slot[mine].sides = sides; }
     const bool chosen = W.keysInUse && mine == W.focus;
+    if (chosen && W.said != id) { W.said = id; W.sayNext = true; }
     const Block* b = top_block();
     if (chosen && W.reveal) {
         if (b && b->scroll) opx_ui_scroll_to((Clay_ElementId){.id = b->scroll}, (Clay_ElementId){.id = id});
@@ -444,7 +473,7 @@ static bool slot(uint32_t id, bool sides) {
     return chosen;
 }
 
-typedef struct { bool hovered, held, clicked, focused; } Press;
+typedef OPXPress Press;
 
 static Press press_as(Clay_ElementId id, bool sides) {
     if (W.disabled) {   // seen, but not used
@@ -465,6 +494,10 @@ static Press press_as(Clay_ElementId id, bool sides) {
 }
 
 static Press press(Clay_ElementId id) { return press_as(id, false); }
+
+OPXPress opx_widgets_press(Clay_ElementId id) { return press(id); }
+const OPXUIInput* opx_widgets_in(void) { return &W.in; }
+int16_t opx_widgets_z(void) { return current_z(); }
 
 // In a column the controls are as wide as the widest of them, so their edges line up; in a row,
 // or outside any block, each keeps its own width
@@ -492,7 +525,11 @@ void opx_ui_keys(bool on) {
 bool opx_ui_hovered(void) { return W.lastHovered; }
 
 bool opx_ui_wants_mouse(void) {
-    if (W.overControl || W.pressed || W.dragging || W.dialogNow || W.dialogBefore) return true;
+    return W.pressed || W.dragging || W.dialogNow || W.dialogBefore || opx_widgets_over();
+}
+
+bool opx_widgets_over(void) {
+    if (W.overControl) return true;
     for (int i = 0; i < W.panelCountBefore; i++)
         if (Clay_PointerOver((Clay_ElementId){.id = W.panelsBefore[i]})) return true;
     return false;
@@ -533,7 +570,7 @@ bool opx_ui_button_styled(const char* label, OPXUIStyle style) {
     }
 
     open_with(id, (Clay_ElementDeclaration){
-        .layout = {.sizing = {take_width(0), CLAY_SIZING_FIXED(theme.controlHeight)},
+        .layout = {.sizing = {take_width(0), CLAY_SIZING_FIXED(BIG(theme.controlHeight))},
                    .padding = {(uint16_t)(theme.padding + 2), (uint16_t)(theme.padding + 2), 0, 0},
                    .childAlignment = {CLAY_ALIGN_X_CENTER, CLAY_ALIGN_Y_CENTER}},
         .backgroundColor = p.held ? down : p.hovered || p.focused ? hover : bg,
@@ -568,7 +605,7 @@ static Press open_row_as(Clay_String full, bool sides) {
     Clay_ElementId id = id_of(full, 0);
     Press p = press_as(id, sides);
     open_with(id, (Clay_ElementDeclaration){
-        .layout = {.sizing = {take_width(0), CLAY_SIZING_FIXED(theme.controlHeight)}, .childGap = theme.gap,
+        .layout = {.sizing = {take_width(0), CLAY_SIZING_FIXED(BIG(theme.controlHeight))}, .childGap = theme.gap,
                    .padding = {4, 8, 0, 0}, .childAlignment = {.y = CLAY_ALIGN_Y_CENTER}},
         .backgroundColor = p.hovered || p.focused ? opx_ui_fade(theme.control, 0.5f) : opx_ui_fade(theme.control, 0),
         .cornerRadius = corners(theme.radius),
@@ -682,11 +719,11 @@ static bool slide(Clay_String full, float* value, float min, float max, float st
     if (p.focused && W.right) *value += step;
     *value = range >= 0 ? opx_clamp(*value, min, max) : opx_clamp(*value, max, min);
     float fraction = range != 0 ? opx_clamp01((*value - min) / range) : 0;
-    Clay_String shownValue = how == SHOW_PERCENT ? opx_ui_string("%d%%", (int)lroundf(fraction * 100))
+    Clay_String shownValue = how == SHOW_PERCENT ? opx_ui_string("%d%%", (int)lroundf((min == 0 || max <= 1 ? fraction : *value) * 100))   // 1 to 2 is 100% to 200%
                            : how == SHOW_TENTHS  ? opx_ui_string("%.1f", (double)*value)
                                                  : opx_ui_string("%.0f", (double)roundf(*value));
 
-    Clay_SizingAxis width = take_width(theme.controlWidth);
+    Clay_SizingAxis width = take_width(BIG(1) * theme.controlWidth);
     open_auto((Clay_ElementDeclaration){.layout = {.sizing = {width, CLAY_SIZING_FIT(0)}, .padding = {4, 4, 0, 0},
                                                    .layoutDirection = CLAY_TOP_TO_BOTTOM, .childGap = 4}});
     caption(full, shownValue);
@@ -754,7 +791,7 @@ bool opx_ui_choice(const char* label, int* index, const char* const* options, in
     if (W.lastHovered) W.overControl = true;
 
     open_with(id, (Clay_ElementDeclaration){
-        .layout = {.sizing = {take_width(0), CLAY_SIZING_FIXED(theme.controlHeight)}, .childGap = theme.gap,
+        .layout = {.sizing = {take_width(0), CLAY_SIZING_FIXED(BIG(theme.controlHeight))}, .childGap = theme.gap,
                    .padding = {4, 4, 0, 0}, .childAlignment = {.y = CLAY_ALIGN_Y_CENTER}},
         .cornerRadius = corners(theme.radius),
         .border = focus_ring(focused, (Clay_BorderElementConfig){0}),
@@ -808,7 +845,7 @@ bool opx_ui_text_field(const char* idText, OPXTextField* field) {
     }
 
     open_with(id, (Clay_ElementDeclaration){
-        .layout = {.sizing = {take_width(theme.controlWidth), CLAY_SIZING_FIXED(theme.controlHeight)},
+        .layout = {.sizing = {take_width(BIG(1) * theme.controlWidth), CLAY_SIZING_FIXED(BIG(theme.controlHeight))},
                    .padding = {12, 12, 0, 0}, .childAlignment = {.y = CLAY_ALIGN_Y_CENTER}},
         .backgroundColor = typingHere ? opx_ui_mix(theme.control, theme.panel, 0.5f) : theme.control,
         .cornerRadius = corners(theme.radius),
@@ -826,7 +863,7 @@ bool opx_ui_text_field(const char* idText, OPXTextField* field) {
 
 static void bar(float fraction, Clay_Color color, float height, Clay_String words) {
     open_auto((Clay_ElementDeclaration){
-        .layout = {.sizing = {take_width(theme.controlWidth), CLAY_SIZING_FIXED(height)}},
+        .layout = {.sizing = {take_width(BIG(1) * theme.controlWidth), CLAY_SIZING_FIXED(height)}},
         .backgroundColor = theme.control,
         .cornerRadius = corners(height * 0.5f),
         .border = outline(theme.panelBorder, theme.borderWidth),
@@ -934,7 +971,7 @@ bool opx_ui_list_item(const char* label, bool selected) {
                   : p.held ? theme.controlPressed : p.hovered || p.focused ? opx_ui_fade(theme.controlHover, 0.8f)
                   : opx_ui_fade(theme.control, 0);
     open_with(id, (Clay_ElementDeclaration){
-        .layout = {.sizing = {take_width(theme.controlWidth), CLAY_SIZING_FIXED(theme.controlHeight)},
+        .layout = {.sizing = {take_width(BIG(1) * theme.controlWidth), CLAY_SIZING_FIXED(BIG(theme.controlHeight))},
                    .padding = {theme.padding, theme.padding, 0, 0},
                    .childAlignment = {CLAY_ALIGN_X_LEFT, CLAY_ALIGN_Y_CENTER}},
         .backgroundColor = bg,
@@ -986,7 +1023,7 @@ bool opx_ui_tabs(int* index, const char* const* names, int count) {
         }
         bool open = *index == i;
         open_with(id, (Clay_ElementDeclaration){
-            .layout = {.sizing = {CLAY_SIZING_FIT(0), CLAY_SIZING_FIXED(theme.controlHeight)},
+            .layout = {.sizing = {CLAY_SIZING_FIT(0), CLAY_SIZING_FIXED(BIG(theme.controlHeight))},
                        .padding = {theme.padding, theme.padding, 0, 0},
                        .childAlignment = {CLAY_ALIGN_X_CENTER, CLAY_ALIGN_Y_CENTER}},
             .backgroundColor = hovered ? opx_ui_fade(theme.controlHover, 0.6f) : opx_ui_fade(theme.control, 0),
@@ -1014,12 +1051,12 @@ void opx_ui_table_begin(const char* const* headers, const float* widths, int col
     W.table.rowOpen = false;
     for (int i = 0; i < columns; i++) W.table.widths[i] = widths ? widths[i] : 0;
     Clay_ElementDeclaration d = column_of(2);
-    d.layout.sizing.width = take_width(theme.controlWidth * 2);
+    d.layout.sizing.width = take_width(BIG(1) * theme.controlWidth * 2);
     open_auto(d);
     push_block(1, false, false, current_z());
     if (!headers) return;
     open_auto((Clay_ElementDeclaration){
-        .layout = {.sizing = {CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(theme.controlHeight * 0.9f)},
+        .layout = {.sizing = {CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(BIG(theme.controlHeight * 0.9f))},
                    .padding = {theme.padding / 2, theme.padding / 2, 0, 0}, .childGap = theme.gap,
                    .childAlignment = {.y = CLAY_ALIGN_Y_CENTER}},
         .border = {.color = theme.panelBorder, .width = {0, 0, 0, 1, 0}},
@@ -1049,7 +1086,7 @@ bool opx_ui_table_row(bool selected) {
     Press p = press(id);
     Clay_Color stripe = W.table.row % 2 ? opx_ui_fade(theme.control, 0.35f) : opx_ui_fade(theme.control, 0);
     open_with(id, (Clay_ElementDeclaration){
-        .layout = {.sizing = {CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(theme.controlHeight)},
+        .layout = {.sizing = {CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(BIG(theme.controlHeight))},
                    .padding = {theme.padding / 2, theme.padding / 2, 0, 0}, .childGap = theme.gap,
                    .childAlignment = {.y = CLAY_ALIGN_Y_CENTER}},
         .backgroundColor = selected ? opx_ui_fade(theme.accent, 0.22f) : p.hovered || p.focused ? opx_ui_fade(theme.controlHover, 0.8f) : stripe,
@@ -1139,10 +1176,12 @@ bool opx_ui_story(OPXStory* story) {
             said.layout.sizing.width = CLAY_SIZING_GROW(0);
             open_auto(said);
             text_element(store(line.speaker, (int)strlen(line.speaker)), theme.smallSize, theme.accent, theme.font);
-            text_element(store(line.text, (int)strlen(line.text)), theme.textSize, theme.text, theme.font);
+            opx_ui_width(width);
+            opx_ui_rich("%s", line.text);
             Clay__CloseElement();
         } else {
-            text_element(store(line.text, (int)strlen(line.text)), theme.textSize, theme.text, theme.font);
+            opx_ui_width(width);
+            opx_ui_rich("%s", line.text);
         }
     }
     bool chose = false;

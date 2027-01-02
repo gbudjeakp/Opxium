@@ -1,4 +1,5 @@
 #include "opxium/popup.h"
+#include "opxium/shortcuts.h"
 #include "opxium/engine.h"
 #include "opxium/random.h"
 #include <math.h>
@@ -29,14 +30,16 @@ void opx_popups_update(OpxiumEngine* engine, float dt) {
     engine->popupCount = kept;
 }
 
-void opx_popups_draw(OpxiumEngine* engine) {
+static void draw_in(OpxiumEngine* engine, const OPXCamera* cam, OPXRect part) {
     for (int i = 0; i < engine->popupCount; i++) {
         const OPXPopup* p = &engine->popups[i];
         const float t = p->age / p->style.seconds, left = 1.0f - t;
         const float size = roundf(p->style.size * (t < 0.12f ? 0.7f + 2.5f * t : 1.0f));   // pops out, then rises more and more slowly
         const float alpha = 255.0f * opx_clamp01(left * 3.0f);
         const int length = (int)strlen(p->text);
-        const Vec2 at = opx_camera_world_to_screen(&engine->camera, p->at);
+        Vec2 at = opx_camera_world_to_screen(cam, p->at);
+        if (engine->viewCount > 1 && (at.x < 0 || at.y < 0 || at.x > part.w || at.y > part.h)) continue;
+        at = vec2(at.x + part.x, at.y + part.y);
         const float x = roundf(at.x + p->side - opx_uirender_text_width(&engine->uiRenderer, p->text, length, size) * 0.5f);
         const float y = roundf(at.y - size - p->style.rise * (1.0f - left * left));
         const float dark[4] = {0, 0, 0, alpha * 0.8f};
@@ -44,4 +47,9 @@ void opx_popups_draw(OpxiumEngine* engine) {
         opx_uirender_text_font(&engine->uiRenderer, p->style.font, x + 1, y + 2, size, 0, p->text, length, dark);
         opx_uirender_text_font(&engine->uiRenderer, p->style.font, x, y, size, 0, p->text, length, color);
     }
+}
+
+void opx_popups_draw(OpxiumEngine* engine) {
+    if (engine->viewCount < 2) { draw_in(engine, &engine->camera, (OPXRect){0, 0, 0, 0}); return; }
+    for (int v = 0; v < engine->viewCount; v++) draw_in(engine, &engine->views[v].camera, opx_view_rect(engine, v));
 }

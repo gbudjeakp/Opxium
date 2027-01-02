@@ -3,6 +3,7 @@
 
 #include "stats.h"
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 // Stories, conversations and text adventures written in a plain text file, kept apart from the
@@ -33,6 +34,7 @@
 //   text                a line to show. {expression} puts a value in it: {gold}, {hp * 2}.
 //   @Speaker: text      a line someone says
 //   ~ a = 1, b += 2     changes numbers (= += -= *= /=) as the passage is reached
+//   ! walk elder 3 4    something for the game to do (see opx_story_use_commands)
 //   -> name             goes on to another passage at once; "-> END" ends the story
 //   if cond: ...        any of the lines above, only when cond is true
 //   * text -> name      a choice. Before the arrow, in square brackets, any of:
@@ -83,6 +85,11 @@ const char* opx_story_error(const OPXStory* story);
 void opx_story_use_stats(OPXStory* story, OPXStats* stats);
 // Rolls for checks with this instead of the shared random numbers
 void opx_story_use_random(OPXStory* story, OPXRandom* rng);
+
+// The lines that begin with ! are handed to this as their passage is reached, with the values of {...}
+// put in. Not again when the file is reloaded or a save is loaded. `data` is copied, `size` bytes of
+// it (at most 64). opx_cut_from_story in cutscene.h makes steps of them.
+void opx_story_use_commands(OPXStory* story, void (*fn)(const char* command, void* data), const void* data, size_t size);
 
 // What to show now
 int            opx_story_line_count(const OPXStory* story);

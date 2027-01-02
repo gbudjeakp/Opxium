@@ -19,6 +19,8 @@
 void opx_preload_art(OpxiumEngine* engine, const char* relative);       // for opx_assets_art
 void opx_preload_sheet(OpxiumEngine* engine, const char* relative, int cellW, int cellH, int spacing);   // for opx_assets_sheet
 void opx_preload_texture(OpxiumEngine* engine, const char* relative);   // for opx_assets_texture
+// For opx_assets_sound. Played before it is ready it starts a little late. Not counted in opx_loading.
+void opx_preload_sound(OpxiumEngine* engine, const char* relative);
 // The tiles of a level written in C, or of scenes/<name>.json (not of maps from Tiled and LDtk)
 void opx_preload_scene(OpxiumEngine* engine, const char* name);
 

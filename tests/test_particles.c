@@ -175,6 +175,102 @@ static void test_drawing(void) {
     opx_particles_destroy(&ps);
 }
 
+static void test_walls(void) {
+    OPXTile tiles[16] = {0};
+    OPXTilemap map = {0};
+    map.width = map.height = 4;
+    map.tileSize = 10;
+    map.tiles = tiles;
+    for (int y = 0; y < 4; y++) tiles[y * 4 + 2].flags = OPX_TILE_BLOCKED;   // a wall from x = 20
+    OPXParticles ps;
+    CHECK(opx_particles_create(&ps, 100));
+    ps.map = &map;
+    OPXParticleStyle ball = {.life = {10, 10}, .hits = true, .bounce = 0.5f};
+    CHECK(opx_particles_throw(&ps, &ball, vec3(15, 15, 0), vec3(40, 0, 0)));
+    for (int i = 0; i < 10; i++) opx_particles_update(&ps, 0.05f);
+    CHECK(ps.items[0].velocity.x == -20.0f && ps.items[0].position.x < 20.0f);
+
+    opx_particles_clear(&ps);
+    ball.hits = false;
+    opx_particles_throw(&ps, &ball, vec3(15, 15, 0), vec3(40, 0, 0));
+    for (int i = 0; i < 10; i++) opx_particles_update(&ps, 0.05f);
+    CHECK(ps.items[0].position.x > 30.0f);                       // nothing stops this one
+
+    // One that ends at the wall throws others from there
+    static const OPXParticleStyle bits = {.life = {1, 1}};
+    opx_particles_clear(&ps);
+    ball.hits = ball.dies = true;
+    ball.then = &bits;
+    ball.thenCount = 5;
+    opx_particles_throw(&ps, &ball, vec3(15, 15, 0), vec3(40, 0, 0));
+    for (int i = 0; i < 4; i++) opx_particles_update(&ps, 0.05f);
+    CHECK(ps.count == 5 && ps.items[0].position.x < 20.0f && ps.items[0].style.then == NULL);
+    for (int i = 0; i < 25; i++) opx_particles_update(&ps, 0.05f);
+    CHECK(ps.count == 0);
+
+    // A hundred that end at once: as many as there is room for
+    ball.life = (OPXRange){0.1f, 0.1f};
+    opx_particles_burst(&ps, &ball, vec3(5, 5, 0), 100);
+    opx_particles_update(&ps, 0.2f);
+    CHECK(ps.count == 100);
+    opx_particles_destroy(&ps);
+}
+
+static void test_pull(void) {
+    OPXParticles ps;
+    CHECK(opx_particles_create(&ps, 10));
+    const OPXParticleStyle coin = {.life = {10, 10}, .pulled = 1}, stone = {.life = {10, 10}};
+    opx_particles_throw(&ps, &coin, vec3(0, 0, 0), vec3(0, 0, 0));
+    opx_particles_throw(&ps, &stone, vec3(0, 0, 0), vec3(0, 0, 0));
+    opx_particles_throw(&ps, &coin, vec3(-200, 0, 0), vec3(0, 0, 0));
+    opx_particles_pull(&ps, vec3(50, 0, 0), 100, 100);
+    opx_particles_update(&ps, 0.1f);
+    CHECK(ps.items[0].velocity.x > 4.0f && ps.items[1].velocity.x == 0.0f && ps.items[2].velocity.x == 0.0f);
+    const float before = ps.items[0].velocity.x;
+    opx_particles_update(&ps, 0.1f);                             // it counts for one update
+    CHECK(ps.items[0].velocity.x == before);
+    opx_particles_destroy(&ps);
+}
+
+static void test_style_text(void) {
+    OPXParticleStyle s;
+    CHECK(opx_particle_style_parse(&s, "{\"life\": [0.2, 0.5], \"speed\": 40, \"spread\": 360, \"lands\": true, \"bounce\": 0.4,"
+                                       "\"from\": \"#FFF0A0\", \"to\": \"#FF5A1400\", \"push\": [1, 2], \"area\": [3, 4], \"wrong\": 1}", NULL));
+    CHECK(s.life.min == 0.2f && s.life.max == 0.5f && s.speed.min == 40 && s.speed.max == 40);
+    CHECK(fabsf(s.spread - 2 * OPX_PI) < 1e-4f && s.lands && s.bounce == 0.4f && !s.glow);
+    CHECK(s.from[0] == 255 && s.from[1] == 240 && s.from[3] == 255 && s.to[2] == 20 && s.to[3] == 0);
+    CHECK(s.push.x == 1 && s.push.y == 2 && s.area.x == 3 && s.area.y == 4 && s.area.z == 0);
+    CHECK(!opx_particle_style_parse(&s, "{ not json", NULL) && s.bounce == 0.4f);   // the old one stays
+}
+
+static void test_weather(OPXProjection projection) {
+    static OpxiumEngine engine;
+    engine.camera.projection = projection;
+    engine.camera.viewW = 800;
+    engine.camera.viewH = 600;
+    engine.camera.zoom  = 2;
+    engine.camera.heightScale = 8;
+    OPXWeather w;
+    CHECK(opx_weather_create(&w));
+    opx_weather_update(&w, &engine, 0.1f);
+    CHECK(w.drops.count == 0);
+    w.rain = 1;
+    w.change = 1;
+    w.wind = vec2(50, 0);
+    for (int i = 0; i < 120; i++) opx_weather_update(&w, &engine, 1 / 60.0f);
+    CHECK(w.now.rain == 1 && w.now.wind.x > 40 && w.drops.count > 200 && w.drops.count < w.drops.capacity);
+    int seen = 0;
+    for (int i = 0; i < w.drops.count; i++) {
+        const Vec2 at = opx_camera_world_to_screen(&engine.camera, w.drops.items[i].position);
+        seen += at.x > 0 && at.x < 800 && at.y > 0 && at.y < 600;
+    }
+    CHECK(seen > w.drops.count / 4);   // where one looks; the rest is on its way in from above or beside it
+    w.rain = 0;
+    for (int i = 0; i < 180; i++) opx_weather_update(&w, &engine, 1 / 60.0f);
+    CHECK(w.drops.count == 0);
+    opx_weather_destroy(&w);
+}
+
 int main(void) {
     test_burst_and_life();
     test_defaults();
@@ -182,6 +278,11 @@ int main(void) {
     test_stream();
     test_landing();
     test_drawing();
+    test_walls();
+    test_pull();
+    test_style_text();
+    test_weather(OPX_PROJ_FLAT);
+    test_weather(OPX_PROJ_TOPDOWN_25D);
 
     if (failures) { fprintf(stderr, "%d check(s) failed\n", failures); return 1; }
     printf("All tests passed\n");

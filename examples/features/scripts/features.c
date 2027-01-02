@@ -7,7 +7,7 @@
 bool features_init(Features* f, OpxiumEngine* engine) {
     if (!movement_init(&f->movement) || !worlds_init(&f->worlds) || !heights_init(&f->heights, engine) ||
         !sparks_init(&f->sparks) || !toolkit_init(&f->toolkit, engine) || !fight_init(&f->fight, engine) ||
-        !night_init(&f->night, engine)) return false;
+        !night_init(&f->night, engine) || !storm_init(&f->storm, engine)) return false;
     widgets_page_reset(&f->widgets);
     story_page_init(&f->story, engine);
     crates_init(&f->crates, engine);
@@ -35,6 +35,7 @@ void features_shutdown(Features* f) {
     story_page_shutdown(&f->story);
     fight_shutdown(&f->fight);
     night_shutdown(&f->night);
+    storm_shutdown(&f->storm);
 }
 
 void features_save(Features* f, OpxiumEngine* engine) {
@@ -74,6 +75,9 @@ void features_update(OpxiumEngine* engine, float dt, void* userData) {
     if (opx_action_pressed(in, "fullscreen")) opxium_engine_set_fullscreen(engine, !opxium_engine_is_fullscreen(engine));
     if (opx_action_pressed(in, "page")) {
         f->page = (Page)((f->page + 1) % PAGE_COUNT);
+        opx_split_screen(engine, 1);   // what only some pages use
+        opx_ambient(engine, 0xFFFFFF);
+        opx_light_heights(engine, false);
         features_save(f, engine);
     }
 
@@ -89,6 +93,7 @@ void features_update(OpxiumEngine* engine, float dt, void* userData) {
         case PAGE_STORY:   story_page_update(&f->story, engine); break;
         case PAGE_FIGHT:   fight_update(&f->fight, engine, dt); break;
         case PAGE_NIGHT:   night_update(&f->night, engine, dt); break;
+        case PAGE_STORM:   storm_update(&f->storm, engine, dt); break;
         default:           movement_update(&f->movement, engine); break;
     }
 }
@@ -105,7 +110,8 @@ void features_fixed_update(OpxiumEngine* engine, float dt, void* userData) {
         case PAGE_WIDGETS:
         case PAGE_STORY:
         case PAGE_FIGHT:
-        case PAGE_NIGHT: break;
+        case PAGE_NIGHT:
+        case PAGE_STORM: break;
         case PAGE_TOOLKIT:
             engine->cameraShake.strength = f->widgets.shake ? 12.0f : 0.0f;   // the switch on the next page
             toolkit_fixed_update(&f->toolkit, engine, dt);
@@ -129,6 +135,7 @@ void features_draw(OpxiumEngine* engine, float dt, void* userData) {
         case PAGE_TOOLKIT: toolkit_draw(&f->toolkit, engine); break;
         case PAGE_FIGHT:   fight_draw(&f->fight, engine); break;
         case PAGE_NIGHT:   night_draw(&f->night, engine); break;
+        case PAGE_STORM:   storm_draw(&f->storm, engine); break;
         default:           movement_draw(&f->movement, engine); break;
     }
 }

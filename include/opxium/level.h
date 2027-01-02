@@ -83,6 +83,7 @@ typedef struct {
     char            name[OPX_SCENE_NAME_MAX];
     const OPXLevel* level;
     void*           userData;
+    char*           edited;     // rows changed in the editor and not in a file yet, see editor.h
 } OPXLevelEntry;
 
 // Makes the level known by name to opx_scene_change. The level is not copied, so it has to stay
@@ -95,7 +96,17 @@ bool opx_level_register(OpxiumEngine* engine, const char* name, const OPXLevel* 
 bool opx_level_build(OPXScene* scene, const char* name, const OPXLevel* level, const char* text,
                      float tileSize, int tileCount, void* userData);
 
+// Looks for mistakes in every registered level: symbols that are not in the legend, tiles that are not in the
+// picture, things nobody registered a spawner for, files that are not there. Prints them and gives how
+// many there are. `make check` (or `opxium check`) in a game's folder does this and nothing else, and fails
+// if there are any, so it can be run by whatever builds your game.
+int opx_levels_check(OpxiumEngine* engine);
+
 // Used by the engine
+// Works out one tile again after its symbol changed. `rows` is w * h symbols.
+void opx_level_place(const OPXLevel* level, const char* rows, int w, int h, OPXTilemap* map, int x, int y);
+const OPXLegend* opx_level_symbol(const OPXLevel* level, char symbol);
+char* opx_level_rows(OpxiumEngine* engine, const OPXLevelEntry* entry, int* w, int* h);   // as w * h symbols; free it
 const OPXLevelEntry* opx_level_find(const OpxiumEngine* engine, const char* name);
 bool opx_level_load(OpxiumEngine* engine, OPXScene* scene, const OPXLevelEntry* entry);
 
